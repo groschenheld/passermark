@@ -350,8 +350,9 @@ class MaterialsDialog(QDialog):
         "nur für diesen Drucker",
         "Quelle",
         "geprüft",
+        "Treiber",
     )
-    C_COLOR, C_TAC, C_PRN, C_SRC, C_OK = 7, 8, 9, 10, 11
+    C_COLOR, C_TAC, C_PRN, C_SRC, C_OK, C_DRV = 7, 8, 9, 10, 11, 12
 
     def __init__(self, parent, session, printer: str, caps, device: list | None = None):
         super().__init__(parent)
@@ -506,6 +507,37 @@ class MaterialsDialog(QDialog):
         ok.setChecked(bool(m.get("checked", src == "hand")))
         ok.setToolTip(tr("Abhaken, wenn die Einstellungen geprüft sind (vom Gerät bzw. importiert: anfangs ungeprüft)"))
         self.tbl.setCellWidget(n, self.C_OK, ok)
+        self.tbl.setCellWidget(n, self.C_DRV, self._driver_button(self.orig[n]))
+
+    def _driver_button(self, o: dict) -> QPushButton:
+        """Windows: the vendor's driver dialog for this material (colour mode, media type, quality of e.g. Epson)."""
+        b = QPushButton(tr("gesetzt") if o.get("devmode") else tr("wie im Treiber"))
+        win = bool(self.caps is not None and getattr(self.caps, "backend", "") == "win" and self.printer)
+        b.setEnabled(win)
+        b.setToolTip(
+            tr(
+                "Herstellerdialog des Treibers für dieses Material (z. B. Epson: Medium, Farbmodus, Qualität). "
+                "Gilt nur für diesen Drucker. Rechtsklick: zurücksetzen."
+            )
+            if win
+            else tr("Nur unter Windows mit gewähltem Drucker")
+        )
+        b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        b.clicked.connect(lambda: self._driver_dialog(o, b))
+        b.customContextMenuRequested.connect(lambda *_: (o.pop("devmode", None), b.setText(tr("wie im Treiber"))))
+        return b
+
+    def _driver_dialog(self, o: dict, b: QPushButton):
+        from ..printers_win import driver_dialog
+
+        try:
+            res = driver_dialog(int(self.winId()), self.printer, o.get("devmode"))
+        except Exception as e:  # noqa: BLE001 – shown to the user
+            QMessageBox.critical(self, tr("Treiberdialog"), str(e))
+            return
+        if res:
+            o["devmode"] = res
+            b.setText(tr("gesetzt"))
 
     def _remove(self):
         for i in sorted({ix.row() for ix in self.tbl.selectedIndexes()}, reverse=True):
@@ -527,7 +559,11 @@ class MaterialsDialog(QDialog):
             o = self.orig[i]
             out.append(
                 {
-                    **{k: o[k] for k in ("options", "intent", "notes", "cut_force", "cut_speed", "updated") if k in o},
+                    **{
+                        k: o[k]
+                        for k in ("options", "intent", "notes", "cut_force", "cut_speed", "updated", "devmode")
+                        if k in o
+                    },
                     "source": o.get("source", "hand"),
                     "checked": self.tbl.cellWidget(i, self.C_OK).isChecked(),
                     "color_mode": self.tbl.cellWidget(i, self.C_COLOR).currentData() or "convert",

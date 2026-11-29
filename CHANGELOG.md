@@ -2,6 +2,13 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.20.3
+
+- Fixed on Windows: saving in the installed administration no longer aborts; the switch "error logs off" now also applies to druck-windows.log; and print jobs start from your personal Windows printing preferences, so what you set in the driver finally arrives (before, Passermark used the printer's defaults).
+- Plan & poster, page sideways to the driver: new switch (Windows only, remembered per printer) for PostScript drivers that swap width and length for custom roll formats; with the switch the dimensions go to the driver swapped and Passermark turns the content with it, so the plan no longer comes out sideways on the roll and the poster no longer sideways on the strip.
+- Driver per material: the materials have a new "driver" column; it opens the maker's dialog to set per paper what only the driver knows, for example Epson's medium, colour mode and quality; the setting applies only to the material's printer, a right click resets it.
+- "Applies to:" above the per-plan settings now shows whether they apply to all plans or only to the selected ones (highlighted); "for all" lifts the selection.
+- Orientation that does not fit: when the chosen orientation fits no roll (for example the long side sideways on the UG2), Passermark lays out the plan the other way round; that now shows with a warning sign and a tooltip in the roll column instead of happening silently, and the margin tolerance applies to it too.
 ## 1.20.2
 
 - Check profiles: the check runs with a profile that decides per finding whether it is reported as an error, a warning, a note or not at all, with limits (resolution, smallest type, line width, bleed, ink coverage, PDF/X version ...). Built in: standard, offset (along PDF/X-4), GWG sheetfed offset (GWG2015), digital, large format and screen; own profiles in the profile editor, with import and export as JSON, chosen in the check panel or under Document -> check profile. Command line and workflows always check with "standard" unless told otherwise, so the result stays reproducible.

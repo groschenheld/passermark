@@ -112,6 +112,19 @@ def test_job_log_written():
         pl.user_log_dir = old
     lines = open(os.path.join(d, "druck-windows.log"), encoding="utf-8").read().splitlines()
     assert len(lines) == 2 and '"mode": "raster"' in lines[0] and "Büro-Drucker" in lines[0] and "error" in lines[1]
+    # error logs switched off in the settings: no job log either
+    from pdfdruck import crashlog
+
+    old_en = crashlog.enabled
+    crashlog.enabled = lambda: False
+    pl.user_log_dir = lambda: d
+    try:
+        _setup(dpi=300)
+        pw.print_pdf("Büro-Drucker", SAMPLE, "t", {}, 1, True)
+    finally:
+        crashlog.enabled = old_en
+        pl.user_log_dir = old
+    assert len(open(os.path.join(d, "druck-windows.log"), encoding="utf-8").read().splitlines()) == 2
 
 
 def test_test_print_all_modes():
@@ -186,6 +199,15 @@ def test_custom_size_not_taken_is_not_printed_cut_off():
     fakewin.install(g, g.paper_px)
     pw.print_pdf("Epson", path, "t", {"PageSize": printers.custom_value(913.9, 1090.6)}, 1, True)
     assert pw.LAST_INFO["fit"] == "rotated" and g.pages and g.pages[0].size == g.paper_px
+    # set per printer (device lays the portrait page wrong): landscape is tried first
+    seen.clear()
+    g = _setup(dpi=50)
+    g.paper_px = (round(1090.6 * 50 / 25.4), px)
+    fakewin.install(g, g.paper_px)
+    pw._devmode_for_job = lambda *a, **k: seen.append(k.get("swap"))
+    vals = {"PageSize": printers.custom_value(913.9, 1090.6), printers.FEED_SWAP_KEY: "1"}
+    pw.print_pdf("Epson", path, "t", vals, 1, True)
+    assert seen[0] is True and pw.LAST_INFO["swap"] is True and pw.LAST_INFO["fit"] == "rotated"
 
 
 if __name__ == "__main__":

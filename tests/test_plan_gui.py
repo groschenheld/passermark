@@ -114,6 +114,10 @@ with T.FakePlotter() as fp:
     dlg._item_done(it0, it0._tok, None, info)
     assert it0 not in dlg._queue and it0.area.kind == info["kind"] and it0._thumb is not None
     dlg._preview()
+    dlg._load_fields()                            # nothing selected: the settings apply to all plans
+    assert dlg._partial() == []
+    dlg._show_scope([dlg.items[0]])               # "Gilt für": only the selection / all
+    dlg._show_scope([])
     s = dlg.settings()
     assert s.weights == [75, 80] and not s.collate and s.copies == 1
     # 914 has 180 g -> not for plans: 600 × 850 on 841 (length 850)

@@ -532,6 +532,53 @@ def test_quality_mode():
             assert fp.sent and all(x["opts"].get("CNQualityMode") == want for x in fp.sent), (kind, mode, fp.sent)
 
 
+def test_align_on_roll_and_forced_position():
+    """Position on the roll: left/centre/right by the free width (mm); a position that fits no roll is marked."""
+    rr = [rolls.Roll(914.0), rolls.Roll(592.9)]
+    it = pp.Item(0, 1, pp.Area((0, 0, 879.6 * MM, 1090.6 * MM), "frame"), source="ug2.pdf")
+    for align, want in (("left", 0.0), ("center", 17.2), ("right", 34.4)):
+        s = pp.PlanSettings(align=align)
+        pp.place([it], rr, s)
+        run = pp.build_runs([it], rr, s)[0]
+        assert near(run.pieces[0][1], want, 0.05), (align, run.pieces[0][1])
+        assert near(run.across, 914.0, 0.01)
+    # long side across does not fit 914: laid the other way round, and marked as such
+    pp.place([it], rr, pp.PlanSettings(rotate="long"))
+    assert it.fit.forced and abs(it.fit.across - 879.6) < 0.1
+    pp.place([it], rr, pp.PlanSettings(rotate="short"))
+    assert not it.fit.forced
+
+
+def test_material_keeps_driver_settings():
+    """Windows: the vendor dialog's settings are kept per material and used only on its printer."""
+    from pdfdruck import printmat
+
+    m = printmat._clean({"name": "Satin 190", "printer": "EPSON", "devmode": "abc"})
+    assert m["devmode"] == "abc"
+    assert printmat._clean({"name": "x"})["devmode"] == ""
+
+
+def test_feed_swap_per_printer():
+    """Windows: roll pages as landscape to the driver – remembered per printer, only in Windows jobs."""
+    import tempfile
+
+    from pdfdruck import l10n
+
+    old = l10n._settings_file
+    d = tempfile.mkdtemp()
+    l10n._settings_file = lambda: os.path.join(d, "settings.json")
+    l10n._settings_cache = None
+    try:
+        assert not printers.feed_swap("Colorwave")
+        printers.set_feed_swap("Colorwave", True)
+        assert printers.feed_swap("Colorwave") and not printers.feed_swap("Epson")
+        printers.set_feed_swap("Colorwave", False)
+        assert not printers.feed_swap("Colorwave")
+    finally:
+        l10n._settings_file = old
+        l10n._settings_cache = None
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

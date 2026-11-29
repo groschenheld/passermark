@@ -272,12 +272,26 @@ class PlanDialog(PlanBuildMixin, QDialog):
             self.cmb_cintent.addItem(tr("Intent wie eingestellt"), "")
             for k, t in config.INTENTS.items():
                 self.cmb_cintent.addItem(tr(t), k)
+        feed = getattr(self, "chk_feed", None)
+        if feed is not None:
+            win = on and getattr(self.caps, "backend", "") == "win"
+            feed.blockSignals(True)
+            feed.setChecked(bool(win and printers.feed_swap(self.printer)))
+            feed.blockSignals(False)
+            feed.setEnabled(win)
         can = on and printers.color_off_option(self.caps) is not None
         self.chk_drvcolor.setEnabled(can)
         if not can:
             self.chk_drvcolor.setChecked(False)
         for w in (self.cmb_cprof, self.cmb_cintent):
             w.setEnabled(on)
+
+    def _feed_toggled(self, on: bool):
+        """Roll page as landscape to the driver: remembered for this printer."""
+        from .. import printers
+
+        if self.printer:
+            printers.set_feed_swap(self.printer, bool(on))
 
     def _reset_color_test(self):
         """Back to the setting (after printing and with the default)."""
@@ -863,9 +877,23 @@ class PlanDialog(PlanBuildMixin, QDialog):
             {"scale_mode": mode, "scale_pct": self.spn_scale.value(), "scale_mm": self.spn_scale_mm.value()}
         )
 
+    def _show_scope(self, sel: list):
+        """Show whom the per-plan settings apply to: all plans or only the selected ones."""
+        lbl = getattr(self, "lbl_scope", None)
+        if lbl is None:
+            return
+        if sel:
+            lbl.setText(tr("nur {0} ausgewählte(r) Plan/Pläne").format(len(sel)))
+            lbl.setStyleSheet(f"color: {theme.ACCENT}; font-weight: bold;")
+        else:
+            lbl.setText(tr("alle Pläne"))
+            lbl.setStyleSheet("")
+        self.btn_scope_all.setEnabled(bool(sel))
+
     def _load_fields(self):
         """The fields show the values of the selection (first selected plan) or those for all."""
         sel = self._partial()
+        self._show_scope(sel)
         base = self.settings()
         es = pp.eff(base, sel[0]) if sel else base
         self._loading_fields = True
@@ -1020,12 +1048,16 @@ class PlanDialog(PlanBuildMixin, QDialog):
                     txt += "  ✂"
                 elif p0.trimmed > 0:
                     txt += "  " + tr("−{0} mm").format(pp.mm_text(round(p0.trimmed, 1)))
+                forced = bool(it.fit is not None and it.fit.forced)
+                if forced:
+                    txt += "  ⚠"
                 row.setText(2, txt)
                 row.setToolTip(
                     2,
                     "\n".join(
                         x
                         for x in (
+                            tr("Die gewählte Lage passt auf keine Rolle – andersherum gelegt") if forced else "",
                             tr("gedreht – quer zur Rolle") if p0.rotated else "",
                             tr("breiter als die Rolle – wird abgeschnitten") if p0.clipped else "",
                             tr("{0} mm breiter als die Rolle – am Rand beschnitten (je Seite die Hälfte)").format(
@@ -1041,7 +1073,7 @@ class PlanDialog(PlanBuildMixin, QDialog):
                 row.setText(3, tr("{0} m").format(pp.num(sum(p.along for p in pcs) / 1000.0)))
                 for c in range(4):
                     row.setForeground(c, QBrush())
-                if p0.clipped:
+                if p0.clipped or forced:
                     row.setForeground(2, QBrush(QColor(theme.ACCENT)))
             else:
                 row.setText(2, tr("passt nicht") if self.rolls else "–")

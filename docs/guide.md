@@ -1,6 +1,6 @@
 # Passermark – features and code guide
 
-State: version 1.20.2 (November 2026). Written for a reader who wants to understand the program as a whole –
+State: version 1.20.3 (November 2026). Written for a reader who wants to understand the program as a whole –
 what it does for the user and how the code is built – before reviewing or changing it.
 
 How this fits with the other documents:
@@ -145,7 +145,12 @@ outer lines of a plan, roll choice (narrowest fitting roll, by grammage/material
 per roll with a warning before a roll runs short, scaling, rotation, fold marks to DIN 824, hairline lifting;
 posters side by side, wider than the roll in panels, hem, eyelets, registration marks and CutContour for print
 & cut on Roland plotters. Rolls are read from the device (IPP, otherwise SNMP) or entered by hand; materials
-per user with a colour path. History of the last 50 prints. 1.20.2: the open document can be handed over (menu
+per user with a colour path – on Windows also with the vendor dialog's settings (column *Treiber*: e.g. Epson
+media, colour mode, quality; only for the material's own printer). Windows jobs start from the user's printing
+preferences, no longer from the printer defaults. If a device lays the portrait roll page the wrong way round (long side
+across, "will be cut off"), *Seite quer an den Treiber übergeben* hands the size over as landscape and turns the
+content along (per printer, user setting `win_feed_swap`). The per-plan settings show *Gilt für*: all plans, or only the selected ones
+(highlighted) – *Für alle* clears the selection. History of the last 50 prints. 1.20.2: the open document can be handed over (menu
 Plan & Poster / toolbar button: unchanged the file itself, edited a copy in the cache, kept 14 days –
 `maindialogs.handover_copy`); every file in the list is checked after the detection with the profile of the window
 (default *plot*, this window only), column *Prüfung* with tool tip, a summary above the list and a question before

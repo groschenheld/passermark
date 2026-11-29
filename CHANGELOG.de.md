@@ -2,6 +2,13 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.20.3
+
+- Behoben unter Windows: Das Speichern in der installierten Verwaltung bricht nicht mehr ab; der Schalter "Fehlerprotokolle aus" gilt jetzt auch für druck-windows.log; und Druckaufträge starten von deinen persönlichen Windows-Druckeinstellungen, sodass ankommt, was du im Treiber eingestellt hast (vorher nahm Passermark die Standardwerte des Druckers).
+- Plan & Poster, Seite quer an den Treiber übergeben: neuer Schalter (nur Windows, je Drucker gemerkt) für PostScript-Treiber, die bei eigenen Rollenformaten Breite und Länge vertauschen; mit dem Schalter gehen die Maße vertauscht an den Treiber und Passermark dreht den Inhalt mit, damit der Plan nicht mehr quer auf der Rolle und das Poster nicht mehr quer auf dem Streifen landet.
+- Treiber je Material: die Materialien haben eine neue Spalte "Treiber"; darüber öffnet sich der Herstellerdialog, um je Papier festzulegen, was nur der Treiber kennt, zum Beispiel beim Epson Medium, Farbmodus und Qualität; die Einstellung gilt nur für den Drucker des Materials, ein Rechtsklick setzt sie zurück.
+- "Gilt für:" über den Einstellungen je Plan zeigt jetzt, ob sie für alle Pläne gelten oder nur für die ausgewählten (dann hervorgehoben); "Für alle" hebt die Auswahl auf.
+- Lage passt nicht: passt die gewählte Lage auf keine Rolle (etwa lange Seite quer beim UG2), legt Passermark den Plan andersherum; das steht jetzt mit Warnzeichen und Tooltip in der Spalte Rolle, statt stillschweigend zu geschehen, und die Randtoleranz gilt dabei auch.
 ## 1.20.2
 
 - Prüfprofile: Die Prüfung läuft nach einem Profil. Es legt pro Prüfpunkt fest, ob er als Fehler, Warnung, Hinweis oder gar nicht gemeldet wird, samt Grenzwerten (Auflösung, Mindestschrift, Linienstärke, Anschnitt, Farbauftrag, PDF/X-Version ...). Eingebaut: Standard, Offset (angelehnt an PDF/X-4), GWG Bogenoffset (GWG2015), Digitaldruck, Plan- und Großformat, Bildschirm; eigene Profile im Profileditor mit Import und Export als JSON, gewählt im Prüf-Panel oder unter Dokument -> Prüfprofil. Kommandozeile und Abläufe prüfen ohne Angabe immer mit "standard", das Ergebnis bleibt so reproduzierbar.

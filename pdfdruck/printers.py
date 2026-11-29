@@ -559,6 +559,29 @@ _BL_EXP_RX = re.compile(r"expan|extension|erweiterung|[üu]berstand|overspray|am
 _BL_ON_RX = re.compile(r"^(true|on|yes|1)$|borderless|randlos|full\s*-?bleed|ohne\s*rand|no\s*margin", re.I)
 _BL_OFF_RX = re.compile(r"^(false|off|no|0|none|normal|standard)$|bordered|with\s*margin|mit\s*rand|^border$", re.I)
 COLOR_OFF_KEY = "__driver_color_off__"  # job value "1": switch the driver's own colour adjustment off (this job)
+FEED_SWAP_KEY = "__feed_swap__"  # job value "1" (Windows): hand a roll page over as landscape (width ↔ length)
+FEED_SWAP_SETTING = "win_feed_swap"  # user setting: printers whose device lays the portrait roll page wrong
+
+
+def feed_swap(printer: str) -> bool:
+    """Windows: does this printer get roll pages as landscape (its device turned the portrait page the wrong way)?"""
+    from .l10n import load_settings
+
+    return printer in (load_settings().get(FEED_SWAP_SETTING) or [])
+
+
+def set_feed_swap(printer: str, on: bool):
+    """Remember per printer whether roll pages go to the driver as landscape."""
+    from .l10n import load_settings, save_settings
+
+    d = load_settings()
+    cur = [p for p in (d.get(FEED_SWAP_SETTING) or []) if p != printer]
+    if on:
+        cur.append(printer)
+    d[FEED_SWAP_SETTING] = sorted(cur)
+    save_settings(d)
+
+
 _CO_KEY_RX = re.compile(
     r"colou?r\s*-?(correct|match|adjust|manag|enhanc)|farb(anpass|korrektur|management|abgleich)|^(icm|cms)\b|"
     r"colormanagement|colorcorrection|colormatching",

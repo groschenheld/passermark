@@ -274,10 +274,32 @@ class PlanBuildMixin:
             )
         )
         f.addRow("", self.chk_drvcolor)
+        self.chk_feed = QCheckBox(tr("Seite quer an den Treiber übergeben (dieser Drucker)"))
+        self.chk_feed.setToolTip(
+            tr(
+                "Nur Windows. Wenn das Gerät den Plan falsch gedreht auf die Rolle legt (lange Seite quer, "
+                "„wird abgeschnitten“): Breite und Länge gehen getauscht als Querformat an den Treiber, "
+                "Passermark dreht den Inhalt mit. Wird je Drucker gemerkt."
+            )
+        )
+        self.chk_feed.toggled.connect(self._feed_toggled)
+        f.addRow("", self.chk_feed)
 
     def _build_media_rows(self, f):
         """Material, roll and where on the roll the drawing sits."""
         s0 = self.s0
+        # the following settings apply to the selected plans – or to all if none (or every one) is selected
+        row = QHBoxLayout()
+        self.lbl_scope = QLabel(tr("alle Pläne"))
+        row.addWidget(self.lbl_scope, 1)
+        self.btn_scope_all = QPushButton(tr("Für alle"))
+        self.btn_scope_all.setToolTip(
+            tr("Auswahl in der Liste aufheben – die Einstellungen gelten dann für alle Pläne")
+        )
+        self.btn_scope_all.clicked.connect(self.tree.clearSelection)
+        self.btn_scope_all.setEnabled(False)
+        row.addWidget(self.btn_scope_all)
+        f.addRow(tr("Gilt für:"), row)
         row = QHBoxLayout()
         self.cmb_mat = QComboBox()
         self.cmb_mat.setToolTip(

@@ -459,6 +459,7 @@ class Fit:
     across: float  # across the roll (mm)
     along: float  # length on the roll (mm)
     rotated: bool  # rotated by 90° relative to the page
+    forced: bool = False  # the chosen position (short/long side across) fits no roll: laid the other way round
 
 
 MARKS_MM = (layout.MARK_OFFSET + layout.MARK_LEN) / MM + 1.0
@@ -511,7 +512,10 @@ def choose(w: float, h: float, rolls: list, rotate: str = "auto", edge_tol: floa
             if best is None or key < best[0]:
                 best = (key, Fit(i, r.width_mm, across, along, rot))
     if best is None and rotate in ("short", "long"):
-        return choose(w, h, rolls, "auto")  # fits only the other way round
+        f = choose(w, h, rolls, "auto", edge_tol)  # fits only the other way round
+        if f is not None:
+            f.forced = True
+        return f
     return best[1] if best else None
 
 
@@ -1693,6 +1697,8 @@ def values_for(session, printer: str, caps, s: PlanSettings) -> dict:
     vals, probs = resolve(caps, session.values_for(printer), ps)
     if probs:
         raise ValueError("; ".join(f"{w}: {m}" for w, m in probs))
+    if mat.get("devmode") and mat.get("printer") == printer and getattr(caps, "backend", "") == "win":
+        vals["__devmode__"] = mat["devmode"]  # vendor dialog of this material (colour mode, media …), Windows only
     apply_quality_mode(caps, vals, s, mat)
     _set_color(session, printer, s, mat)
     return vals
@@ -1777,6 +1783,11 @@ def run_values(session, printer: str, caps, base_vals: dict, run: Run, rolls: li
         from .printers import COLOR_OFF_KEY
 
         vals[COLOR_OFF_KEY] = "1"
+    if getattr(caps, "backend", "") == "win":
+        from .printers import FEED_SWAP_KEY, feed_swap
+
+        if feed_swap(printer):
+            vals[FEED_SWAP_KEY] = "1"
     return vals, rmat
 
 

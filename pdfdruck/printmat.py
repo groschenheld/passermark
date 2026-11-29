@@ -45,6 +45,7 @@ FIELDS = (
     "updated",
     "checked",
     "color_mode",
+    "devmode",  # 1.20.3: Windows – the vendor driver dialog's settings for this material (colour mode, media …)
 )  # 1.18.11
 SOURCES = ("hand", "device", "import")  # where the material comes from
 COLOR_MODES = ("convert", "embed", "none")
@@ -80,7 +81,7 @@ def _clean(m: dict) -> dict | None:
             out[k] = max(0, min(5000, int(out.get(k) or 0)))
         except (TypeError, ValueError):
             out[k] = 0
-    for k in ("media", "quality", "density_key", "density", "profile", "intent", "notes", "updated"):
+    for k in ("media", "quality", "density_key", "density", "profile", "intent", "notes", "updated", "devmode"):
         out[k] = str(out.get(k) or "")
     out["source"] = out.get("source") if out.get("source") in SOURCES else "hand"
     out["checked"] = bool(out["checked"]) if "checked" in out else out["source"] == "hand"

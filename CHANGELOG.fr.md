@@ -5,6 +5,13 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.20.3
+
+- Corrigé sous Windows : l'enregistrement dans l'administration installée ne s'interrompt plus ; le réglage « journaux d'erreurs désactivés » vaut maintenant aussi pour druck-windows.log ; et les travaux d'impression partent de vos préférences d'impression Windows personnelles, donc ce que vous avez réglé dans le pilote arrive enfin (avant, Passermark prenait les valeurs par défaut de l'imprimante).
+- Plan et poster, page en travers au pilote : nouveau réglage (Windows seulement, retenu par imprimante) pour les pilotes PostScript qui échangent largeur et longueur pour les formats de rouleau personnalisés ; avec ce réglage, les dimensions vont au pilote échangées et Passermark pivote le contenu avec, pour que le plan ne sorte plus en travers sur le rouleau ni l'affiche en travers sur la bande.
+- Pilote par matériau : les matériaux ont une nouvelle colonne « pilote » ; elle ouvre le dialogue du fabricant pour régler par papier ce que seul le pilote connaît, par exemple chez Epson le médium, le mode couleur et la qualité ; le réglage ne vaut que pour l'imprimante du matériau, un clic droit le réinitialise.
+- « S'applique à : » au-dessus des réglages par plan indique maintenant s'ils valent pour tous les plans ou seulement pour ceux choisis (en surbrillance) ; « pour tous » lève la sélection.
+- Orientation qui ne rentre pas : quand l'orientation choisie ne rentre dans aucun rouleau (par exemple le grand côté en travers sur l'UG2), Passermark pose le plan dans l'autre sens ; cela s'affiche désormais avec un signe d'avertissement et une infobulle dans la colonne rouleau, au lieu de se faire en silence, et la tolérance de marge s'y applique aussi.
 ## 1.20.2
 
 - Profils de contrôle : le contrôle suit un profil qui détermine, point par point, s'il est signalé en erreur, avertissement, remarque ou pas du tout, avec des seuils (résolution, plus petit corps, épaisseur de trait, fond perdu, couverture d'encre, version PDF/X ...). Intégrés : standard, offset (proche du PDF/X-4), offset feuille GWG (GWG2015), impression numérique, grand format et écran ; profils propres dans l'éditeur de profils, avec import et export en JSON, choisis dans le panneau de contrôle ou sous Document -> profil de contrôle. La ligne de commande et les flux contrôlent toujours avec « standard » sauf indication contraire, le résultat reste ainsi reproductible.

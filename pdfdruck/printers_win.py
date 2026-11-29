@@ -78,6 +78,12 @@ def devmode_from_str(printer: str, s: str | None):
     h = win32print.OpenPrinter(printer)
     try:
         dm = win32print.GetPrinter(h, 2)["pDevMode"]
+        try:  # the user's printing preferences (Windows "Druckeinstellungen") rather than the printer defaults
+            ud = win32print.GetPrinter(h, 2)["pDevMode"]
+            if ud is not None and win32print.DocumentProperties(0, h, printer, ud, None, DM_OUT_BUFFER) == 1:
+                dm = ud
+        except Exception:  # noqa: BLE001 – printer/driver query: the printer defaults then
+            pass
         if not s:
             return dm
         try:
@@ -624,10 +630,12 @@ def _open_dc(printer: str, values: dict, copies: int, collate: bool, want_mm: tu
     printing it cut off (Windows drivers silently fall back to another paper)."""
     import win32gui
 
-    from .printers import parse_custom
+    from .printers import FEED_SWAP_KEY, parse_custom
 
     cust = parse_custom(values.get("PageSize"))
     tries = (False, True) if cust else (False,)
+    if cust and values.get(FEED_SWAP_KEY) == "1":  # set per printer: the device lays the portrait page wrong
+        tries = (True, False)
     seen = []
     for swap in tries:
         dm = _devmode_for_job(printer, values, copies, collate, swap=swap)
@@ -775,8 +783,11 @@ def _log_job(info: dict):
     import os
 
     try:
+        from . import crashlog
         from . import platform as _platform
 
+        if not crashlog.enabled():  # error logs switched off (File → Settings): no job log either
+            return
         d = _platform.user_log_dir()
         os.makedirs(d, exist_ok=True)
         p = os.path.join(d, "druck-windows.log")

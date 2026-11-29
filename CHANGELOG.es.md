@@ -5,6 +5,13 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.20.3
+
+- Corregido en Windows: guardar en la administración instalada ya no se interrumpe; el interruptor «registros de errores apagados» vale ahora también para druck-windows.log; y los trabajos de impresión parten de tus preferencias de impresión de Windows personales, de modo que llega por fin lo que ajustaste en el controlador (antes Passermark tomaba los valores por defecto de la impresora).
+- Plan y póster, página tumbada al controlador: nuevo interruptor (solo Windows, recordado por impresora) para controladores PostScript que intercambian ancho y largo en formatos de rollo propios; con el interruptor las medidas van intercambiadas al controlador y Passermark gira el contenido con ello, para que el plan no salga tumbado en el rollo ni el póster tumbado en la tira.
+- Controlador por material: los materiales tienen una nueva columna «controlador»; abre el diálogo del fabricante para fijar por papel lo que solo conoce el controlador, por ejemplo en Epson el soporte, el modo de color y la calidad; el ajuste vale solo para la impresora del material, un clic derecho lo restablece.
+- «Vale para:» sobre los ajustes por plan muestra ahora si valen para todos los planes o solo para los elegidos (resaltado); «para todos» anula la selección.
+- Orientación que no cabe: cuando la orientación elegida no cabe en ningún rollo (por ejemplo el lado largo tumbado en el UG2), Passermark coloca el plan al revés; ahora se muestra con un signo de aviso y una nota emergente en la columna rollo, en vez de pasar en silencio, y la tolerancia de margen también se aplica.
 ## 1.20.2
 
 - Perfiles de comprobación: la comprobación se ejecuta según un perfil que decide, punto por punto, si se informa como error, aviso, nota o no se informa, con valores límite (resolución, cuerpo mínimo, grosor de línea, sangrado, cobertura de tinta, versión PDF/X ...). Incorporados: estándar, offset (siguiendo el PDF/X-4), offset de pliego GWG (GWG2015), impresión digital, gran formato y pantalla; perfiles propios en el editor de perfiles, con importación y exportación en JSON, elegidos en el panel de comprobación o en Documento -> perfil de comprobación. La línea de comandos y los flujos comprueban siempre con «estándar» salvo indicación contraria, así el resultado sigue siendo reproducible.
