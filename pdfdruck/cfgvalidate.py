@@ -199,6 +199,18 @@ def _check_updates(cfg: dict):
         raise ValueError("updates.channel muss stable oder test sein")
 
 
+def _check_bug_reports(cfg: dict):
+    """Anonymous bug reports: {"enabled": bool, "url": "https://…"} (pdfdruck/bugreport.py)."""
+    b = cfg.get("bug_reports", {})
+    if not isinstance(b, dict) or set(b) - {"enabled", "url"}:
+        raise ValueError("bug_reports ungültig")
+    if not isinstance(b.get("enabled", True), bool):
+        raise ValueError("bug_reports.enabled muss bool sein")
+    url = b.get("url", "")
+    if not isinstance(url, str) or (url and not url.startswith("https://")) or len(url) > 300:
+        raise ValueError("bug_reports.url muss leer oder eine https-Adresse sein")
+
+
 def _check_print_log(cfg: dict, windows: bool):
     """The print log block."""
     pl = cfg.get("print_log", {})
@@ -359,6 +371,7 @@ def _validate(cfg, icc_dir: str, windows: bool):
         "print_log",
         "materials",
         "updates",
+        "bug_reports",
     }
     extra = set(cfg) - allowed
     if extra:
@@ -366,6 +379,7 @@ def _validate(cfg, icc_dir: str, windows: bool):
     _check_general(cfg, windows)
     _check_print_log(cfg, windows)
     _check_updates(cfg)
+    _check_bug_reports(cfg)
     dp = cfg.get("default_printer", "")
     if dp and not _queue_ok(dp, windows):
         raise ValueError("default_printer ungültig")

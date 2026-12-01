@@ -9,6 +9,10 @@
 - Driver per material: the materials have a new "driver" column; it opens the maker's dialog to set per paper what only the driver knows, for example Epson's medium, colour mode and quality; the setting applies only to the material's printer, a right click resets it.
 - "Applies to:" above the per-plan settings now shows whether they apply to all plans or only to the selected ones (highlighted); "for all" lifts the selection.
 - Orientation that does not fit: when the chosen orientation fits no roll (for example the long side sideways on the UG2), Passermark lays out the plan the other way round; that now shows with a warning sign and a tooltip in the roll column instead of happening silently, and the margin tolerance applies to it too.
+- Report a bug (bug icon next to "Help", the menu entry there, and the error and crash messages): a description, the checkbox "include the error logs (cleaned)" and an editable preview of what will be sent; under Linux the browser opens for it now, and Passermark always shows a reply with the address to copy.
+- Sending anonymously removes user and computer name, document paths, mail and IP addresses beforehand; every report gets a random number, and a small proof of work slows down mass sending.
+- Reporting on GitHub pre-fills version, system and print path in the form (the address stays under 1800 characters); the administration gains the switch "allow anonymous error reports", and the GitHub form a section for plan and poster printing.
+
 ## 1.20.2
 
 - Check profiles: the check runs with a profile that decides per finding whether it is reported as an error, a warning, a note or not at all, with limits (resolution, smallest type, line width, bleed, ink coverage, PDF/X version ...). Built in: standard, offset (along PDF/X-4), GWG sheetfed offset (GWG2015), digital, large format and screen; own profiles in the profile editor, with import and export as JSON, chosen in the check panel or under Document -> check profile. Command line and workflows always check with "standard" unless told otherwise, so the result stays reproducible.

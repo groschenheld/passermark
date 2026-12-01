@@ -245,6 +245,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/app.py` | Program-wide state + single instance. |
 | `pdfdruck/autofix.py` | Repair everything that can be repaired automatically (1.20.2) – job ``autofix``. |
 | `pdfdruck/bleedgen.py` | Create bleed for customer files without it |
+| `pdfdruck/bugreport.py` | Report a bug – two ways, both only on the user's click: |
 | `pdfdruck/cfgvalidate.py` | Validation of the admin configuration – shared by the Linux helper (pkexec) and the Windows helper (UAC). |
 | `pdfdruck/checkprofile.py` | Check profiles (1.20.2): which findings of the document check are reported how, and with which limits. |
 | `pdfdruck/checkreport.py` | Check report as PDF (1.20.2) |

@@ -392,6 +392,10 @@ class MainActionsMixin:
             a = QAction(tr("Windows-Druck testen …"), self)
             a.triggered.connect(self._win_print_test)
             m.addAction(a)
+        a = QAction(tr("Fehler melden …"), self)
+        a.setToolTip(tr("Anonym an den Entwickler oder über GitHub – mit Vorschau, was gesendet wird"))
+        a.triggered.connect(lambda: __import__("pdfdruck.gui.crashui", fromlist=["x"]).report_bug(self))
+        m.addAction(a)
         a = QAction(tr("Fehlerprotokolle öffnen"), self)
         a.triggered.connect(lambda: __import__("pdfdruck.gui.crashui", fromlist=["x"]).open_log_dir())
         m.addAction(a)
@@ -401,6 +405,13 @@ class MainActionsMixin:
         a.setToolTip(tr("Lizenz von Passermark (GPL-3.0) und aller mitgelieferten Komponenten (Qt, Ghostscript, …)"))
         a.triggered.connect(self._open_licenses)
         m.addAction(a)
+        # bug icon right next to "Hilfe": reporting a problem in one click
+        a = QAction(svg_icon("bug"), "", self)
+        a.setToolTip(tr("Fehler melden …"))
+        a.setStatusTip(tr("Anonym an den Entwickler oder über GitHub – mit Vorschau, was gesendet wird"))
+        a.triggered.connect(lambda: __import__("pdfdruck.gui.crashui", fromlist=["x"]).report_bug(self))
+        mb.addAction(a)
+        self.a_report_bug = a
 
     def _build_main_toolbar(self, dock):
         """Main toolbar in the groups of the 1.19.0 design: file · navigation · tools · rotate/layout · zoom."""

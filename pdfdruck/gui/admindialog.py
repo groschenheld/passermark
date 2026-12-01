@@ -198,6 +198,19 @@ class AdminDialog(QDialog):
         row.addWidget(self.cmb_channel)
         row.addStretch(1)
         f.addRow(tr("Aktualisierungen:"), row)
+        from .. import bugreport
+
+        b = bugreport.settings(self.cfg)
+        self.chk_reports = QCheckBox(tr("Anonyme Fehlermeldungen erlauben"))
+        self.chk_reports.setChecked(b["enabled"])
+        self.chk_reports.setToolTip(
+            tr(
+                "Hilfe → Fehler melden: Nutzer dürfen eine bereinigte Meldung (ohne Namen, Dokumentpfade, "
+                "Mail- und IP-Adressen) an den Entwickler schicken – nur auf Klick, nach Vorschau. "
+                "Aus: nur der Weg über GitHub"
+            )
+        )
+        f.addRow(tr("Fehlermeldungen:"), self.chk_reports)
 
     def _general_workflow_folders(self, f):
         """Further workflow folders for everyone, e.g. a network share."""
@@ -412,6 +425,9 @@ class AdminDialog(QDialog):
         self.cfg["office_converter"] = self.cmb_conv.currentData()
         self.cfg["language"] = self.cmb_lang.currentData() or ""
         self.cfg["updates"] = {"enabled": self.chk_updates.isChecked(), "channel": self.cmb_channel.currentData()}
+        br = dict(self.cfg.get("bug_reports") or {})
+        br["enabled"] = self.chk_reports.isChecked()
+        self.cfg["bug_reports"] = br
         self.cfg["workflow_dirs"] = [self.lst_wfdirs.item(i).text() for i in range(self.lst_wfdirs.count())]
         self.cfg["print_log"] = {
             "force": self.chk_plog.isChecked(),

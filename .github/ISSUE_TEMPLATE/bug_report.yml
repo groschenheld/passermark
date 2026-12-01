@@ -44,6 +44,7 @@ body:
         - "Drucken, Druckdialog / Printing"
         - "Ausschießen, Broschüre, Nutzen / Imposition"
         - "Druckaufbereitung: Prüfen, CMYK, Beschneiden / Prepress"
+        - "Plan- und Posterdruck / Plan and poster printing"
         - "CutContour, Objekte trennen / CutContour, separate objects"
         - "Bearbeiten, Seiten teilen / Editing, split pages"
         - "Variable Daten, Daten erfassen / Variable data"
@@ -88,8 +89,8 @@ body:
     attributes:
       label: "Fehlerprotokoll / Error log"
       description: |
-        Hilfe → Fehlerprotokolle öffnen → neueste Datei hier einfügen oder anhängen.
-        Help → Open error logs → paste or attach the newest file.
+        Über Hilfe → Fehler melden … liegen die Protokolle schon in der Zwischenablage. Sonst: Hilfe → Fehlerprotokolle öffnen → neueste Datei hier einfügen oder anhängen.
+        Via Help → Report a bug … the logs are already on the clipboard. Otherwise: Help → Open error logs → paste or attach the newest file.
       render: text
   - type: textarea
     id: file

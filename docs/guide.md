@@ -90,7 +90,7 @@ Since 1.19 the window follows a design sheet by the author:
 | ↳ **Plan & Poster** | plan printing (Ctrl+Alt+P) · poster printing · hand the document over to plan/poster printing · last prints (history) · rolls of the printers |
 | **Ansicht** (view) | page arrangement · rulers (Ctrl+R) · measure (Ctrl+Shift+L) · trim and bleed (Ctrl+Shift+B) · soft proof · sidebar · whole page (Ctrl+1), page width (Ctrl+2), actual size (Ctrl+0) · rotate view |
 | **Verwaltung** (administration) | admin defaults (password prompt) · open the preset folder |
-| **Hilfe** (help) | command line guide and variable data guide (PDF) · get examples · Windows print test (Windows only) · open error logs · check for updates · licences |
+| **Hilfe** (help) | command line guide and variable data guide (PDF) · get examples · Windows print test (Windows only) · report a bug (anonymously to the developer or via the GitHub form, see below; also the bug icon right of the menu) · open error logs · check for updates · licences |
 
 Home/End jump to the first/last page; Ctrl+4…7 switch the page arrangement.
 
@@ -216,6 +216,14 @@ defaults, finisher templates, colour management, tray assignment, colour profile
 **Updates** (`updates.py`, `gui/updatestatus.py`): check against the GitHub releases (stable or test channel),
 download with checksum, apply per installation type (AppImage swaps itself, Windows setup runs silently, an
 install.sh installation is reinstalled by the root helper from the source package).
+
+**Bug reports** (`bugreport.py`, `gui/crashui.ReportDialog`, receiver at issue.passwright.eu, not part of the repo): Help →
+Report a bug, also from the error message and the crash notice. Only on the user's click: either anonymously to
+the developer's receiver (description plus, if ticked, the newest error logs – cleaned of user/computer name,
+document paths, mail and IP addresses; the user sees and can edit exactly what is sent; a random report number,
+no computer ID) or via the GitHub form with version, system and print path filled in. The anonymous way can be
+switched off in the administration (`"bug_reports": {"enabled": false}`); its address is `bugreport.REPORT_URL`
+or `"bug_reports": {"url": "https://…"}`. The receiver stores files and sends a mail, it keeps no IP addresses. Against abuse (an open-source client cannot carry a secret): a proof of work bound to the content (20 bits, about a second), the same content only once, limits per address (salted hash, daily salt) and per day, storage outside the web root or no service.
 
 **Error logs** (`crashlog.py`, `gui/crashui.py`, `gui/stallwatch.py`): every error and every hang of the
 interface ends up in a log file that can be sent along; after a crash the next start points to it. Qt's own
