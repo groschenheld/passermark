@@ -50,10 +50,32 @@ from .plantexts import (
     ROTATE_TEXT,
 )
 
+_INFO_CACHE: dict = {}  # analysis results per page (file, state, settings) – the same plan again: at once
+_INFO_MAX = 300
 log = logging.getLogger(__name__)
 
 SETTINGS_KEY = "plan"  # user setting: last used plan settings
 PRINTER_KEY = "plan_printer"
+
+
+def _cache_key(args: dict):
+    """Key of an analysis result: file (path, size, modification time), page and the settings that matter."""
+    try:
+        st = os.stat(args["path"])
+    except OSError:
+        return None
+    area = args.get("area")
+    return (
+        os.path.abspath(args["path"]),
+        st.st_size,
+        st.st_mtime_ns,
+        args["page"],
+        args["frame"],
+        round(float(args["margin_mm"]), 2),
+        round(float(args["hairline_mm"]), 3),
+        tuple(sorted((args.get("scale") or {}).items())),
+        repr(area) if area else "",
+    )
 
 
 def _keys(kind: str) -> tuple:
@@ -231,6 +253,7 @@ class PlanDialog(PlanBuildMixin, QDialog):
             plist = [p for p in printers.list_printers() if p.name != printers.PDF_TARGET]
         except Exception:  # noqa: BLE001 – printer/driver query: works without the value
             plist = []
+        self._models = {p.name: p.model or "" for p in plist}
         for p in plist:
             self.cmb_printer.addItem(p.name + (f" – {p.model}" if p.model else ""), p.name)
         for e in pp.hotfolders():
@@ -242,6 +265,10 @@ class PlanDialog(PlanBuildMixin, QDialog):
     def _printer_changed(self, *_a):
         self.printer = self.cmb_printer.currentData() or ""
         self.caps = None
+        if getattr(self, "route_box", None) is not None:
+            name = "" if pp.is_folder(self.printer) else self.printer
+            self.route_box.set_printer(name, getattr(self, "_models", {}).get(name, ""))
+        self._route_changed()
         if self.printer and not pp.is_folder(self.printer):
             try:
                 self.caps = self.session.caps_for(self.printer)
@@ -251,6 +278,13 @@ class PlanDialog(PlanBuildMixin, QDialog):
         self._fill_materials()
         self._fill_color_test()
         self._load_rolls()
+
+    def _route_changed(self):
+        """Label next to the printer: direct route of the chosen printer (set in the box "Druckweg")."""
+        from .common import show_route
+
+        p = getattr(self, "printer", "") or ""
+        show_route(getattr(self, "lbl_route", None), self.session.cfg, "" if pp.is_folder(p) else p)
 
     def _fill_color_test(self):
         """Colour profile, intent and driver colour for tests (this print only): profiles of the printer."""
@@ -398,9 +432,11 @@ class PlanDialog(PlanBuildMixin, QDialog):
         """Add pages of a document to the list (``own``: the window opened it and closes it later)."""
         if own:
             self.owned.append(doc)
+        s = self.settings()
         for p in pages if pages is not None else range(len(doc)):
             it = pp.Item(p, 1, None, source=source, doc=doc)
             self.items.append(it)
+            self._fast_area(it, s)
             self._queue.append(it)
         self._rebuild()
         self._timer.start()
@@ -501,8 +537,7 @@ class PlanDialog(PlanBuildMixin, QDialog):
                 it.ov["frame"] = k
             else:
                 it.ov.pop("frame", None)
-            it.area = None
-            self._requeue(it)
+            self._reset_area(it)
         self._timer.start()
         self._refresh()
 
@@ -535,10 +570,28 @@ class PlanDialog(PlanBuildMixin, QDialog):
     # ------------------------------------------------------------------ #
     def _redetect(self, *_a):
         for it in self.items:
-            it.area = None
-            self._requeue(it)
+            self._reset_area(it)
         self._timer.start()
         self._refresh()
+
+    def _fast_area(self, it, s=None) -> bool:
+        """Outer edge (page, page + margin): the print area from the page size at once – the roll is known
+        immediately; the background only counts hairlines and draws the small picture."""
+        es = pp.eff(s if s is not None else self.settings(), it)
+        try:
+            W, H = it.doc.get_page_size(it.page)
+        except Exception:  # noqa: BLE001 – the analysis finds out
+            return False
+        it.area = pp.page_area(W, H, es.frame, es.margin_mm)
+        it._hair_only = it.area is not None
+        return it.area is not None
+
+    def _reset_area(self, it):
+        """Print area anew (setting changed): at once for the outer edge, otherwise detect in the background."""
+        it.area = None
+        it._hair_only = False
+        self._fast_area(it)
+        self._requeue(it)
 
     def _redetect_hairlines(self, *_a):
         """Count the hairlines again (scale changed) – in the background, the print area stays."""
@@ -598,7 +651,16 @@ class PlanDialog(PlanBuildMixin, QDialog):
                     "scale": {"scale_mode": es.scale_mode, "scale_pct": es.scale_pct, "scale_mm": es.scale_mm},
                     "area": [list(it.area.rect), it.area.kind, it.area.note] if hair else None,
                 }
-                svc.call("plan_item", args, lambda err, res, it=it, tok=it._tok: self._item_done(it, tok, err, res))
+                key = _cache_key(args)
+                hit = _INFO_CACHE.get(key) if key else None
+                if hit is not None:
+                    QTimer.singleShot(0, lambda it=it, tok=it._tok, hit=hit: self._item_done(it, tok, None, hit))
+                    continue
+                svc.call(
+                    "plan_item",
+                    args,
+                    lambda err, res, it=it, tok=it._tok, key=key: self._item_done(it, tok, err, res, key),
+                )
         local = next(
             (it for it in self._queue if not getattr(it, "_sent", False)),
             None,
@@ -633,8 +695,12 @@ class PlanDialog(PlanBuildMixin, QDialog):
         it._hair_only = False
         self._refresh()
 
-    def _item_done(self, it, tok, err, res):
+    def _item_done(self, it, tok, err, res, key=None):
         """Answer of the analysis process for one plan."""
+        if key and not err and res:
+            if len(_INFO_CACHE) >= _INFO_MAX:
+                _INFO_CACHE.pop(next(iter(_INFO_CACHE)))
+            _INFO_CACHE[key] = res
         if getattr(self, "_closed", False) or it not in self.items or tok != getattr(it, "_tok", 0):
             return
         it._sent = False
@@ -721,7 +787,8 @@ class PlanDialog(PlanBuildMixin, QDialog):
                 self._refresh()
                 self._timer.start()  # next file
 
-            svc.call("preflight", {"path": src, "deep_layers": False, "profile": self.cmb_check.currentData()}, got)
+            args = {"path": src, "deep_layers": False, "profile": self.cmb_check.currentData(), "quick": True}
+            svc.call("preflight", args, got)
             self._timer.stop()
             return
         QApplication.processEvents()
@@ -735,7 +802,7 @@ class PlanDialog(PlanBuildMixin, QDialog):
                 buf = io.BytesIO()
                 it.doc.save(buf)
                 data = buf.getvalue()
-            self._checks[src] = preflight.analyze(data, profile=self.cmb_check.currentData())
+            self._checks[src] = preflight.analyze(data, profile=self.cmb_check.currentData(), quick=True)
         except Exception:  # noqa: BLE001 – the plan stays printable, the check is a hint
             log.warning("Plandruck: Prüfung von %s fehlgeschlagen", src, exc_info=True)
             self._checks[src] = None
@@ -855,8 +922,7 @@ class PlanDialog(PlanBuildMixin, QDialog):
         self._color_button()
         if redetect:
             for it in targets:
-                it.area = None
-                self._requeue(it)
+                self._reset_area(it)
             self._timer.start()
         elif {"scale_pct", "scale_mode", "scale_mm"} & set(vals):
             self._redetect_hairlines()
@@ -1483,6 +1549,7 @@ class PlanDialog(PlanBuildMixin, QDialog):
             ]
             st = pp.compact(dataclasses.replace(s, printer="", rolls=[], dry_run=False, title="", overrides={}))
             st.pop("printer", None)
+            st["frame"] = s.frame  # always: the default changed in 1.20.3 (older entries without it mean "auto")
             planhistory.add(self.kind, self.printer, st, items, info.get("total_m", 0), len(info.get("jobs", [])))
         except Exception:  # noqa: BLE001 – Verlauf darf den Druck nie stören
             pass
@@ -1538,6 +1605,8 @@ class PlanDialog(PlanBuildMixin, QDialog):
         self.owned, self.items, self._queue = [], [], []
         try:
             base = dict(pp.defaults_for(self.kind), **(entry.get("settings") or {}))
+            if self.kind != "poster" and "frame" not in (entry.get("settings") or {}):
+                base["frame"] = "auto"  # entry from before 1.20.3: the print area was detected then
             base["kind"] = self.kind
             s = core.settings_from_dict(pp.PlanSettings, base)
         except (TypeError, ValueError):

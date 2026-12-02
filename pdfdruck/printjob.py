@@ -7,13 +7,16 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
 import tempfile
 
-from . import colorconv, config, layout, printers
+from . import colorconv, config, layout, printers, printroute
 from .l10n import tr
+
+log = logging.getLogger(__name__)
 
 
 def make_plans(sizes, pages, sheet, settings: layout.LayoutSettings, reverse: bool = False, trims=None, bleeds=None):
@@ -320,6 +323,14 @@ def send_prepared(
             off = printers.color_off_option(caps)
             if off:
                 opts[off[0]] = off[1]
+        dpi = (
+            _preraster_dpi(values)
+            if printers.PRERASTER_KEY in values
+            else printers.preraster_default(session.cfg, printer)
+        )
+        route = printroute.route_for(session.cfg, printer)
+        if route.direct:  # administration: straight to the device/RIP – no driver, no silent fallback
+            return _send_direct(route, printer, job, title, values, copies, dpi, tmp, sent)
         if caps.backend == "win":  # Windows: via GDI to the vendor driver
             from .printers_win import print_pdf
 
@@ -327,7 +338,11 @@ def send_prepared(
                 sent.update(opts)
                 if values.get(printers.COLOR_OFF_KEY) == "1":
                     sent["ICMMethod"] = "none"
-            return print_pdf(printer, job, title, values, copies, collate)
+                if dpi:
+                    sent[printers.PRERASTER_KEY] = str(dpi)
+            return print_pdf(printer, job, title, values, copies, collate, raster_dpi=dpi)
+        if dpi:
+            job = _rastered(job, dpi, tmp)
         opts.update(
             {
                 "copies": str(copies),
@@ -343,9 +358,59 @@ def send_prepared(
         )
         if sent is not None:
             sent.update(opts)
+            if dpi:
+                sent[printers.PRERASTER_KEY] = str(dpi)
         return printers.submit(printer, job, title, opts)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _preraster_dpi(values: dict) -> int:
+    try:
+        v = int(values.get(printers.PRERASTER_KEY) or 0)
+    except (TypeError, ValueError):
+        return 0
+    return v if v in printers.PRERASTER_DPI else 0
+
+
+def _rastered(job: str, dpi: int, tmp: str) -> str:
+    """The job as a picture PDF (pre-rasterised) – logged with time and size."""
+    from . import preraster
+
+    out = os.path.join(tmp, "job-raster.pdf")
+    info = preraster.raster_pdf(job, out, dpi)
+    log.info("Vorgerastert: %s", info)
+    return out
+
+
+def _send_direct(route, printer: str, job: str, title: str, values: dict, copies: int, dpi: int, tmp: str, sent):
+    """Direct route (IPP/LPR/port 9100): the finished PDF, copies, with IPP the media size and the roll."""
+    if dpi:
+        job = _rastered(job, dpi, tmp)
+    media = printroute.page_mm(job)
+    source = str(values.get(printers.MEDIA_SOURCE_KEY) or "")
+    try:
+        res = printroute.send(route, job, title, copies, media, source)
+    except printroute.RouteError as e:
+        log.warning("Direktdruck %s → %s fehlgeschlagen: %s", printer, route.uri, e)
+        raise RuntimeError(tr("Direktdruck an {0} fehlgeschlagen: {1}").format(route.uri, e)) from e
+    log.info(
+        "Direktdruck %s → %s: %s (Format %s, Rolle %s, Vorrastern %s)", printer, route.uri, res, media, source, dpi
+    )
+    if sent is not None:
+        sent.clear()
+        sent.update({"__route__": route.uri, "copies": str(copies)})
+        if media:
+            sent["media-size"] = f"{media[0]}x{media[1]}mm"
+        if source:
+            sent["media-source"] = source
+        if dpi:
+            sent[printers.PRERASTER_KEY] = str(dpi)
+    jid = res.get("id")
+    try:
+        return int(jid)
+    except (TypeError, ValueError):
+        return 0
 
 
 def print_file(path: str, session, password: str | None = None) -> tuple[str, int]:

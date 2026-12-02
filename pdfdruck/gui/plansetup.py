@@ -351,8 +351,9 @@ class MaterialsDialog(QDialog):
         "Quelle",
         "geprüft",
         "Treiber",
+        "RGB als sRGB",
     )
-    C_COLOR, C_TAC, C_PRN, C_SRC, C_OK, C_DRV = 7, 8, 9, 10, 11, 12
+    C_COLOR, C_TAC, C_PRN, C_SRC, C_OK, C_DRV, C_SRGB = 7, 8, 9, 10, 11, 12, 13
 
     def __init__(self, parent, session, printer: str, caps, device: list | None = None):
         super().__init__(parent)
@@ -508,6 +509,15 @@ class MaterialsDialog(QDialog):
         ok.setToolTip(tr("Abhaken, wenn die Einstellungen geprüft sind (vom Gerät bzw. importiert: anfangs ungeprüft)"))
         self.tbl.setCellWidget(n, self.C_OK, ok)
         self.tbl.setCellWidget(n, self.C_DRV, self._driver_button(self.orig[n]))
+        sr = QCheckBox()
+        sr.setChecked(bool(m.get("rgb_tag")))
+        sr.setToolTip(
+            tr(
+                "Vor dem Senden RGB ohne Profil als sRGB kennzeichnen – die Farbwerte bleiben gleich, der RIP muss "
+                "nicht raten (hilft, wenn er sonst z. B. Adobe RGB annimmt und alles zu kräftig druckt)."
+            )
+        )
+        self.tbl.setCellWidget(n, self.C_SRGB, sr)
 
     def _driver_button(self, o: dict) -> QPushButton:
         """Windows: the vendor's driver dialog for this material (colour mode, media type, quality of e.g. Epson)."""
@@ -566,6 +576,7 @@ class MaterialsDialog(QDialog):
                     },
                     "source": o.get("source", "hand"),
                     "checked": self.tbl.cellWidget(i, self.C_OK).isChecked(),
+                    "rgb_tag": self.tbl.cellWidget(i, self.C_SRGB).isChecked(),
                     "color_mode": self.tbl.cellWidget(i, self.C_COLOR).currentData() or "convert",
                     "id": mid,
                     "name": name,

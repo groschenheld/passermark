@@ -561,6 +561,46 @@ _BL_OFF_RX = re.compile(r"^(false|off|no|0|none|normal|standard)$|bordered|with\
 COLOR_OFF_KEY = "__driver_color_off__"  # job value "1": switch the driver's own colour adjustment off (this job)
 FEED_SWAP_KEY = "__feed_swap__"  # job value "1" (Windows): hand a roll page over as landscape (width ↔ length)
 FEED_SWAP_SETTING = "win_feed_swap"  # user setting: printers whose device lays the portrait roll page wrong
+PRERASTER_KEY = "__preraster__"  # job value "<dpi>" / "0": render the pages to pictures before sending
+MEDIA_SOURCE_KEY = "__media_source__"  # job value: IPP media-source of the roll (direct route only)
+PRERASTER_DPI = (150, 300, 600)
+PRERASTER_SETTING = "print_preraster"  # user setting: {printer: dpi} (0 = off) – set in the print windows
+
+
+def _dpi(v) -> int | None:
+    return int(v) if isinstance(v, int) and not isinstance(v, bool) and (v == 0 or v in PRERASTER_DPI) else None
+
+
+def preraster_admin(cfg: dict | None, printer: str) -> int:
+    """Administration: resolution jobs for this printer are pre-rasterised with (0 = off)."""
+    return _dpi((((cfg or {}).get("printers") or {}).get(printer) or {}).get("preraster", 0)) or 0
+
+
+def preraster_user(printer: str) -> int | None:
+    """The choice made in a print window for this printer (None = none, the administration applies)."""
+    from .l10n import load_settings
+
+    return _dpi((load_settings().get(PRERASTER_SETTING) or {}).get(printer))
+
+
+def set_preraster_user(printer: str, dpi: int | None):
+    """Remember the pre-rasterising for this printer (None: back to the administration's setting)."""
+    from .l10n import load_settings, save_settings
+
+    d = load_settings()
+    cur = dict(d.get(PRERASTER_SETTING) or {})
+    if dpi is None:
+        cur.pop(printer, None)
+    else:
+        cur[printer] = int(dpi)
+    d[PRERASTER_SETTING] = cur
+    save_settings(d)
+
+
+def preraster_default(cfg: dict | None, printer: str) -> int:
+    """Resolution jobs for this printer are pre-rasterised with (0 = off): print window choice, else administration."""
+    u = preraster_user(printer)
+    return u if u is not None else preraster_admin(cfg, printer)
 
 
 def feed_swap(printer: str) -> bool:

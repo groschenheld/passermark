@@ -385,7 +385,37 @@ def _devmode_for_job(printer: str, values: dict, copies: int, collate: bool, swa
     setf("Copies", max(1, copies), DM_COPIES)
     setf("Collate", 1 if collate else 0, DM_COLLATE)
     dm.Fields = fields
-    return dm
+    return _merged(printer, dm)
+
+
+MERGE_INFO: dict = {}  # last merge: {"merged": bool, "before": {...}} – for the job log
+
+
+def _merged(printer: str, dm):
+    """Let the driver take over the changed public fields (paper size, roll, media …) into its own private part.
+    Windows asks for exactly this (DocumentProperties with DM_IN_BUFFER | DM_OUT_BUFFER) – without it, PostScript
+    and plotter drivers keep the custom size they stored themselves (e.g. a 42″ roll) and only confirm ours to
+    Windows. Any failure: the DEVMODE as it was."""
+    MERGE_INFO.clear()
+    MERGE_INFO["before"] = _dm_summary(dm)
+    try:
+        import win32print
+
+        h = win32print.OpenPrinter(printer)
+        try:
+            out = win32print.GetPrinter(h, 2)["pDevMode"]  # a buffer of the driver's full size
+            if out is None:
+                MERGE_INFO["merged"] = False
+                return dm
+            r = win32print.DocumentProperties(0, h, printer, out, dm, DM_IN_BUFFER | DM_OUT_BUFFER)
+        finally:
+            win32print.ClosePrinter(h)
+        MERGE_INFO["merged"] = r == 1
+        return out if r == 1 else dm
+    except Exception as e:  # noqa: BLE001 – driver/spooler: print with the DEVMODE as built
+        MERGE_INFO["merged"] = False
+        MERGE_INFO["error"] = repr(e)[:200]
+        return dm
 
 
 # --------------------------------------------------------------------------- #
@@ -644,6 +674,7 @@ def _open_dc(printer: str, values: dict, copies: int, collate: bool, want_mm: tu
         how = paper_fit(got, want_mm) if want_mm else "same"
         seen.append([round(v, 1) for v in got])
         info.update(devmode=_dm_summary(dm), paper_mm=[round(v, 1) for v in got], swap=swap, fit=how)
+        info.update({f"devmode_{k}": v for k, v in MERGE_INFO.items()})  # what Passermark set, did the driver take it
         if how or not cust:
             return hdc, how or "same"
         win32gui.DeleteDC(hdc)
@@ -665,6 +696,7 @@ def print_pdf(
     copies: int = 1,
     collate: bool = True,
     force_mode: str | None = None,
+    raster_dpi: int = 0,
 ) -> int:
     """Hand the fully imposed PDF to the Windows driver page by page.
 
@@ -685,7 +717,9 @@ def print_pdf(
     wanted, dpi_setting = print_settings()
     if force_mode:
         wanted = force_mode
-    info = {"printer": printer, "wanted": wanted}
+    if raster_dpi:  # pre-rasterise (plans): raster at exactly this resolution, never PostScript/vector
+        wanted, dpi_setting = "raster", int(raster_dpi)
+    info = {"printer": printer, "wanted": wanted, "preraster": int(raster_dpi or 0)}
     doc = pdfium.PdfDocument(pdf_path)
     w0, h0 = doc.get_page_size(0) if len(doc) else (0.0, 0.0)
     want = (w0 * 25.4 / 72.0, h0 * 25.4 / 72.0) if len(doc) else None

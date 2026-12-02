@@ -502,6 +502,7 @@ class AdminDialog(QDialog):
         pc = self._pcfg(name)
         inner = QWidget()
         v = QVBoxLayout(inner)
+        self._build_route_box(v, name, pc)
         for gname, gtext, keys in caps.groups:
             box = QGroupBox(
                 gtext
@@ -593,6 +594,182 @@ class AdminDialog(QDialog):
         self.p_area.setWidget(inner)
         fit_width(inner)
         self.p_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+
+    # ---------------- Print route and pre-rasterising ---------------- #
+    ROUTE_KINDS = (
+        ("", "Druckertreiber (Standard)"),
+        ("ipp", "Direkt per IPP – ohne Treiber"),
+        ("lpd", "Direkt per LPR – ohne Treiber"),
+        ("socket", "Direkt an Port 9100 – ohne Treiber"),
+    )
+
+    def _build_route_box(self, v, name, pc):
+        """Print route (driver or directly to the device/RIP) and pre-rasterising – at the top of the printer page,
+        so a direct route is never overlooked."""
+        from .. import printroute
+
+        g = QGroupBox(tr("Druckweg und Vorrastern – Standard für alle Benutzer"))
+        f = QFormLayout(g)
+        hint = QLabel(
+            tr(
+                "Standard ist der Druckertreiber. „Direkt“ schickt Passermark das fertige PDF selbst an das Gerät – "
+                "ohne Treiber und ohne Warteschlange des Systems. Nur einschalten, wenn das Netzwerk das erlaubt. "
+                "Hängt ein RIP davor (Fiery, PRISMAsync …), muss die Adresse die des RIP sein, nie die der Maschine. "
+                "Gespeichert wird der direkte Weg erst nach einer erfolgreichen Prüfung. Im Druck-, Plan- und "
+                "Posterfenster lässt sich beides je Drucker für den eigenen Benutzer ändern."
+            )
+        )
+        hint.setWordWrap(True)
+        hint.setStyleSheet(f"color: {theme.MUTED};")
+        f.addRow(hint)
+        route = printroute.admin_route(self.cfg, name)
+        self.cmb_route = QComboBox()
+        fill_combo(
+            self.cmb_route, [(k, tr(t)) for k, t in self.ROUTE_KINDS], "ipp" if route.scheme == "ipps" else route.scheme
+        )
+        f.addRow(tr("Druckweg:"), self.cmb_route)
+        row = QHBoxLayout()
+        self.ed_route = QLineEdit(route.uri)
+        self.ed_route.setPlaceholderText(tr("ipp://10.0.0.5/ipp/print · lpd://10.0.0.5/queue · socket://10.0.0.5:9100"))
+        row.addWidget(self.ed_route, 1)
+        b_auto = QPushButton(tr("Automatisch"))
+        b_auto.setToolTip(
+            tr("Adresse aus dem Port des Druckers ermitteln und prüfen (IPP, sonst LPR, sonst Port 9100)")
+        )
+        b_check = QPushButton(tr("Verbindung prüfen"))
+        row.addWidget(b_auto)
+        row.addWidget(b_check)
+        f.addRow(tr("Adresse:"), row)
+        self.lbl_route = QLabel()
+        self.lbl_route.setWordWrap(True)
+        f.addRow(self.lbl_route)
+        self.cmb_preraster = QComboBox()
+        fill_combo(
+            self.cmb_preraster,
+            [(0, tr("Aus"))] + [(d, tr("{0} dpi").format(d)) for d in printers.PRERASTER_DPI],
+            printers.preraster_admin(self.cfg, name),
+        )
+        self.cmb_preraster.setToolTip(
+            tr(
+                "Passermark rendert jede Seite vor dem Senden zum Bild – für Geräte, die an CAD-Plänen mit "
+                "zehntausenden Vektoren ewig rechnen oder mit vollem Speicher abbrechen. Dauert am PC etwas, die "
+                "Datei wird größer; Farben wie in der Bildschirmdarstellung."
+            )
+        )
+        f.addRow(tr("Vorrastern:"), self.cmb_preraster)
+        self.cmb_preraster.currentIndexChanged.connect(
+            lambda _i: (
+                pc.__setitem__("preraster", int(self.cmb_preraster.currentData() or 0))
+                if self.cmb_preraster.currentData()
+                else pc.pop("preraster", None)
+            )
+        )
+        self._route_state(name, pc)
+        self.cmb_route.currentIndexChanged.connect(lambda _i: self._route_kind(name, pc))
+        self.ed_route.textEdited.connect(lambda _t: self._route_edited(name, pc))
+        b_check.clicked.connect(lambda: self._route_check(name, pc))
+        b_auto.clicked.connect(lambda: self._route_auto(name, pc))
+        v.addWidget(g)
+
+    def _route_state(self, name, pc):
+        from .. import printroute
+
+        kind = self.cmb_route.currentData() or ""
+        self.ed_route.setEnabled(bool(kind))
+        route = printroute.admin_route(self.cfg, name)
+        if not kind:
+            txt, col = tr("Aufträge gehen über den Druckertreiber."), theme.MUTED
+        elif route.direct and route.uri == self.ed_route.text().strip():
+            txt = tr("Geprüft und aktiv: {0}").format(route.uri) + (f" – {route.answer}" if route.answer else "")
+            col = theme.OK
+        else:
+            txt, col = tr("Noch nicht geprüft – wird erst nach „Verbindung prüfen“ gespeichert."), theme.WARN
+        self.lbl_route.setText(txt)
+        self.lbl_route.setStyleSheet(f"color: {col};")
+
+    def _route_kind(self, name, pc):
+        kind = self.cmb_route.currentData() or ""
+        pc.pop("route", None)
+        if kind:
+            host = self._route_host(name)
+            uri = self.ed_route.text().strip()
+            if not uri.startswith(kind + "://") and not (kind == "ipp" and uri.startswith("ipps://")):
+                default = {"ipp": "ipp://{0}/ipp/print", "lpd": "lpd://{0}/lp", "socket": "socket://{0}:9100"}[kind]
+                self.ed_route.setText(default.format(host or "…"))
+        self._route_state(name, pc)
+
+    def _route_edited(self, name, pc):
+        from .. import printroute
+
+        route = printroute.admin_route(self.cfg, name)
+        if route.direct and route.uri != self.ed_route.text().strip():
+            pc.pop("route", None)
+        self._route_state(name, pc)
+
+    def _route_host(self, name) -> str:
+        from .. import rolls
+
+        try:
+            return rolls.host_for(self.s, name)
+        except Exception:  # noqa: BLE001 – the admin enters it
+            return ""
+
+    def _route_driver(self, name) -> str:
+        p = next((p for p in self.plist if p.name == name), None)
+        return p.model if p else ""
+
+    def _route_store(self, name, pc, c):
+        import getpass
+        import time
+
+        try:
+            who = getpass.getuser()
+        except Exception:  # noqa: BLE001
+            who = ""
+        pc["route"] = {"uri": c.uri, "by": who[:60], "at": time.strftime("%Y-%m-%d"), "answer": (c.model or "")[:200]}
+
+    def _route_check(self, name, pc):
+        from .. import printroute
+
+        uri = self.ed_route.text().strip()
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            c = printroute.check(uri, name, self._route_driver(name))
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._route_result(name, pc, c)
+
+    def _route_auto(self, name, pc):
+        from .. import printroute
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            c = printroute.auto(self._route_host(name), name, self._route_driver(name))
+        finally:
+            QApplication.restoreOverrideCursor()
+        if c.uri:
+            self.ed_route.setText(c.uri)
+            self.cmb_route.blockSignals(True)
+            scheme = c.uri.split("://", 1)[0]
+            self.cmb_route.setCurrentIndex(max(0, self.cmb_route.findData("ipp" if scheme == "ipps" else scheme)))
+            self.cmb_route.blockSignals(False)
+            self.ed_route.setEnabled(True)
+        self._route_result(name, pc, c)
+
+    def _route_result(self, name, pc, c):
+        if c.ok:
+            self._route_store(name, pc, c)
+            self._route_state(name, pc)
+            box = QMessageBox.warning if c.warnings else QMessageBox.information
+            box(
+                self,
+                tr("Verbindung prüfen"),
+                c.text() + "\n\n" + tr("Der direkte Druckweg wird mit „Speichern“ aktiv."),
+            )
+            return
+        pc.pop("route", None)
+        self._route_state(name, pc)
+        QMessageBox.warning(self, tr("Verbindung prüfen"), c.text())
 
     # ---------------- Tray assignment ---------------- #
     def _build_tray_table(self, v, name, caps, pc):
@@ -1105,7 +1282,13 @@ class AdminDialog(QDialog):
         self.cfg["printers"] = {
             k: v
             for k, v in self.cfg.get("printers", {}).items()
-            if v.get("options") or v.get("color_profile") or v.get("devmode") or v.get("presets") or v.get("trays")
+            if v.get("options")
+            or v.get("color_profile")
+            or v.get("devmode")
+            or v.get("presets")
+            or v.get("trays")
+            or v.get("route")
+            or v.get("preraster")
         }
         qopts = [[q, k, v] for (q, k), v in self.queue_changes.items()]
         n_sys = 0

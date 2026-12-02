@@ -63,6 +63,10 @@ class PlanBuildMixin:
         self.cmb_printer = QComboBox()
         self.cmb_printer.setMinimumWidth(160)
         top.addWidget(self.cmb_printer)
+        self.lbl_route = QLabel()  # direct route (administration): never overlooked
+        self.lbl_route.setStyleSheet(f"color: white; background: {theme.WARN}; padding: 2px 6px; border-radius: 3px;")
+        self.lbl_route.hide()
+        top.addWidget(self.lbl_route)
         top.addStretch(1)
         self.lbl_rolls = MsgBox(3, theme.MUTED)
         self.btn_reload = QPushButton(tr("Rollen neu lesen"))
@@ -173,6 +177,10 @@ class PlanBuildMixin:
         rv = QVBoxLayout(right)
         rv.setContentsMargins(0, 0, 0, 0)
         self._build_length_group(rv)
+        from .routebox import RouteBox
+
+        self.route_box = RouteBox(self.session, self._route_changed)  # per printer, as in the print window
+        rv.addWidget(self.route_box)
         self._build_settings_group(rv)
         self._build_banner_group(rv)
         rv.addStretch(1)
@@ -342,8 +350,12 @@ class PlanBuildMixin:
         fill_combo(self.cmb_frame, [(k, tr(t)) for k, t in FRAME_TEXT.items()], s0.frame)
         self.cmb_frame.setToolTip(
             tr(
-                "Zwei Außenlinien: gedruckt wird bis zur äußeren – sie verschwindet, um den "
-                "Plan bleibt ein exakter Rand. Sonst: Inhalt + Rand."
+                "Außenrand: die Seite wird so gedruckt, wie sie ist – die Rolle steht sofort fest. Eine Rahmenlinie "
+                "am Plan liegt ohnehin im unbedruckbaren Rand des Druckers.\n"
+                "Außenrand + Rand rundum: für Pläne, die bis an die Kante gezeichnet sind – rundum kommt weißer "
+                "Rand dazu.\n"
+                "Erkennen (langsam): die Seite wird gerendert, um zwei Außenlinien oder den Inhalt zu finden – "
+                "bei CAD-Plänen dauert das Sekunden."
             )
         )
         f.addRow(tr("Druckbereich:"), self.cmb_frame)
@@ -352,7 +364,10 @@ class PlanBuildMixin:
         self.spn_margin.setDecimals(1)
         self.spn_margin.setSuffix(" mm")
         self.spn_margin.setValue(s0.margin_mm)
-        f.addRow(tr("Rand ohne Außenlinien:"), self.spn_margin)
+        self.spn_margin.setToolTip(
+            tr("„Außenrand + Rand rundum“: so viel weißer Rand kommt rundum dazu. Erkennen: Rand um den Inhalt.")
+        )
+        f.addRow(tr("Rand:"), self.spn_margin)
         self.cmb_rotate = QComboBox()
         fill_combo(self.cmb_rotate, [(k, tr(t)) for k, t in ROTATE_TEXT.items()], s0.rotate)
         f.addRow(tr("Lage:"), self.cmb_rotate)
@@ -563,7 +578,7 @@ class PlanBuildMixin:
             (self.cmb_align, "align", lambda: self.cmb_align.currentData() or "center"),
             (self.cmb_rotate, "rotate", lambda: self.cmb_rotate.currentData() or "auto"),
             (self.cmb_bleed, "bleed_mode", lambda: self.cmb_bleed.currentData() or "mirror"),
-            (self.cmb_frame, "frame", lambda: self.cmb_frame.currentData() or "auto"),
+            (self.cmb_frame, "frame", lambda: self.cmb_frame.currentData() or "none"),
         ):
             w.currentIndexChanged.connect(lambda _i, key=key, get=get: self._set_field({key: get()}))
         self.spn_bleed.valueChanged.connect(lambda v: self._set_field({"bleed_mm": v}))

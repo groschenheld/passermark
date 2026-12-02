@@ -30,6 +30,7 @@ STEPS = {
     "fonts": ("font_missing", "font_std14"),
     "softmask": ("transparency_gradient",),
     "spots": ("spot_count",),
+    "rgbcare": ("rgb_untagged", "rgb_gray", "rgb_black_text", "icc_problem"),
     "cmyk": ("rgb",),
     "overprint": ("overprint_white", "overprint_black_text"),
     "bleed": ("bleed",),
@@ -41,6 +42,7 @@ LABELS = {
     "fonts": "Schriften einbetten",
     "softmask": "Transparente Verläufe umwandeln",
     "spots": "Sonderfarben in CMYK umwandeln (Schneidkonturen bleiben)",
+    "rgbcare": "RGB pflegen (ohne Umwandlung)",
     "cmyk": "RGB in CMYK umwandeln",
     "overprint": "Überdrucken korrigieren",
     "bleed": "Anschnitt erzeugen",
@@ -62,6 +64,7 @@ class AutofixSettings:
     font_map: dict = field(default_factory=dict)  # {font name: font file}
     bleed_mode: str = "mirror"  # mirror | stretch
     dpi: int = 300  # transparent gradients
+    rgb_tag: bool = True  # "RGB pflegen": RGB without profile marked as sRGB (values unchanged)
 
 
 @dataclass
@@ -202,6 +205,16 @@ def _apply(key: str, data: bytes, rep, s: AutofixSettings, target: str, tmp: str
             colorrules.ColorRulesSettings(black_text=False, black_lines=False, to_process=["*"]),
         )
         return out, list(more)[:3]
+    if key == "rgbcare":
+        from . import rgbcare
+
+        found = {getattr(i, "check", "") for i in rep.issues}
+        return rgbcare.fix(
+            data,
+            tag=bool(s.rgb_tag) and "rgb_untagged" in found,
+            gray=bool({"rgb_gray", "rgb_black_text"} & found),
+            profiles="icc_problem" in found,
+        )
     if key == "cmyk":
         from . import cmyk
 

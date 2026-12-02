@@ -293,6 +293,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/planprint.py` | Plan printing on roll printers (production print, usually 75/80 g paper). No Qt. |
 | `pdfdruck/platform.py` | Operating system differences in one place: paths, user id, notifications, programs. |
 | `pdfdruck/preflight.py` | Preflight: check a document (fonts, layers, transparency, characters) and repair it in a targeted way. |
+| `pdfdruck/preraster.py` | Pre-rasterise a finished print PDF: every page becomes a picture (in strips) at a fixed resolution. |
 | `pdfdruck/presets.py` | Presets: named settings per job – the same files for the GUI, the command line and (later) the watcher. |
 | `pdfdruck/pressexport.py` | Output for the print shop (job "press"): convert as recommended, always embed the printing condition as output intent, check before/after, optionally a package with PDF, ICC profiles and a short report. |
 | `pdfdruck/printcli.py` | Printing without a user interface (workflow step "print", passermark-cli printers / caps). |
@@ -301,11 +302,13 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/printjob.py` | Build and send a print job â shared by the print dialog and right-click printing. |
 | `pdfdruck/printlog.py` | Print log: every print job with its exact settings – one JSON file per job plus printlog.csv. No Qt. |
 | `pdfdruck/printmat.py` | Print materials for roll printers (plan & poster): main category, then the settings per material. |
+| `pdfdruck/printroute.py` | Print route per printer: through the driver (default) or directly to the device – IPP, LPR or port 9100. |
 | `pdfdruck/probe.py` | Device check: what a printer/plotter reveals over the network – raw, to pass on and evaluate. No Qt. |
 | `pdfdruck/proof.py` | Preview the way it comes out of the printer (as far as predictable). |
 | `pdfdruck/rasterexport.py` | Export pages as images: PNG, JPG or TIFF. |
 | `pdfdruck/renderproc.py` | Render server for the page view: its own process with its own pdfium (pdfium is not thread-safe). |
 | `pdfdruck/repair.py` | Repair PDFs and optimize them for sharing. |
+| `pdfdruck/rgbcare.py` | RGB for RIPs: find and repair what goes wrong with RGB in print – without converting it. |
 | `pdfdruck/roland.py` | Roland cutting plotters (CAMM-1 GS/GS2/GR/GX …) over the network (raw port 9100): loaded material width and direct cut jobs in CAMM-GL III (HP-GL dialect). |
 | `pdfdruck/rolls.py` | Rolls of large-format printers and plotters: what is loaded (width, grammage, media, remaining length). |
 | `pdfdruck/selftest.py` | Self-test of the finished program file (EXE/AppImage): checks that all bundled dependencies load. |
@@ -386,6 +389,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/gui/propsdialog.py` | Datei → Eigenschaften: location, file, document, pages, fonts, check. |
 | `pdfdruck/gui/renderclient.py` | Page rendering in the background: one render process for the whole program (see renderproc.py). |
 | `pdfdruck/gui/repairdialog.py` | Dialog: repair PDFs, optimize for sharing, set/remove password protection. |
+| `pdfdruck/gui/routebox.py` | Print route and pre-rasterising of the chosen printer – the same box in the print, plan and poster window. |
 | `pdfdruck/gui/settingsdialog.py` | File → Settings: the user's personal settings (currently: language). |
 | `pdfdruck/gui/shrinkdialog.py` | Reduce file size: breakdown of the file size and every measure on/off separately. |
 | `pdfdruck/gui/sidebarwin.py` | The sidebar as its own window (1.20.1). |

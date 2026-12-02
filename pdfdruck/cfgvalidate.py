@@ -331,6 +331,8 @@ def _check_printer(q: str, pc, ids: set, windows: bool):
         "tray_auto",
         "tray_live",
         "tray_host",
+        "route",
+        "preraster",
     }
     if unknown:
         raise ValueError(f"Drucker {q}: unbekannte Schlüssel {sorted(unknown)}")
@@ -344,6 +346,26 @@ def _check_printer(q: str, pc, ids: set, windows: bool):
         raise ValueError(f"Drucker {q}: Intent ungültig")
     _check_trays(q, pc)
     _check_presets(q, pc)
+    _check_route(q, pc)
+
+
+def _check_route(q: str, pc: dict):
+    """Direct print route (IPP/LPR/port 9100) and pre-rasterising of printer q."""
+    from .printroute import valid_uri
+
+    r = pc.get("route")
+    if r is not None:
+        if not isinstance(r, dict) or set(r) - {"uri", "by", "at", "answer"}:
+            raise ValueError(f"Drucker {q}: Druckweg ungültig")
+        if not valid_uri(str(r.get("uri", ""))):
+            raise ValueError(f"Drucker {q}: Adresse für den Direktdruck ungültig")
+        for k in ("by", "at", "answer"):
+            v = r.get(k, "")
+            if not isinstance(v, str) or len(v) > 200 or re.search(r"[\x00-\x1f]", v):
+                raise ValueError(f"Drucker {q}: Druckweg {k} ungültig")
+    pr = pc.get("preraster", 0)
+    if isinstance(pr, bool) or not isinstance(pr, int) or pr not in (0, 150, 300, 600):
+        raise ValueError(f"Drucker {q}: Vorrastern ungültig")
 
 
 def validate(cfg, icc_dir: str, windows: bool = False):

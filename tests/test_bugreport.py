@@ -53,9 +53,12 @@ def test_recent_logs():
             f.write("\n".join(f"job {i}" for i in range(50)))
         text = bugreport.recent_logs()
         assert "Protokoll 4" in text and "Protokoll 2" in text and "Protokoll 1" not in text  # the newest three
-        assert "job 49" in text and "job 29" not in text  # the end of the job log
+        if sys.platform == "win32":
+            assert "job 49" in text and "job 29" not in text  # the end of the job log
+        else:
+            assert "job " not in text  # the Windows job log only on Windows
         short = bugreport.recent_logs(max_chars=60)
-        assert short.startswith("… (gekürzt)") and short.endswith("job 49")
+        assert short.startswith("… (gekürzt)") and len(short) <= 60 + len("… (gekürzt)\n")
     finally:
         crashlog.log_dir = old
 

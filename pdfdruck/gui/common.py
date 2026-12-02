@@ -96,6 +96,20 @@ def render_pixmap(page, scale: float, rotation: int = 0, dpr: float = 1.0) -> QP
     return pm
 
 
+def show_route(label, cfg, printer: str) -> bool:
+    """Label next to the printer name: shown only when the administration set a direct route for it."""
+    from .. import platform as _platform
+    from .. import printroute
+
+    route = printroute.route_for(cfg, printer) if printer else printroute.Route()
+    if label is None:
+        return route.direct
+    label.setText(printroute.badge(route, _platform.IS_WIN))
+    label.setToolTip(printroute.badge_tip(route) if route.direct else "")
+    label.setVisible(route.direct)
+    return route.direct
+
+
 def fill_combo(combo: QComboBox, choices, current):
     """choices: list of (value, text). All entries remain selectable ALWAYS."""
     combo.blockSignals(True)

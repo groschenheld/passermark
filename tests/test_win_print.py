@@ -16,6 +16,14 @@ import pypdfium2.raw as r
 from pdfdruck import printers  # noqa: F401  load first: on Windows printers.py pulls in printers_win
 from pdfdruck import printers_win as pw
 
+# the job log (druck-windows.log) of the many test prints must never land in the user's real log folder
+import tempfile as _tempfile  # noqa: E402
+
+from pdfdruck import platform as _pl_guard  # noqa: E402
+
+_LOGS = _tempfile.mkdtemp()
+_pl_guard.user_log_dir = lambda: _LOGS
+
 SAMPLE = os.path.join(HERE, "sample.pdf")
 _ORIG_DEVMODE = pw._devmode_for_job
 
@@ -155,6 +163,38 @@ def test_custom_paper_size_devmode():
     assert dm.Fields & pw.DM_PAPERWIDTH and dm.Fields & pw.DM_PAPERLENGTH and dm.Fields & pw.DM_PAPERSIZE
     dm = _ORIG_DEVMODE("T", {"PageSize": "9"}, 1, True)
     assert dm.PaperSize == 9 and not hasattr(dm, "PaperWidth")
+
+
+def test_driver_takes_over_the_changed_fields():
+    """After setting paper/roll the driver merges them into its private part (DM_IN_BUFFER | DM_OUT_BUFFER);
+    its answer is used – on any failure the DEVMODE as built."""
+    import sys as _sys
+
+    class DM:
+        Fields = 0
+
+    w32p = _sys.modules["win32print"]
+    calls = []
+    merged = DM()
+    w32p.OpenPrinter = lambda name: "h"
+    w32p.ClosePrinter = lambda h: calls.append("close")
+    w32p.GetPrinter = lambda h, level: {"pDevMode": merged}
+
+    def doc_props(hwnd, h, name, out, inp, mode):
+        calls.append(mode)
+        out.PaperWidth = inp.PaperWidth  # the driver takes the custom size
+        return 1
+
+    w32p.DocumentProperties = doc_props
+    pw.devmode_from_str = lambda printer, s: DM()
+    dm = _ORIG_DEVMODE("CW", {"PageSize": printers.custom_value(914, 1090.6)}, 1, True)
+    assert dm is merged and dm.PaperWidth == 9140
+    assert calls == [pw.DM_IN_BUFFER | pw.DM_OUT_BUFFER, "close"] and pw.MERGE_INFO["merged"] is True
+    w32p.DocumentProperties = lambda *a: -1  # driver refuses: keep ours
+    dm = _ORIG_DEVMODE("CW", {"PageSize": printers.custom_value(914, 1090.6)}, 1, True)
+    assert dm is not merged and dm.PaperWidth == 9140 and pw.MERGE_INFO["merged"] is False
+    for n in ("OpenPrinter", "ClosePrinter", "GetPrinter", "DocumentProperties"):
+        delattr(w32p, n)
 
 
 def test_paper_fit():

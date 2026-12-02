@@ -103,7 +103,7 @@ def recent_logs(max_chars: int = MAX_LOG_CHARS) -> str:
         except OSError:
             pass
     job = os.path.join(d, "druck-windows.log")
-    if os.path.exists(job):
+    if sys.platform == "win32" and os.path.exists(job):  # the Windows job log; elsewhere only test leftovers
         try:
             with open(job, encoding="utf-8", errors="replace") as f:
                 lines = f.read().splitlines()[-MAX_JOB_LINES:]

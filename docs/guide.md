@@ -160,6 +160,32 @@ window never waits for a CAD plan; the preview of the print pages is drawn from 
 On Windows `printers_win._open_dc` checks the paper the driver really took: turned → the page is turned, too small
 → error instead of a cut-off plan; `druck-windows.log` records page, paper and the DEVMODE fields.
 
+1.20.3 – **print area, speed, print route.** The print area is by default the *outer edge* (`frame` `none`): the
+page as it is, nothing is rendered, so print area and roll are known the moment a plan is added
+(`planprint.page_area`, `PlanDialog._fast_area`); a frame line drawn on the plan lies in the printer's unprintable
+margin anyway. `pad` (*Außenrand + Rand rundum*) adds a white margin all round (`margin_mm`, default 5 mm) for plans
+drawn up to the edge. Detecting two outer lines or the content (`auto`, `frame`, `margin`) is still there, marked
+*langsam* – a CAD plan with hatches renders for seconds. The background then only draws a small page picture
+(rendered at thumbnail size) and counts hairlines; results are kept per file, page and settings for the session
+(`_INFO_CACHE`). Prints from the history without a stored `frame` (before 1.20.3) reopen with `auto`. The plan check
+runs with `preflight.analyze(quick=True)`: no file size analysis; parts a profile switches off entirely (safety
+distance, overprint) are skipped everywhere; layers are looked up with a filtered content parse (`BDC`/`Do` only).
+**Print route** per printer (`printroute.py`): set in the box *Druckweg* of the print, plan and poster window
+(`gui/routebox.py`, remembered per printer for the user – settings `print_routes`, `print_preraster`) and valid in
+every window; the administration (Druckerstandards → *Druckweg und Vorrastern*, `printers.<name>.route` /
+`.preraster`) sets the default for all users. Driver (default) or directly to the device/RIP – IPP Print-Job (PDF, copies,
+`print-scaling none`, `media-col` with the page size and the roll's `media-source`; a device that rejects these
+gets the job once more without them), LPR (RFC 1179) or port 9100. *Automatisch* takes the host from the printer
+port (`rolls.host_for`) and tries IPPS/IPP, LPR, 9100; *Verbindung prüfen* asks the address
+(Get-Printer-Attributes) and warns when the system printer belongs to a RIP/print server but a bare engine answers.
+A direct route is only stored after a successful check (`by`, `at`, `answer`). Print, plan and poster windows show a
+label next to the printer (`gui/common.show_route`); `printjob.send_prepared` takes the route for every job, logs
+it, and a failure is an error – never a silent fallback to the driver. **Vorrastern** (`preraster.py`): plan/poster
+jobs as picture PDF (strips of 1024 rows rendered in worker processes, grey strips as DeviceGray, Flate) at 150/300/600
+dpi – per printer for every job (box *Druckweg*, otherwise the administration); CLI/workflow per plan job with
+`PlanSettings.preraster` ("" = as the printer, `off`, dpi). On Windows through the driver it forces the GDI raster
+path at that resolution (`print_pdf(raster_dpi=…)`).
+
 **Prepress check** (`preflight.py`, sidebar *Prüfung*): fonts (embedded, subset, Type 3 …), layers,
 transparency, page boxes and bleed, protection, PDF/X and output intent, form fields, empty pages, page size
 against the default printer, images (resolution, colour space – `imagecheck.py`). Every finding names its
@@ -180,7 +206,7 @@ as PDF (`checkreport.py`: summary set with reportlab, then the original pages wi
 numbered by a pikepdf overlay in page coordinates) or as text. *Alles reparieren …* (`gui/autofixdialog.py`, job `autofix` in `autofix.py`) plans one step per
 finding with an automatic repair, each can be switched off; printing condition for RGB → CMYK and PDF/X-4; the
 result opens as an edited document. The ink coverage check (`preflight.measure_tac`)
-separates with Ghostscript via the CMYK output intent and locates the areas above `tac_max`. Dokument → Prüfprofil chooses, *Prüfprofile bearbeiten …* (`gui/checkprofiledialog.py`) edits
+separates with Ghostscript via the CMYK output intent and locates the areas above `tac_max`. **RGB for RIPs** (`rgbcare.py`, 1.20.3): RGB stays RGB unless converted on purpose; the check reports what goes wrong with it anyway – RGB without profile (the RIP guesses its source profile), grey as RGB (mixed from all inks, casts), black text as RGB (four-colour black), damaged/duplicate/v4 profiles (checks `rgb_untagged`, `rgb_gray`, `rgb_black_text`, `icc_problem`; warnings in Offset, GWG, Digital, Plan). The repair step *RGB pflegen* marks untagged RGB as sRGB (`/DefaultRGB`, the values stay), turns grey/black RGB colours and grey RGB images into grey (images lossless, JPEG stays JPEG), replaces damaged RGB profiles by sRGB (CC0 sRGB v2 profile built in) and merges duplicates. Plan & poster materials have *RGB als sRGB*: the marking is applied to every job and hot-folder file of that material. Dokument → Prüfprofil chooses, *Prüfprofile bearbeiten …* (`gui/checkprofiledialog.py`) edits
 ("Melden" / "Grenzwerte"), saves as an own profile, imports and exports.
 
 **Colour** (`colorcheck.py`, `cmyk.py`, `colorconv.py`, `proof.py`, `pipette.py`, `colorlab.py`): colour check

@@ -10,10 +10,11 @@ from __future__ import annotations
 from PySide6.QtWidgets import QComboBox
 
 FRAME_TEXT = {
-    "auto": "Automatisch (zwei Außenlinien, sonst Inhalt + Rand)",
-    "frame": "Auf die äußere Linie",
-    "margin": "Inhalt + Rand",
-    "none": "Ganze Seite",
+    "none": "Außenrand (ganze Seite)",
+    "pad": "Außenrand + Rand rundum",
+    "auto": "Zwei Außenlinien erkennen, sonst Inhalt + Rand (langsam)",
+    "frame": "Auf die äußere Linie (langsam)",
+    "margin": "Inhalt + Rand (langsam)",
 }
 ROTATE_TEXT = {
     "auto": "Kürzeste Länge auf der Rolle (drehen erlaubt)",
@@ -41,7 +42,7 @@ COPIES_TEXT = {
 }
 SCALE_TEXT = {"pct": "Prozent", "short": "Kurze Kante auf", "long": "Lange Kante auf"}
 ALIGN_TEXT = {"center": "Mittig", "left": "Am Rand (links)", "right": "Am Rand (rechts)"}
-KIND_SHORT = {"frame": "Außenlinie", "margin": "Rand", "page": "Seite", "empty": "leer"}
+KIND_SHORT = {"frame": "Außenlinie", "margin": "Rand", "page": "Seite", "pad": "Seite + Rand", "empty": "leer"}
 PREVIEW_PX = 150  # preview image: longer edge in pixels
 PREVIEW_MAX = 24  # at most this many print pages in the preview
 ORIGIN_TEXT = {

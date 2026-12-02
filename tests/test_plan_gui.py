@@ -69,7 +69,8 @@ class Edit(W.QLineEdit):
 
 
 from pdfdruck.gui import planbuild as PB
-for _m in (P, PB, PS):  # the window is built in planbuild, the setup dialogs live in plansetup
+from pdfdruck.gui import routebox as RB
+for _m in (P, PB, PS, RB):  # the window is built in planbuild, the setup dialogs live in plansetup
     _m.QComboBox, _m.QSpinBox, _m.QDoubleSpinBox, _m.QCheckBox, _m.QLineEdit = Combo, Spin, Spin, Check, Edit
 import pypdfium2 as pdfium
 import test_planprint as T
@@ -87,6 +88,29 @@ with T.FakePlotter() as fp:
     assert dlg.printer == "Plotter", dlg.printer
     assert [r.width_mm for r in dlg.rolls] == [594, 841, 914] and dlg.rolls[1].slot == "Roll2"
     assert len(dlg.items) == 2 and len(dlg._queue) == 2
+    # print route box (per printer, as in the print window): pre-rasterise as the administration / own choice
+    rb = dlg.route_box
+    assert rb.printer == "Plotter" and rb.cmb_kind.currentData() == "" and rb.cmb_raster.count() == 5
+    sess.cfg.setdefault("printers", {})["Plotter"] = {"preraster": 150}
+    rb.set_printer("Plotter")
+    assert "150" in rb.cmb_raster.items[0][0] and pp.preraster_dpi(sess, "Plotter", dlg.settings()) == 150
+    rb.cmb_raster.setCurrentIndex(rb.cmb_raster.findData(300))
+    rb._raster_changed()
+    assert pp.preraster_dpi(sess, "Plotter", dlg.settings()) == 300
+    rb.cmb_raster.setCurrentIndex(rb.cmb_raster.findData(0))
+    rb._raster_changed()
+    assert pp.preraster_dpi(sess, "Plotter", dlg.settings()) == 0
+    rb.cmb_raster.setCurrentIndex(0)                # back to the administration
+    rb._raster_changed()
+    assert pp.preraster_dpi(sess, "Plotter", dlg.settings()) == 150
+    sess.cfg["printers"].pop("Plotter")
+    # 1.20.3: outer edge by default – print area and roll at once, the background only draws/counts
+    assert all(it.area is not None and it.area.kind == "page" and it._hair_only for it in dlg.items)
+    dlg._refresh()
+    assert all(it.fit is not None and it.fit.width_mm == 841 for it in dlg.items)
+    dlg.cmb_frame.setCurrentIndex(dlg.cmb_frame.findData("auto"))
+    dlg._set_field({"frame": "auto"})
+    assert all(it.area is None for it in dlg.items) and len(dlg._queue) == 2
     while dlg._queue:
         dlg._analyze_next()
     # 1.20.2: document check after the detection, profile "plot" of this window
@@ -106,7 +130,7 @@ with T.FakePlotter() as fp:
     # answer of the analysis process (plan_item): area, hairlines and page picture, outdated answers ignored
     from pdfdruck import planprint as PP
     it0 = dlg.items[0]
-    info = PP.item_info(src, it0.page)
+    info = PP.item_info(src, it0.page, "auto")
     dlg._requeue(it0)
     stale = it0._tok - 1
     dlg._item_done(it0, stale, None, dict(info, kind="page"))

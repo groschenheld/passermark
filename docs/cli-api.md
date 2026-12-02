@@ -32,7 +32,7 @@ Windows → `passermark-cli.exe` in the installation folder.
 | `serve [--config watch.json] [--once] [--check] [--json] [--quiet] [--log FILE]` | drop folders: files dropped into a folder run through its workflow (see below) |
 | `serve --init [--system]` | create a template watch.json plus an example workflow and drop folder – never overwrites |
 | `reprint log.json [--in FILE] [--dry-run] [--json]` | print a logged job again, exactly as logged (see *Print log*) |
-| `plan FILE … [--kind plan\|poster] [--material NAME] [--plt cut.plt] [--printer P] [--rolls 594,841,914] [--roll ROLL] [--align center\|left\|right] [--copies N] [--collate] [--no-split] [--by-roll] [--color gray] [--frame auto] [--margin 5] [--rotate auto] [--pages …] [--set k=v …] [--dry-run] [--json]` | plan printing on roll printers: print area, roll choice, run length per roll, print (see *Plan printing*) |
+| `plan FILE … [--kind plan\|poster] [--material NAME] [--plt cut.plt] [--printer P] [--rolls 594,841,914] [--roll ROLL] [--align center\|left\|right] [--copies N] [--collate] [--no-split] [--by-roll] [--color gray] [--frame none\|pad\|auto\|frame\|margin] [--margin 5] [--rotate auto] [--pages …] [--set k=v …] [--dry-run] [--json]` | plan printing on roll printers: print area, roll choice, run length per roll, print (see *Plan printing*) |
 | `rolls PRINTER [--host ADDRESS] [--json]` | the rolls loaded in a large-format printer (IPP, SNMP or entered by hand) |
 | `probe PRINTER\|ADDRESS [--host A] [--community C] [--out report.json] [--json]` | device check: open ports, all IPP attributes (incl. `media-col-database`), SNMP v2c/v1 (sysDescr, prtInputTable, prtMediaPathTable, vendor branch), resulting rolls and level `blind` · `status` · `catalog` – read only |
 | `shared-folder [--user NAME …] [--status] [--json]` | shared print folder for Passermark and its add-on programs (see *Shared print folder*); sets up via the root helper (pkexec), `--status` only reads |
@@ -233,7 +233,7 @@ RGB images carry the sRGB profile, CMYK images the print profile. With `--json` 
 
 - `autofix` (1.20.2, program: check panel → *Alles reparieren …*): checks with `profile` and repairs every finding
   that has an automatic repair, in this order: `layers` (flatten, `layers`: print | view), `hdr`, `fonts`
-  (`font_map`), `softmask` (transparent gradients, `dpi`), `spots` (spot colours → CMYK, cut contours stay), `cmyk`
+  (`font_map`), `softmask` (transparent gradients, `dpi`), `spots` (spot colours → CMYK, cut contours stay), `rgbcare` (1.20.4, RGB for RIPs without converting it: RGB without profile marked as sRGB – `rgb_tag`, default true –, grey and black RGB colours and grey RGB images to grey, damaged RGB profiles → sRGB, duplicate profiles merged), `cmyk`
   (RGB → CMYK with `target`, `intent`, `bpc`), `overprint`, `bleed` (`bleed_min_mm` of the profile, `bleed_mode`),
   `pdfx` (PDF/X-4: output intent, XMP `GTS_PDFXVersion`, document/version id, trim box, PDF 1.6, no JavaScript).
   `steps`: only these (default: all needed). Without `target` the CMYK output intent of the file is used; without
@@ -625,8 +625,11 @@ Bedingungen im Ablauf: `"if"` an einem Schritt, `{"choose": [{"if": …, "steps"
 Schritte `fail` (abbrechen mit Meldung, Fehlercode `rejected`) und `stop` (vorzeitig fertig). Prüfwerte und
 Vergleiche wie oben unter *Conditions*.
 
-Plandruck: Schritt `{"job": "plan", "settings": {…}}` bzw. `passermark-cli plan` – zwei Außenlinien: bis zur
-äußeren drucken, sonst Inhalt + 5 mm; Rolle mit der kürzesten Länge (Drehen erlaubt), nur Rollen mit Planpapier
+Plandruck: Schritt `{"job": "plan", "settings": {…}}` bzw. `passermark-cli plan` – Druckbereich `frame`: `none`
+(Standard seit 1.20.3, Außenrand = die Seite, ohne Rendern), `pad` (Seite + `margin_mm` rundum weiß), `auto`
+(zwei Außenlinien: bis zur äußeren drucken, sonst Inhalt + 5 mm), `frame`, `margin`; `preraster`: `""` (wie in der
+Verwaltung beim Drucker), `off`, `150`/`300`/`600` (dpi, Seiten vorher zum Bild); Druckweg direkt (IPP/LPR/9100)
+nur über die Verwaltung (`printers.<name>.route`); Rolle mit der kürzesten Länge (Drehen erlaubt), nur Rollen mit Planpapier
 (`weights`, Standard 75/80 g) bzw. passend zum `material` (Grammatur, sonst Name); feste Rolle mit `roll_pick` /
 `--roll` (Zufuhr, Name am Gerät oder Breite). Lage auf der Rolle `align` / `--align`: `left`/`right` = am Rand
 (Seite = Rollenbreite, nur ein Längsschnitt; Standard beim Plan), `center` = mittig (Standard beim Poster).

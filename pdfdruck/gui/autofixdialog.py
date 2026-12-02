@@ -61,6 +61,16 @@ class AutofixDialog(QDialog):
         if any(k in self.checks for k in autofix.NEEDS_TARGET):
             f.addRow(tr("Druckbedingung:"), self.cmb_target)
             f.addRow(tr("Render-Intent:"), self.cmb_intent)
+        self.chk_rgb_tag = QCheckBox(tr("RGB ohne Profil als sRGB kennzeichnen"))
+        self.chk_rgb_tag.setChecked(True)
+        self.chk_rgb_tag.setToolTip(
+            tr(
+                "Die Farbwerte bleiben gleich; der RIP muss nicht mehr raten, welches RGB gemeint ist. "
+                "Aus, wenn die Daten in Wahrheit Adobe RGB ohne Profil sind."
+            )
+        )
+        if "rgbcare" in self.checks:
+            f.addRow(tr("RGB:"), self.chk_rgb_tag)
         self.cmb_layers = QComboBox()
         self.cmb_layers.addItem(tr("wie beim Druck"), "print")
         self.cmb_layers.addItem(tr("wie am Bildschirm"), "view")
@@ -115,4 +125,5 @@ class AutofixDialog(QDialog):
             intent=self.cmb_intent.currentData() or "relative",
             layers=self.cmb_layers.currentData() or "print",
             font_map=dict(font_map or {}),
+            rgb_tag=self.chk_rgb_tag.isChecked(),
         )

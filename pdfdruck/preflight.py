@@ -128,6 +128,7 @@ class Report:
     forms: dict = field(default_factory=dict)  # {fields, widgets: [(page, rect, prints)], need_ap}
     blank: list = field(default_factory=list)  # blank pages (1-based)
     edge_ink: dict = field(default_factory=dict)  # page -> {side of the box: bleed mm} – content up to the edge
+    quick: bool = False  # plan check: without the file size analysis
     near_edge: dict = field(default_factory=dict)  # page -> [box] – text/logo closer than SAFETY_MM to the trim
     overprint: dict = field(default_factory=dict)  # overprint.scan(): {"white": {page: [box]}, "black_text": …}
     profile: object = None  # checkprofile.Profile the check ran with (None: "standard")
@@ -135,6 +136,7 @@ class Report:
     tac: dict = field(
         default_factory=dict
     )  # ink coverage (only with a limit): {max, page, limit, method, pages, areas}
+    rgbcare: object = None  # rgbcare.RgbFacts: RGB without profile, grey/black as RGB, odd profiles
     _blank_candidates: list = field(default_factory=list)
 
     def counts(self):
@@ -314,6 +316,18 @@ def _sub_reports(pdf, data: bytes, rep: Report):
     except Exception:
         log.warning("Prüfung: Farben/Bilder nicht geprüft", exc_info=True)
         rep.colors = None
+    sev = rep.profile.severity if rep.profile is not None else (lambda _k: "info")
+    if any(sev(k) != "off" for k in ("rgb_untagged", "rgb_gray", "rgb_black_text", "icc_problem")):
+        try:
+            from . import rgbcare
+
+            rep.rgbcare = rgbcare.survey(pdf, images=sev("rgb_gray") != "off")
+        except Exception:
+            log.warning("Prüfung: RGB-Details nicht geprüft", exc_info=True)
+            rep.rgbcare = None
+    if rep.quick or sev("file_size") == "off":
+        rep.size = None  # plan check / switched off: the size analysis reads every stream once more
+        return
     try:
         from . import shrink
 
@@ -344,15 +358,23 @@ def lim(rep: Report, key: str) -> float:
     return p.limit(key) if p is not None else float(checkprofile.LIMITS[key][0])
 
 
-def analyze(data: bytes, deep_layers: bool = True, pdfium_parts: bool = True, profile=None) -> Report:
+class _Skip(Exception):
+    """A part of the check the profile switched off entirely."""
+
+
+def analyze(
+    data: bytes, deep_layers: bool = True, pdfium_parts: bool = True, profile=None, quick: bool = False
+) -> Report:
     """Check the document. pdfium_parts=False: only the parts without pdfium (for background threads – pdfium is not
     thread-safe); complete the rest afterwards in the main thread with finish(). profile: check profile (name, file,
-    dict or checkprofile.Profile; None = "standard").
+    dict or checkprofile.Profile; None = "standard"). quick: plan check – without the file size analysis (it reads
+    every stream once more; CAD plans: seconds) and without the parts the profile switched off.
     """
     import pikepdf
 
     rep = Report()
     rep.profile = _profile(profile)
+    rep.quick = bool(quick)
     pdf = pikepdf.open(io.BytesIO(data))
     try:
         rep.pages = len(pdf.pages)
@@ -371,6 +393,10 @@ def analyze(data: bytes, deep_layers: bool = True, pdfium_parts: bool = True, pr
         try:
             from . import overprint
 
+            if all(
+                rep.profile.severity(k) == "off" for k in ("overprint_used", "overprint_white", "overprint_black_text")
+            ):
+                raise _Skip
             rep.overprint = overprint.scan(
                 pdf,
                 text_max_pt=lim(rep, "black_text_pt") or overprint.TEXT_MAX_PT,
@@ -378,6 +404,8 @@ def analyze(data: bytes, deep_layers: bool = True, pdfium_parts: bool = True, pr
             )
             if not lim(rep, "black_text_pt"):  # switched off in the profile
                 rep.overprint["black_text"] = {}
+        except _Skip:
+            rep.overprint = {}
         except Exception:
             log.warning("Prüfung: Überdrucken nicht geprüft", exc_info=True)
             rep.overprint = {}
@@ -670,7 +698,7 @@ def _safety_checks(data: bytes, rep: Report, max_pages: int = 100):
     import pypdfium2.raw as raw
 
     d = lim(rep, "safety_mm") * MM_PT
-    if d <= 0:
+    if d <= 0 or (rep.profile is not None and rep.profile.severity("safety") == "off"):
         return
     doc = pdfium.PdfDocument(data)
     try:
@@ -2170,9 +2198,89 @@ def _issues_raw(rep: Report) -> list[Issue]:
         _geometry_issues,
         _doc_issues,
         _limit_issues,
+        _rgbcare_issues,
     ):
         out += part(rep)
     out.sort(key=lambda i: (SEV_ORDER[i.severity], i.category))
+    return out
+
+
+def _rgbcare_issues(rep: Report) -> list[Issue]:
+    """RGB details for RIPs (rgbcare): without profile, grey and black as RGB, odd profiles – repaired by the
+    step "RGB pflegen" without converting the colours."""
+    f = rep.rgbcare
+    if f is None:
+        return []
+    out = []
+    if f.untagged:
+        pg = sorted(f.untagged)
+        out.append(
+            Issue(
+                "info",
+                "image",
+                tr(
+                    "RGB ohne Profil auf Seite {0}: Der RIP nimmt dafür sein eigenes Quellprofil an – passt meist, "
+                    "ist es Adobe RGB statt sRGB, wird der Druck zu kräftig. „RGB pflegen“ kennzeichnet es als "
+                    "sRGB, ohne die Farben umzuwandeln."
+                ).format(_pages_str(pg)),
+                pg,
+                check="rgb_untagged",
+            )
+        )
+    gray_pages = sorted(set(f.gray_vec) | {p for p, _w, _h in f.gray_img})
+    if gray_pages:
+        parts = []
+        if f.gray_img:
+            parts.append(tr("{0} graue Bilder in RGB").format(len(f.gray_img)))
+        if f.gray_vec:
+            parts.append(tr("{0} graue Farbangaben in RGB").format(sum(f.gray_vec.values())))
+        spots = [Spot(p, None, f"{w} × {h} px") for p, w, h in f.gray_img]
+        spots += [Spot(p, None, tr("graue RGB-Farbe")) for p in sorted(f.gray_vec)]
+        out.append(
+            Issue(
+                "info",
+                "image",
+                tr(
+                    "Grau als RGB auf Seite {0} ({1}): Der RIP mischt es aus allen Farben – Farbstiche möglich "
+                    "(z. B. violettes Grau). „RGB pflegen“ macht daraus Graustufen (nur Schwarz)."
+                ).format(_pages_str(gray_pages), ", ".join(parts)),
+                gray_pages,
+                spots,
+                check="rgb_gray",
+            )
+        )
+    if f.black_text:
+        pg = sorted(f.black_text)
+        out.append(
+            Issue(
+                "info",
+                "text",
+                tr(
+                    "Schwarzer Text in RGB auf Seite {0}: wird zu Vierfarbschwarz – kleine Schrift bekommt farbige "
+                    "Ränder. „RGB pflegen“ macht daraus reines Schwarz."
+                ).format(_pages_str(pg)),
+                pg,
+                check="rgb_black_text",
+            )
+        )
+    if f.broken or f.duplicates or f.v4:
+        parts = []
+        if f.broken:
+            parts.append(tr("{0} beschädigt").format(len(f.broken)))
+        if f.duplicates:
+            parts.append(tr("{0} mehrfach eingebettet").format(f.duplicates))
+        if f.v4:
+            parts.append(tr("{0} in ICC-Version 4 (ältere RIPs lesen sie teils nicht)").format(f.v4))
+        out.append(
+            Issue(
+                "warning" if f.broken else "info",
+                "image",
+                tr("Auffällige Farbprofile: {0}.").format(", ".join(parts))
+                + (" " + tr("„RGB pflegen“ ersetzt beschädigte RGB-Profile durch sRGB und legt doppelte zusammen.")),
+                [],
+                check="icc_problem",
+            )
+        )
     return out
 
 

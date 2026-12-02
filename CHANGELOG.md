@@ -12,6 +12,10 @@
 - Report a bug (bug icon next to "Help", the menu entry there, and the error and crash messages): a description, the checkbox "include the error logs (cleaned)" and an editable preview of what will be sent; under Linux the browser opens for it now, and Passermark always shows a reply with the address to copy.
 - Sending anonymously removes user and computer name, document paths, mail and IP addresses beforehand; every report gets a random number, and a small proof of work slows down mass sending.
 - Reporting on GitHub pre-fills version, system and print path in the form (the address stays under 1800 characters); the administration gains the switch "allow anonymous error reports", and the GitHub form a section for plan and poster printing.
+- The paper size now reaches the driver (DEVMODE takeover on Windows); this cures, among others, the ColorWave demanding a 42" roll and the Epson printing only half the page.
+- Plan & poster, speed and print area: "outer margin (whole page)" is the new default and the roll is fixed at once; "outer margin plus margin all round" adds 5 mm, the detection stays selectable, marked "(slow)"; the CLI gains --frame none|pad|..., the preview renders small and results are remembered per session, and the check in the plan window is about twice as fast.
+- Direct printing and pre-rasterising: the print route is set per printer, driver, IPP, LPR or port 9100, with "automatic", a connection test and a RIP warning; it is saved only after a successful test; every print window shows the route, so there is no silent fall-back to the driver; pre-rasterising at 150, 300 or 600 dpi is chosen per printer in the administration and per job in the window; the print log records route and preraster_dpi.
+- RGB for RIPs: RGB stays RGB unless it is converted explicitly; new check points for RGB without a profile, grey as RGB, black text in RGB and suspicious profiles; the new repair step "care for RGB (without conversion)", also as autofix; the materials gain an "RGB as sRGB" column.
 
 ## 1.20.2
 

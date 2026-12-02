@@ -6,8 +6,10 @@
 """Plan printing on roll printers (production print, usually 75/80 g paper). No Qt.
 
 Per plan (= PDF page):
-  * Frame: plans usually come with two outer lines. The outer one is the cut line – printing is limited to it, so
-    it disappears and an exact margin stays around the inner frame. Without two outer lines: content + 5 mm.
+  * Print area: by default the outer edge of the page (nothing is rendered – the roll is known at once). A frame
+    line drawn by the planner lies inside the printer's unprintable margin anyway. "pad" adds a white margin all
+    round (5 mm) for plans drawn up to the edge. On request: detect two outer lines (the outer one is the cut
+    line) or content + margin – this renders the page and takes seconds with CAD plans.
   * Roll: the one with the shortest run length (rotating is allowed: an A1 goes across the 841 roll instead of
     upright on the 594 – one manual cut more, but less paper). Same length -> the narrower roll.
   * Run length: only the plan sizes (no gaps, no lead-in) – per roll for one set and for all copies.
@@ -28,7 +30,8 @@ from .l10n import tr
 
 MM = layout.MM
 PLAN_WEIGHTS = (75, 80)
-FRAME_MODES = ("auto", "frame", "margin", "none")
+FRAME_MODES = ("none", "pad", "auto", "frame", "margin")
+FAST_FRAMES = ("none", "pad")  # print area from the page size alone – no rendering
 ROTATE_MODES = ("auto", "keep", "short", "long")
 BLEED_MODES = ("mirror", "blank", "color")
 ORDERS = ("list", "roll")
@@ -44,8 +47,8 @@ class PlanSettings:
     printer: str = ""  # empty = default printer
     color: str = ""  # color | gray | "" (as set in the driver)
     media: str = ""  # media type in the driver ("" = as set)
-    frame: str = "auto"  # auto | frame (two outer lines) | margin (content + margin) | none (page)
-    margin_mm: float = 5.0  # margin when there are no two outer lines
+    frame: str = "none"  # none (outer edge = page) | pad (page + margin_mm all round) | auto | frame | margin
+    margin_mm: float = 5.0  # pad: white margin added all round; margin/auto: margin around the content
     rotate: str = "auto"  # auto (shortest length) | keep (as supplied) | short (short side across) | long
     scale_pct: float = 100.0  # default: actual size
     bleed_mm: float = 0.0  # bleed all round
@@ -94,6 +97,7 @@ class PlanSettings:
     overrides: dict = field(default_factory=dict)  # per page (1-based, "3") overrides: {"scale_pct": 200, …}
     cut_sheets: bool = True  # set the printer's cut option to "after every page" (IPP trim, CutMedia …)
     edge_tol_mm: float = EDGE_TOL_MM  # up to this much wider than a roll: trim the edge (A1 594 on a 592.9 roll)
+    preraster: str = ""  # "" = as set for the printer (administration) | "off" | "150" | "300" | "600" (dpi)
 
 
 KINDS = ("plan", "poster")
@@ -260,6 +264,7 @@ def mm_text(v: float) -> str:
 
 
 KIND_TEXT = {
+    "pad": "Seite + Rand rundum",
     "frame": "Zwei Außenlinien – auf die äußere beschnitten",
     "margin": "Inhalt + Rand",
     "page": "Seite unverändert",
@@ -388,11 +393,23 @@ def detect_scale(W: float, H: float) -> float:
     return max(20.0, min(50.0, 3200 / longest_in)) / 72
 
 
-def detect(doc, i: int, mode: str = "auto", margin_mm: float = 5.0, gray=None) -> Area:
-    """Print area of a plan page. gray: the page already rendered in grey at detect_scale() (saves a pass)."""
-    W, H = doc.get_page_size(i)
+def page_area(W: float, H: float, mode: str = "none", margin_mm: float = 5.0) -> Area | None:
+    """Print area from the page size alone (W × H pt): none = the page, pad = the page plus a white margin all
+    round. None for the modes that have to look at the content."""
     if mode == "none":
         return Area((0.0, 0.0, W, H), "page")
+    if mode == "pad":
+        m = max(0.0, float(margin_mm)) * MM
+        return Area((-m, -m, W + m, H + m), "pad")
+    return None
+
+
+def detect(doc, i: int, mode: str = "none", margin_mm: float = 5.0, gray=None) -> Area:
+    """Print area of a plan page. gray: the page already rendered in grey at detect_scale() (saves a pass)."""
+    W, H = doc.get_page_size(i)
+    fast = page_area(W, H, mode, margin_mm)
+    if fast is not None:
+        return fast
     page = doc[i]
     try:
         scale = detect_scale(W, H)
@@ -1598,7 +1615,7 @@ THUMB_PX = 480  # longest side of the page picture for the preview of the print 
 def item_info(
     path: str,
     page: int,
-    frame: str = "auto",
+    frame: str = "none",
     margin_mm: float = 5.0,
     hairline_mm: float = 0.1,
     scale: dict | None = None,
@@ -1613,16 +1630,20 @@ def item_info(
     doc = pdfium.PdfDocument(path)
     try:
         W, H = doc.get_page_size(page)
+        a = (
+            Area(tuple(area[0]), area[1], area[2] if len(area) > 2 else "")
+            if area
+            else page_area(W, H, frame, margin_mm)
+        )
+        # only the detection needs the page in detail – the picture alone is rendered small (CAD plans: seconds)
+        sc = detect_scale(W, H) if a is None else THUMB_PX / max(W, H, 1.0)
         pg = doc[page]
         try:
-            sc = detect_scale(W, H)
             rgb = pg.render(scale=sc, may_draw_forms=True, no_smoothpath=True).to_numpy()[..., :3]
         finally:
             pg.close()
         rgb = np.ascontiguousarray(rgb[..., ::-1]) if rgb.shape[2] == 3 else rgb  # BGR(x) -> RGB
-        if area:
-            a = Area(tuple(area[0]), area[1], area[2] if len(area) > 2 else "")
-        else:
+        if a is None:
             a = detect(doc, page, frame, margin_mm, gray=rgb.min(axis=2))
         es = PlanSettings(**{k: v for k, v in (scale or {}).items() if k in ("scale_mode", "scale_pct", "scale_mm")})
         n = hairlines(doc, page, hairline_mm, factor(a, es) * 100.0)
@@ -1788,7 +1809,35 @@ def run_values(session, printer: str, caps, base_vals: dict, run: Run, rolls: li
 
         if feed_swap(printer):
             vals[FEED_SWAP_KEY] = "1"
+    from .printers import MEDIA_SOURCE_KEY, PRERASTER_KEY
+
+    vals[PRERASTER_KEY] = str(preraster_dpi(session, printer, s))  # "0" = explicitly not
+    if roll is not None and roll.device:
+        vals[MEDIA_SOURCE_KEY] = roll.device  # direct route (IPP): the roll as the device names it
     return vals, rmat
+
+
+def preraster_dpi(session, printer: str, s) -> int:
+    """Resolution this job is pre-rasterised with (0 = not): the choice in the window, else the administration."""
+    from .printers import PRERASTER_DPI, preraster_default
+
+    v = str(getattr(s, "preraster", "") or "")
+    if v == "off":
+        return 0
+    if v.isdigit() and int(v) in PRERASTER_DPI:
+        return int(v)
+    return preraster_default(getattr(session, "cfg", None), printer)
+
+
+def tag_srgb(path: str) -> None:
+    """Material option "RGB als sRGB": mark RGB without profile as sRGB in the file (values unchanged)."""
+    from . import rgbcare
+
+    with open(path, "rb") as fh:
+        data = fh.read()
+    out, _notes = rgbcare.fix(data, tag=True, gray=False, profiles=False)
+    with open(path, "wb") as fh:
+        fh.write(out)
 
 
 def submit_run(
@@ -1820,6 +1869,9 @@ def submit_run(
                 k += 1
             part = path + ".part"
             write_run(run, s, part, n)
+            fmat = material_of(eff(s, run.pieces[0][0].item) if run.pieces else s) or {}
+            if fmat.get("rgb_tag"):  # hot folder of a RIP: the same RGB marking as when printing
+                tag_srgb(part)
             os.replace(part, path)
             jid = os.path.basename(path)
             return jid
@@ -1837,6 +1889,8 @@ def submit_run(
             session.color[printer] = ("", intent)
 
         def prep(path):
+            if rmat and rmat.get("rgb_tag"):
+                tag_srgb(path)
             if icc and os.path.isfile(icc):
                 from .cmyk import embed_output_intent
 
@@ -1906,6 +1960,15 @@ def log_record(caps, printer, run: Run, roll, s: PlanSettings, vals: dict, sessi
     )
     e = rec["job"]
     e["kind"] = s.kind
+    if not is_folder(printer):
+        from . import printroute
+
+        route = printroute.route_for(getattr(session, "cfg", None), printer)
+        if route.direct:
+            e["route"] = route.uri
+        dpi = preraster_dpi(session, printer, s)
+        if dpi:
+            e["preraster_dpi"] = dpi
     e["roll_mm"] = round(run.width_mm, 1)
     e["roll"] = roll.label() if roll is not None else None
     e["length_mm"] = round(run.along * n, 1)

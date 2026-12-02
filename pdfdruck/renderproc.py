@@ -89,12 +89,12 @@ def page_info(data: bytes) -> list:
     return out
 
 
-def _call_preflight(path: str, deep_layers: bool = True, profile=None):
+def _call_preflight(path: str, deep_layers: bool = True, profile=None, quick: bool = False):
     from . import preflight
 
     with open(path, "rb") as f:
         data = f.read()
-    return preflight.analyze(data, deep_layers, pdfium_parts=True, profile=profile)
+    return preflight.analyze(data, deep_layers, pdfium_parts=True, profile=profile, quick=quick)
 
 
 def _call_plan_item(**kw):

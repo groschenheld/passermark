@@ -82,6 +82,14 @@ class PrintBuildMixin:
         self.lbl_pstate = QLabel()
         self.lbl_pstate.setWordWrap(True)
         f.addRow(tr("Status:"), self.lbl_pstate)
+        self.lbl_route = QLabel()  # direct route (administration): never overlooked
+        self.lbl_route.setStyleSheet(f"color: white; background: {theme.WARN}; padding: 2px 6px; border-radius: 3px;")
+        self.lbl_route.hide()
+        f.addRow(self.lbl_route)
+        from .routebox import RouteBox
+
+        self.route_box = RouteBox(self.s, self._route_changed)
+        f.addRow(self.route_box)
         self.lbl_admin = QLabel()
         self.lbl_admin.setWordWrap(True)
         self.lbl_admin.setStyleSheet(f"color: {theme.MUTED};")

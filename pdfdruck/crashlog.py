@@ -60,7 +60,12 @@ def system_info() -> str:
     for mod, label in (("pypdfium2", "pypdfium2"), ("pikepdf", "pikepdf"), ("numpy", "numpy"), ("scipy", "scipy")):
         try:
             m = __import__(mod)
-            lines.append(f"{label}: {getattr(m, '__version__', getattr(m, 'V_PYPDFIUM2', '?'))}")
+            ver = getattr(m, "__version__", None)
+            if not ver:  # pypdfium2 has no __version__: ask the package metadata
+                from importlib.metadata import version
+
+                ver = version(mod)
+            lines.append(f"{label}: {ver}")
         except Exception:  # noqa: BLE001 – the details are only extras
             pass
     if "PySide6.QtCore" in sys.modules:
