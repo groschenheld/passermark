@@ -514,7 +514,10 @@ class MaterialsDialog(QDialog):
         sr.setToolTip(
             tr(
                 "Vor dem Senden RGB ohne Profil als sRGB kennzeichnen – die Farbwerte bleiben gleich, der RIP muss "
-                "nicht raten (hilft, wenn er sonst z. B. Adobe RGB annimmt und alles zu kräftig druckt)."
+                "nicht raten (hilft, wenn er sonst z. B. Adobe RGB annimmt und alles zu kräftig druckt).\n"
+                "Wirkt nur, wo das PDF selbst beim Gerät ankommt: Direktdruck (IPP/LPR/9100) und CUPS. Über den "
+                "Windows-Treiber rastert Passermark selbst – dort zählt die RGB-Einstellung im Treiber "
+                "(Spalte „Treiber“)."
             )
         )
         self.tbl.setCellWidget(n, self.C_SRGB, sr)

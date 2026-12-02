@@ -64,7 +64,7 @@ pc = d._pcfg("CW")
 assert d.cmb_route.currentData() == "" and "route" not in pc
 srv = TR._server()
 uri = f"ipp://127.0.0.1:{srv.server_port}/ipp/print"
-TR._Ipp.answers[:] = [TR._ipp_answer(0, [(0x41, "printer-make-and-model", b"Canon ColorWave 3600"), (0x49, "document-format-supported", b"application/pdf")])]
+TR._Ipp.printer = TR._ipp_answer(0, [(0x41, "printer-make-and-model", b"Canon ColorWave 3600"), (0x49, "document-format-supported", b"application/pdf")], group=4)
 d.cmb_route.setCurrentIndex(d.cmb_route.findData("ipp"))
 d._route_kind("CW", pc)
 assert d.ed_route.text().startswith("ipp://"), d.ed_route.text()
@@ -91,12 +91,15 @@ assert rb.cmb_kind.currentData() == "" and printroute.route_for(sess.cfg, "CW").
 rb.cmb_kind.setCurrentIndex(rb.cmb_kind.findData("ipp"))
 rb._kind_changed()
 assert rb.ed_uri.text().startswith("ipp://") and printroute.route_for(sess.cfg, "CW").kind == "driver"
-TR._Ipp.answers[:] = [TR._ipp_answer(0, [(0x41, "printer-make-and-model", b"Canon ColorWave 3600"), (0x49, "document-format-supported", b"application/pdf")])]
+TR._Ipp.printer = TR._ipp_answer(0, [(0x41, "printer-make-and-model", b"Canon ColorWave 3600"), (0x49, "document-format-supported", b"application/pdf")], group=4)
 rb.ed_uri.setText(uri)
 rb._check()
 r = printroute.route_for(sess.cfg, "CW")
 assert r.uri == uri and r.answer == "Canon ColorWave 3600" and changed, r
 assert printroute.route_for({}, "CW").uri == uri            # remembered for the user, every window
+rb.cmb_fmt.setCurrentIndex(rb.cmb_fmt.findData("pwg"))
+rb._fmt_changed()                                             # data format: no new check, the address stays
+assert printroute.route_for({}, "CW").fmt == "pwg" and "PWG" in printroute.label(printroute.route_for({}, "CW"))
 rb.cmb_kind.setCurrentIndex(rb.cmb_kind.findData(""))
 rb._kind_changed()                                            # driver: at once, also over an admin route
 admin = {"printers": {"CW": {"route": {"uri": "ipp://10.9.9.9/ipp/print"}}}}

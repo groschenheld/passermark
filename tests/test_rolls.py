@@ -223,6 +223,17 @@ def test_manual_rolls_and_fallback():
         rolls.query = old
     assert st.origin == "manual" and [r.slot for r in st.rolls] == ["Roll1", "Roll2"]
     assert [r.width_mm for r in rolls.parse_widths("594, 841;914")] == [594, 841, 914]
+    # the device reports rolls (guessed sources by order): the source set by hand for the same width wins
+    rolls.save_manual("Plotter", [rolls.Roll(914, "Roll1"), rolls.Roll(1067, "Roll2")])
+    rep = [rolls.Roll(1066.8, device="roll-1", origin="ipp"), rolls.Roll(914.4, device="roll-2", origin="ipp")]
+    rolls.query = lambda host, force=False: rolls.RollState([rolls.Roll.from_dict(r.to_dict()) for r in rep], "ipp")
+    old_host = rolls.host_for
+    rolls.host_for = lambda session, printer: "10.0.0.9"
+    try:
+        st = rolls.for_printer(S(), "Plotter")
+    finally:
+        rolls.query, rolls.host_for = old, old_host
+    assert st.origin == "ipp" and [(r.width_mm, r.slot) for r in st.rolls] == [(1066.8, "Roll2"), (914.4, "Roll1")]
 
 
 def test_snmp_other_type_plotter_and_probe():

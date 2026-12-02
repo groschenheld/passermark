@@ -24,7 +24,7 @@ BAND_PX = 1024  # rows per strip
 PARALLEL_MIN_PX = 40_000_000  # below this one process is quicker than starting workers
 
 
-def _render_band(path: str, index: int, scale: float, top_pt: float, rows: int) -> tuple:
+def _render_band(path: str, index: int, scale: float, top_pt: float, rows: int, gray: bool = False) -> tuple:
     """Rows from top_pt down (displayed page, pt), rendered at ``scale`` -> (width, height, grey, Flate data)."""
     import numpy as np
     import pypdfium2 as pdfium
@@ -36,7 +36,7 @@ def _render_band(path: str, index: int, scale: float, top_pt: float, rows: int) 
             W, H = page.get_size()
             bottom = min(H, top_pt + rows / scale)
             crop = (0.0, max(0.0, H - bottom), 0.0, max(0.0, top_pt))
-            bm = page.render(scale=scale, crop=crop, may_draw_forms=True)
+            bm = page.render(scale=scale, crop=crop, may_draw_forms=True, grayscale=gray)
             a = bm.to_numpy()
         finally:
             page.close()
@@ -62,9 +62,11 @@ def _jobs(sizes: list, scale: float, band: int) -> list:
     return out
 
 
-def raster_pdf(src: str, dst: str, dpi: int = 300, workers: int | None = None, progress=None) -> dict:
+def raster_pdf(
+    src: str, dst: str, dpi: int = 300, workers: int | None = None, progress=None, gray: bool = False
+) -> dict:
     """Write ``dst``: the pages of ``src`` as pictures at ``dpi``. -> {"pages", "strips", "seconds", "bytes"}.
-    progress(done, total) per strip if given."""
+    progress(done, total) per strip if given. gray: grey pictures only (the job asked for greyscale)."""
     import pikepdf
     import pypdfium2 as pdfium
 
@@ -84,14 +86,14 @@ def raster_pdf(src: str, dst: str, dpi: int = 300, workers: int | None = None, p
         from concurrent.futures import ProcessPoolExecutor, as_completed
 
         with ProcessPoolExecutor(max_workers=min(n, len(jobs)), mp_context=mp.get_context("spawn")) as ex:
-            futs = {ex.submit(_render_band, src, i, scale, top, rows): k for k, (i, top, rows) in enumerate(jobs)}
+            futs = {ex.submit(_render_band, src, i, scale, top, rows, gray): k for k, (i, top, rows) in enumerate(jobs)}
             for done, f in enumerate(as_completed(futs), 1):
                 results[futs[f]] = f.result()
                 if progress is not None:
                     progress(done, len(jobs))
     else:
         for k, (i, top, rows) in enumerate(jobs):
-            results[k] = _render_band(src, i, scale, top, rows)
+            results[k] = _render_band(src, i, scale, top, rows, gray)
             if progress is not None:
                 progress(k + 1, len(jobs))
     pdf = pikepdf.new()

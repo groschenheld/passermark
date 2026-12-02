@@ -79,12 +79,26 @@ def print_path() -> str:
         gs = "Ghostscript: ja" if cmyk.ghostscript() else "Ghostscript: nein"
     except Exception:  # noqa: BLE001 – only an extra
         gs = ""
-    return " · ".join(p for p in (way, gs) if p)
+    try:  # direct route (IPP/LPR/9100) chosen for how many printers – the kinds only, no names or addresses
+        from . import l10n, printroute
+
+        kinds = sorted(
+            {
+                printroute.Route(str(r.get("uri", ""))).kind
+                for r in (l10n.load_settings().get(printroute.USER_KEY) or {}).values()
+                if isinstance(r, dict) and r.get("uri")
+            }
+        )
+        direct = ("Direktdruck: " + ", ".join(k.upper() for k in kinds)) if kinds else ""
+    except Exception:  # noqa: BLE001 – only an extra
+        direct = ""
+    return " · ".join(p for p in (way, direct, gs) if p)
 
 
 def _newest(d: str, n: int) -> list[str]:
     try:
-        files = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".log") and f != "druck-windows.log"]
+        jobs = ("druck-windows.log", "druck-direkt.log")
+        files = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".log") and f not in jobs]
     except OSError:
         return []
     return sorted(files, key=lambda p: os.path.getmtime(p), reverse=True)[:n]
@@ -108,6 +122,14 @@ def recent_logs(max_chars: int = MAX_LOG_CHARS) -> str:
             with open(job, encoding="utf-8", errors="replace") as f:
                 lines = f.read().splitlines()[-MAX_JOB_LINES:]
             parts.append("===== druck-windows.log (Ende) =====\n" + "\n".join(lines))
+        except OSError:
+            pass
+    direct = os.path.join(d, "druck-direkt.log")
+    if os.path.exists(direct):  # direct route (IPP/LPR/9100)
+        try:
+            with open(direct, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()[-MAX_JOB_LINES:]
+            parts.append("===== druck-direkt.log (Ende) =====\n" + "\n".join(lines))
         except OSError:
             pass
     text = "\n\n".join(parts)

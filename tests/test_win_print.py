@@ -86,6 +86,19 @@ def test_error_aborts_job():
     assert ("abort",) in g.calls
 
 
+def test_gray_job_prints_grey_strips_even_in_postscript_mode():
+    """Greyscale asked for: the strips are neutral grey (a driver that ignores the colour field prints no colour);
+    PostScript/vector would bypass that – raster then."""
+    g = _setup(dpi=150, ps=True)
+    pw.print_settings = lambda: ("postscript", 0)
+    pw.print_pdf("CW", SAMPLE, "t", {}, 1, True, gray=True)
+    a = np.asarray(g.pages[0], int)
+    assert pw.LAST_INFO["mode"] == "raster" and pw.LAST_INFO["gray"] and pw.LAST_INFO["gray_raster"]
+    assert (a[..., 0] == a[..., 1]).all() and (a[..., 1] == a[..., 2]).all()
+    ref = np.asarray(pdfium.PdfDocument(SAMPLE)[0].render(scale=0.5).to_pil().convert("RGB"), int)
+    assert np.abs(ref[..., 0] - ref[..., 2]).max() > 30  # the sample does have colour
+
+
 def test_auto_is_plain_raster_even_if_driver_claims_more():
     """Automatic: never PostScript/JPEG – those led to blank sheets with some drivers."""
     g = _setup(dpi=300, ps=True, jpeg=True)
@@ -165,9 +178,9 @@ def test_custom_paper_size_devmode():
     assert dm.PaperSize == 9 and not hasattr(dm, "PaperWidth")
 
 
-def test_driver_takes_over_the_changed_fields():
-    """After setting paper/roll the driver merges them into its private part (DM_IN_BUFFER | DM_OUT_BUFFER);
-    its answer is used – on any failure the DEVMODE as built."""
+def test_devmode_is_sent_as_built():
+    """1.20.3: no DocumentProperties merge any more (an Epson PS driver printed blank sheets with it) – the DEVMODE
+    goes to CreateDC as built: user/material base, the public fields Passermark set."""
     import sys as _sys
 
     class DM:
@@ -175,26 +188,11 @@ def test_driver_takes_over_the_changed_fields():
 
     w32p = _sys.modules["win32print"]
     calls = []
-    merged = DM()
-    w32p.OpenPrinter = lambda name: "h"
-    w32p.ClosePrinter = lambda h: calls.append("close")
-    w32p.GetPrinter = lambda h, level: {"pDevMode": merged}
-
-    def doc_props(hwnd, h, name, out, inp, mode):
-        calls.append(mode)
-        out.PaperWidth = inp.PaperWidth  # the driver takes the custom size
-        return 1
-
-    w32p.DocumentProperties = doc_props
+    w32p.DocumentProperties = lambda *a: calls.append(a) or 1
     pw.devmode_from_str = lambda printer, s: DM()
-    dm = _ORIG_DEVMODE("CW", {"PageSize": printers.custom_value(914, 1090.6)}, 1, True)
-    assert dm is merged and dm.PaperWidth == 9140
-    assert calls == [pw.DM_IN_BUFFER | pw.DM_OUT_BUFFER, "close"] and pw.MERGE_INFO["merged"] is True
-    w32p.DocumentProperties = lambda *a: -1  # driver refuses: keep ours
-    dm = _ORIG_DEVMODE("CW", {"PageSize": printers.custom_value(914, 1090.6)}, 1, True)
-    assert dm is not merged and dm.PaperWidth == 9140 and pw.MERGE_INFO["merged"] is False
-    for n in ("OpenPrinter", "ClosePrinter", "GetPrinter", "DocumentProperties"):
-        delattr(w32p, n)
+    dm = _ORIG_DEVMODE("CW", {"PageSize": printers.custom_value(914, 1090.6), "ColorModel": "1"}, 1, True)
+    assert isinstance(dm, DM) and dm.PaperWidth == 9140 and dm.Color == 1 and not calls
+    delattr(w32p, "DocumentProperties")
 
 
 def test_paper_fit():

@@ -380,6 +380,26 @@ def host_for(session, printer: str) -> str:
     return ""
 
 
+SLOT_TOL_MM = 3.0  # a reported roll and a roll entered by hand are the same if their widths differ by less
+
+
+def keep_manual_slots(rolls: list, manual_rolls: list) -> list:
+    """Driver sources the user set by hand ("Rollen …") win over the guess for the rolls the device reports: a
+    reported roll takes the source of the hand-entered roll of the same width (each one once). The guess by name/
+    order can hit the wrong roll – e.g. the 42″ roll for a 914 plan."""
+    free = [m for m in manual_rolls if m.slot]
+    for r in rolls:
+        hit = min(
+            (m for m in free if abs(m.width_mm - r.width_mm) <= SLOT_TOL_MM),
+            key=lambda m: abs(m.width_mm - r.width_mm),
+            default=None,
+        )
+        if hit is not None:
+            r.slot = hit.slot
+            free.remove(hit)
+    return rolls
+
+
 def for_printer(session, printer: str, live: bool = True, force: bool = False) -> RollState:
     """Rolls for the printer: live from the device, otherwise those entered by hand. Mapped to the driver source."""
     caps = None
@@ -403,10 +423,12 @@ def for_printer(session, printer: str, live: bool = True, force: bool = False) -
             q.host,  # the cache stays
             list(getattr(q, "catalog", []) or []),
         )
+    mr = manual(printer)
     if not st.rolls:
-        mr = manual(printer)
         if mr:
             st = RollState(mr, "manual", st.error, st.host, st.catalog)
+    else:
+        keep_manual_slots(st.rolls, mr)
     for i, r in enumerate(st.rolls):
         if not r.slot and caps is not None:
             r.slot = slot_for(caps, r.device or r.name, i)

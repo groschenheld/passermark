@@ -744,7 +744,7 @@ class AdminDialog(QDialog):
 
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            c = printroute.auto(self._route_host(name), name, self._route_driver(name))
+            c = printroute.auto(self._route_host(name), name, self._route_driver(name), printroute.system_uri(name))
         finally:
             QApplication.restoreOverrideCursor()
         if c.uri:

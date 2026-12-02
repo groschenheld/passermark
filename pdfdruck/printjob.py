@@ -328,9 +328,10 @@ def send_prepared(
             if printers.PRERASTER_KEY in values
             else printers.preraster_default(session.cfg, printer)
         )
+        gray = printers.wants_gray(caps, values)
         route = printroute.route_for(session.cfg, printer)
         if route.direct:  # administration: straight to the device/RIP – no driver, no silent fallback
-            return _send_direct(route, printer, job, title, values, copies, dpi, tmp, sent)
+            return _send_direct(route, printer, job, title, values, copies, dpi, tmp, sent, gray)
         if caps.backend == "win":  # Windows: via GDI to the vendor driver
             from .printers_win import print_pdf
 
@@ -340,9 +341,9 @@ def send_prepared(
                     sent["ICMMethod"] = "none"
                 if dpi:
                     sent[printers.PRERASTER_KEY] = str(dpi)
-            return print_pdf(printer, job, title, values, copies, collate, raster_dpi=dpi)
+            return print_pdf(printer, job, title, values, copies, collate, raster_dpi=dpi, gray=gray)
         if dpi:
-            job = _rastered(job, dpi, tmp)
+            job = _rastered(job, dpi, tmp, gray)
         opts.update(
             {
                 "copies": str(copies),
@@ -365,6 +366,36 @@ def send_prepared(
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+DIRECT_LOG = "druck-direkt.log"
+DIRECT_LOG_LINES = 200
+
+
+def _log_direct(entry: dict):
+    """Every direct job briefly in druck-direkt.log (log folder, the last 200) – like druck-windows.log; nothing if
+    the error logs are switched off."""
+    import datetime
+    import json
+
+    try:
+        from . import crashlog
+
+        if not crashlog.enabled():
+            return
+        d = crashlog.log_dir()
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, DIRECT_LOG)
+        lines = []
+        if os.path.exists(p):
+            with open(p, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()[-(DIRECT_LOG_LINES - 1) :]
+        stamp = datetime.datetime.now().isoformat(timespec="seconds")
+        lines.append(f"{stamp} {json.dumps(entry, ensure_ascii=False, default=str)}")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except Exception:  # noqa: BLE001 – the log must never stop a print
+        pass
+
+
 def _preraster_dpi(values: dict) -> int:
     try:
         v = int(values.get(printers.PRERASTER_KEY) or 0)
@@ -373,30 +404,33 @@ def _preraster_dpi(values: dict) -> int:
     return v if v in printers.PRERASTER_DPI else 0
 
 
-def _rastered(job: str, dpi: int, tmp: str) -> str:
+def _rastered(job: str, dpi: int, tmp: str, gray: bool = False) -> str:
     """The job as a picture PDF (pre-rasterised) – logged with time and size."""
     from . import preraster
 
     out = os.path.join(tmp, "job-raster.pdf")
-    info = preraster.raster_pdf(job, out, dpi)
+    info = preraster.raster_pdf(job, out, dpi, gray=gray)
     log.info("Vorgerastert: %s", info)
     return out
 
 
-def _send_direct(route, printer: str, job: str, title: str, values: dict, copies: int, dpi: int, tmp: str, sent):
-    """Direct route (IPP/LPR/port 9100): the finished PDF, copies, with IPP the media size and the roll."""
-    if dpi:
-        job = _rastered(job, dpi, tmp)
+def _send_direct(
+    route, printer: str, job: str, title: str, values: dict, copies: int, dpi: int, tmp: str, sent, gray=False
+):
+    """Direct route (IPP/LPR/port 9100): the finished PDF (or PWG raster over IPP), copies, the roll and grey."""
     media = printroute.page_mm(job)
     source = str(values.get(printers.MEDIA_SOURCE_KEY) or "")
+    entry = {"printer": printer, "route": route.uri, "media_mm": media, "source": source, "preraster": dpi}
+    entry.update(gray=gray, copies=copies, bytes=os.path.getsize(job))
     try:
-        res = printroute.send(route, job, title, copies, media, source)
+        crisp = values.get(printers.PLAN_KIND_KEY) == "plan"  # plans: hard line edges
+        prep = (lambda p: _rastered(p, dpi, tmp, gray)) if dpi else None
+        res = printroute.send(route, job, title, copies, media, source, gray, crisp, dpi, prep)
     except printroute.RouteError as e:
         log.warning("Direktdruck %s → %s fehlgeschlagen: %s", printer, route.uri, e)
+        _log_direct(dict(entry, error=str(e)[:300]))
         raise RuntimeError(tr("Direktdruck an {0} fehlgeschlagen: {1}").format(route.uri, e)) from e
-    log.info(
-        "Direktdruck %s → %s: %s (Format %s, Rolle %s, Vorrastern %s)", printer, route.uri, res, media, source, dpi
-    )
+    _log_direct(dict(entry, answer=res))
     if sent is not None:
         sent.clear()
         sent.update({"__route__": route.uri, "copies": str(copies)})

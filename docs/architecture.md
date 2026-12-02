@@ -305,6 +305,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/printroute.py` | Print route per printer: through the driver (default) or directly to the device – IPP, LPR or port 9100. |
 | `pdfdruck/probe.py` | Device check: what a printer/plotter reveals over the network – raw, to pass on and evaluate. No Qt. |
 | `pdfdruck/proof.py` | Preview the way it comes out of the printer (as far as predictable). |
+| `pdfdruck/pwgraster.py` | PWG raster (PWG 5102.4, ``image/pwg-raster``): the picture format every IPP Everywhere printer takes. |
 | `pdfdruck/rasterexport.py` | Export pages as images: PNG, JPG or TIFF. |
 | `pdfdruck/renderproc.py` | Render server for the page view: its own process with its own pdfium (pdfium is not thread-safe). |
 | `pdfdruck/repair.py` | Repair PDFs and optimize them for sharing. |

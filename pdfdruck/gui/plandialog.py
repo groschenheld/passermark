@@ -385,6 +385,7 @@ class PlanDialog(PlanBuildMixin, QDialog):
             return
         if st.rolls:
             self.rolls = [rl.Roll.from_dict(r.to_dict()) for r in st.rolls]
+            rl.keep_manual_slots(self.rolls, rl.manual(self.printer))  # sources set by hand win over the guess
             self._assign_slots(self.rolls)
             self.roll_state = rl.RollState(self.rolls, st.origin, "", st.host, list(getattr(st, "catalog", []) or []))
         else:

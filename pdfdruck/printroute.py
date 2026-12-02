@@ -24,6 +24,7 @@ import re
 import socket
 import ssl
 import struct
+import sys
 import time
 from dataclasses import asdict, dataclass, field
 
@@ -31,6 +32,10 @@ from .l10n import tr
 
 SCHEMES = {"ipp": "ipp", "ipps": "ipp", "lpd": "lpr", "socket": "raw"}
 KIND_TEXT = {"ipp": "IPP", "lpr": "LPR", "raw": "Port 9100"}
+FORMATS = ("", "pdf", "pwg")
+PDF_MIME, PWG_MIME = "application/pdf", "image/pwg-raster"
+PWG_DPI = 600  # plans and posters: the resolution if the device takes it
+BUSY_WAIT = 120  # s: a busy device is asked again for this long (every 10 s)
 DEFAULT_PORT = {"ipp": 631, "ipps": 631, "lpd": 515, "socket": 9100}
 URI_RX = re.compile(
     r"^(ipps?|lpd|socket)://(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9._-]{1,253})(?::(\d{1,5}))?(/[A-Za-z0-9._~/%-]*)?$"
@@ -59,6 +64,7 @@ class Route:
     by: str = ""  # who switched it on (administration)
     at: str = ""  # when (YYYY-MM-DD)
     answer: str = ""  # what answered at "Verbindung prüfen" (model)
+    fmt: str = ""  # IPP data: "" = automatic (PDF if taken, otherwise PWG raster) | "pdf" | "pwg"
 
     @property
     def scheme(self) -> str:
@@ -106,7 +112,10 @@ def _from(r) -> Route | None:
         return Route()
     if not valid_uri(uri):
         return None
-    return Route(uri, str(r.get("by", "")), str(r.get("at", "")), str(r.get("answer", "")))
+    fmt = str(r.get("fmt", "") or "")
+    return Route(
+        uri, str(r.get("by", "")), str(r.get("at", "")), str(r.get("answer", "")), fmt if fmt in FORMATS else ""
+    )
 
 
 def admin_route(cfg: dict | None, printer: str) -> Route:
@@ -145,7 +154,10 @@ def route_for(cfg: dict | None, printer: str) -> Route:
 
 def label(route: Route) -> str:
     """Short display: "Direkt (IPP)"; "" for the driver."""
-    return tr("Direkt ({0})").format(tr(KIND_TEXT[route.kind])) if route.direct else ""
+    if not route.direct:
+        return ""
+    kind = tr(KIND_TEXT[route.kind]) + (" · " + tr("PWG-Raster") if route.kind == "ipp" and route.fmt == "pwg" else "")
+    return tr("Direkt ({0})").format(kind)
 
 
 def badge(route: Route, windows: bool) -> str:
@@ -161,7 +173,7 @@ def badge_tip(route: Route) -> str:
     if route.answer:
         lines.append(tr("Antwortet als: {0}").format(route.answer))
     if route.by or route.at:
-        lines.append(tr("Freigeschaltet in der Verwaltung: {0} {1}").format(route.by, route.at).strip())
+        lines.append(tr("Eingerichtet: {0} {1}").format(route.by, route.at).strip())
     return "\n".join(lines)
 
 
@@ -237,55 +249,80 @@ def _member(name: str, tag: int, value: bytes) -> bytes:
     return _a(ipp.T_MEMBER, "", name.encode()) + _a(tag, "", value)
 
 
-def media_col(w_mm: float | None, h_mm: float | None, source: str = "") -> bytes:
-    """media-col collection: media-size in 1/100 mm and the source (roll) – parts that are unknown are left out."""
+class Kw(str):
+    """An IPP keyword value (not a name/text)."""
+
+
+class Enum(int):
+    """An IPP enum value (print-quality …)."""
+
+
+def encode(name: str, value) -> bytes:
+    """One attribute with its value(s): bool, Enum, int, Kw, dict (collection), list (several values), else name."""
     from . import ipp
 
-    body = b""
-    if w_mm and h_mm:
-        size = _member("x-dimension", ipp.T_INTEGER, _int(round(w_mm * 100))) + _member(
-            "y-dimension", ipp.T_INTEGER, _int(round(h_mm * 100))
-        )
-        body += _a(ipp.T_MEMBER, "", b"media-size") + _a(ipp.T_BEGCOL, "", b"") + size + _a(ipp.T_ENDCOL, "", b"")
-    if source:
-        body += _member("media-source", ipp.T_KEYWORD, source.encode())
-    if not body:
-        return b""
-    return _a(ipp.T_BEGCOL, "media-col", b"") + body + _a(ipp.T_ENDCOL, "", b"")
+    vals = value if isinstance(value, list) else [value]
+    out = b""
+    for k, v in enumerate(vals):
+        nm = name if k == 0 else ""
+        if isinstance(v, bool):
+            out += _a(ipp.T_BOOLEAN, nm, b"\x01" if v else b"\x00")
+        elif isinstance(v, Enum):
+            out += _a(ipp.T_ENUM, nm, _int(v))
+        elif isinstance(v, int):
+            out += _a(ipp.T_INTEGER, nm, _int(v))
+        elif isinstance(v, dict):
+            out += _a(ipp.T_BEGCOL, nm, b"")
+            for mk, mv in v.items():
+                out += _a(ipp.T_MEMBER, "", mk.encode()) + encode("", mv)
+            out += _a(ipp.T_ENDCOL, "", b"")
+        elif isinstance(v, Kw):
+            out += _a(ipp.T_KEYWORD, nm, v.encode())
+        else:
+            out += _a(ipp.T_NAME, nm, str(v).encode())
+    return out
 
 
-def print_job_request(
-    uri: str,
-    title: str,
-    user: str = "",
-    copies: int = 1,
-    media_mm: tuple | None = None,
-    source: str = "",
-    extras: bool = True,
-    request_id: int = 1,
-) -> bytes:
-    """IPP Print-Job (operation 0x0002) up to the document data. extras=False: only what every device knows."""
+def request(op: int, uri: str, title: str, user: str, fmt_mime: str, job: dict, request_id: int = 1) -> bytes:
+    """Print-Job (0x0002) / Validate-Job (0x0004) up to the document data."""
     from . import ipp
 
-    out = struct.pack(">BBHI", 2, 0, 0x0002, request_id)
+    out = struct.pack(">BBHI", 2, 0, op, request_id)
     out += bytes([ipp.T_OPERATION])
     out += _a(ipp.T_CHARSET, "attributes-charset", b"utf-8")
     out += _a(ipp.T_LANG, "attributes-natural-language", b"de")
     out += _a(ipp.T_URI, "printer-uri", uri.encode())
     out += _a(ipp.T_NAME, "requesting-user-name", (user or "passermark")[:127].encode())
     out += _a(ipp.T_NAME, "job-name", (title or "Passermark")[:200].encode())
-    out += _a(ipp.T_MIME, "document-format", b"application/pdf")
-    job = b""
-    if copies > 1:
-        job += _a(ipp.T_INTEGER, "copies", _int(copies))
-    if extras:
-        job += _a(ipp.T_KEYWORD, "print-scaling", b"none")  # the PDF is imposed exactly
-        if media_mm or source:
-            w, h = media_mm or (None, None)
-            job += media_col(w, h, source)
+    out += _a(ipp.T_MIME, "document-format", fmt_mime.encode())
     if job:
-        out += bytes([0x02]) + job  # job-attributes-tag
+        out += bytes([0x02]) + b"".join(encode(k, v) for k, v in job.items())  # job-attributes-tag
     return out + bytes([ipp.T_END])
+
+
+def unsupported(data: bytes) -> list:
+    """Names in the unsupported-attributes group (0x05) of an IPP answer – what the device rejects."""
+    out, pos, group, depth = [], 8, 0, 0
+    while pos < len(data):
+        tag = data[pos]
+        pos += 1
+        if tag == 0x03:
+            break
+        if tag < 0x10:
+            group = tag
+            continue
+        nl = struct.unpack(">H", data[pos : pos + 2])[0]
+        name = data[pos + 2 : pos + 2 + nl].decode("utf-8", "replace")
+        pos += 2 + nl
+        vl = struct.unpack(">H", data[pos : pos + 2])[0]
+        pos += 2 + vl
+        if tag == 0x34:
+            depth += 1
+        elif tag == 0x37:
+            depth = max(0, depth - 1)
+        if group == 0x05 and name and depth <= (1 if tag == 0x34 else 0):
+            out.append(name)
+    return list(dict.fromkeys(out))
 
 
 def _status_text(status: int, attrs: dict) -> str:
@@ -293,27 +330,176 @@ def _status_text(status: int, attrs: dict) -> str:
     return f"0x{status:04x}" + (f" ({msg[0]})" if msg and isinstance(msg[0], str) else "")
 
 
-def send_ipp(uri: str, path: str, title: str, copies: int = 1, media_mm=None, source: str = "") -> dict:
-    """Print-Job; the device does not know the extras (print-scaling, media-col): once more without them."""
+DEVICE_ATTRS = [
+    "document-format-supported",
+    "pwg-raster-document-resolution-supported",
+    "pwg-raster-document-type-supported",
+    "media-col-ready",
+    "print-color-mode-supported",
+]
+
+
+def device_info(uri: str) -> dict:
+    """What the device takes (formats, PWG resolutions, loaded media) – {} if it does not say."""
+    try:
+        status, attrs = _ipp_attrs(uri, CONNECT_TIMEOUT, DEVICE_ATTRS)
+    except RouteError:
+        return {}
+    return attrs if status < 0x0400 else {}
+
+
+def choose_format(fmt: str, info: dict) -> str:
+    """PDF or PWG raster: as set; automatic = PDF if the device lists it, else PWG raster, else PDF (try)."""
+    if fmt in ("pdf", "pwg"):
+        return fmt
+    fm = [str(x).lower() for x in info.get("document-format-supported", [])]
+    if PDF_MIME in fm or not fm:
+        return "pdf"
+    if PWG_MIME in fm:
+        return "pwg"
+    return "pdf"
+
+
+def pwg_dpi(info: dict, wanted: int = 0) -> int:
+    """Resolution for PWG raster: the wanted one (pre-rasterise) or 600 – the nearest the device lists (≤ if any)."""
+    want = wanted or PWG_DPI
+    have = sorted(
+        {
+            int(r[0])
+            for r in info.get("pwg-raster-document-resolution-supported", [])
+            if isinstance(r, (tuple, list)) and r
+        }
+    )
+    if not have:
+        return want
+    lower = [d for d in have if d <= want]
+    return lower[-1] if lower else have[0]
+
+
+def media_for(source: str, info: dict) -> dict:
+    """media-col for the job: the roll (media-source) with the margins and media type the device reports for it
+    loaded – never a media-size (with width × length e.g. Epson takes the job for a custom sheet and stops). A
+    vendor "user setting" type is not sent back: it never matches the loaded user paper."""
+    if not source:
+        return {}
+    col: dict = {"media-source": Kw(source)}
+    ready = [m for m in info.get("media-col-ready", []) if isinstance(m, dict)]
+    mine = [m for m in ready if str((m.get("media-source") or [""])[0]) == source]
+    with_margin = [m for m in mine if int((m.get("media-left-margin") or [0])[0] or 0) > 0] or mine
+    if with_margin:
+        m = with_margin[0]
+        for k in ("media-top-margin", "media-bottom-margin", "media-left-margin", "media-right-margin"):
+            if m.get(k):
+                col[k] = int(m[k][0])
+        mt = str((m.get("media-type") or [""])[0])
+        if mt and "usersetting" not in mt.lower():
+            col["media-type"] = Kw(mt)
+    return col
+
+
+def job_attributes(fmt: str, copies: int, gray: bool, source: str, info: dict, color_mode: str = "") -> dict:
+    """Job attributes: copies (PDF; PWG has them as repeated pages), scaling off, colour mode, high quality for
+    pictures, the roll."""
+    job: dict = {}
+    if fmt == "pdf" and copies > 1:
+        job["copies"] = int(copies)
+    job["print-scaling"] = Kw("none")  # the PDF/picture is imposed exactly
+    if gray or color_mode:
+        job["print-color-mode"] = Kw(color_mode or "monochrome")
+    if fmt == "pwg":
+        job["print-quality"] = Enum(5)
+    col = media_for(source, info)
+    if col:
+        job["media-col"] = col
+    return job
+
+
+def _validate(uri: str, title: str, user: str, mime: str, job: dict) -> tuple:
+    """Validate-Job -> (status, attrs, rejected names); (0, {}, []) if the device does not know the operation."""
+    from . import ipp
+
+    data = _post(uri, request(0x0004, uri, title, user, mime, job), b"", CONNECT_TIMEOUT * 4)
+    status, attrs = ipp.parse_response(data)
+    if status == 0x0501:  # operation not supported: go ahead
+        return 0, {}, []
+    return status, attrs, unsupported(data)
+
+
+def send_ipp(
+    uri: str,
+    path: str,
+    title: str,
+    copies: int = 1,
+    media_mm=None,
+    source: str = "",
+    gray: bool = False,
+    fmt: str = "",
+    crisp: bool = False,
+    dpi: int = 0,
+    prepare_pdf=None,
+) -> dict:
+    """Print-Job: PDF or PWG raster (what the device takes, or as set). First Validate-Job: attributes the device
+    rejects are left out (monochrome refused -> process-monochrome); a busy device is asked again for a while.
+    media_mm is not sent (see media_for)."""
+    import os
+    import tempfile
+
     from . import ipp
 
     user = _user()
-    tried = []
-    for extras in (True, False):
-        head = print_job_request(uri, title, user, copies, media_mm, source, extras)
-        status, attrs = ipp.parse_response(_post(uri, head, path))
-        tried.append(_status_text(status, attrs))
-        if status < 0x0100:  # successful-ok, …-ignored-or-substituted-attributes, …
-            jid = attrs.get("job-id") or [None]
-            return {"id": jid[0], "status": tried[-1], "extras": extras, "tried": tried}
-        if status in (0x040B, 0x0400) and extras:  # attributes not supported / bad request: without the extras
-            continue
-        break
+    info = device_info(uri)
+    kind = choose_format(fmt, info)
+    mime = PWG_MIME if kind == "pwg" else PDF_MIME
+    job = job_attributes(kind, copies, gray, source, info)
+    status, attrs, rejected = _validate(uri, title, user, mime, job)
+    notes = [mime]
+    if "print-color-mode" in rejected and gray:
+        job["print-color-mode"] = Kw("process-monochrome")
+        status, attrs, rejected = _validate(uri, title, user, mime, job)
+        notes.append("process-monochrome")
     if status == 0x040A:
-        raise RouteError(tr("{0} nimmt kein PDF an – für dieses Gerät bitte den Treiberweg verwenden").format(uri))
+        raise RouteError(tr("{0} nimmt dieses Datenformat nicht an ({1})").format(uri, mime))
+    for name in rejected:
+        job.pop(name, None)
+    if rejected:
+        notes.append(tr("vom Gerät abgelehnt, weggelassen: {0}").format(", ".join(rejected)))
+    doc, tmp = path, None
+    if kind == "pdf" and prepare_pdf is not None:  # pre-rasterise: only for PDF (PWG is a picture anyway)
+        doc = prepare_pdf(path)
+    if kind == "pwg":
+        from . import pwgraster
+
+        fd, tmp = tempfile.mkstemp(suffix=".pwg")
+        os.close(fd)
+        with open(tmp, "wb") as fh:
+            raster = pwgraster.write(path, fh, pwg_dpi(info, dpi), gray, source, copies, crisp)
+        doc = tmp
+        notes.append(f"PWG {raster['dpi']} dpi {raster['width_px']}×{raster['height_px']} px")
+    try:
+        deadline = time.time() + BUSY_WAIT
+        while True:
+            data = _post(uri, request(0x0002, uri, title, user, mime, job), doc)
+            status, attrs = ipp.parse_response(data)
+            if status in (0x0506, 0x0507) and time.time() < deadline:
+                time.sleep(10)
+                continue
+            break
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    text = _status_text(status, attrs)
+    if status < 0x0100:
+        jid = attrs.get("job-id") or [None]
+        return {"id": jid[0], "status": text, "format": kind, "job": sorted(job), "notes": notes}
+    names = unsupported(data)
     if status in (0x0507, 0x0506):
-        raise RouteError(tr("{0} ist beschäftigt oder nimmt gerade keine Aufträge an ({1})").format(uri, tried[-1]))
-    raise RouteError(tr("{0} hat den Auftrag abgelehnt: {1}").format(uri, "; ".join(tried)))
+        raise RouteError(tr("{0} ist beschäftigt oder nimmt gerade keine Aufträge an ({1})").format(uri, text))
+    raise RouteError(
+        tr("{0} hat den Auftrag abgelehnt: {1}").format(uri, text + (f" – {', '.join(names)}" if names else ""))
+    )
 
 
 def _user() -> str:
@@ -334,8 +520,10 @@ def _ack(s: socket.socket, step: str):
 
 def send_lpr(uri: str, path: str, title: str, copies: int = 1) -> dict:
     """Receive-job to the queue in the address (lpd://host/queue; without a queue: "lp")."""
+    from urllib.parse import unquote
+
     _scheme, host, port, qpath = parse(uri)
-    queue = qpath.strip("/") or "lp"
+    queue = unquote(qpath.strip("/")) or "lp"
     me = re.sub(r"[^A-Za-z0-9.-]", "", socket.gethostname())[:31] or "passermark"
     num = f"{int(time.time()) % 1000:03d}"
     data_name = f"dfA{num}{me}"
@@ -389,10 +577,25 @@ def send_raw(uri: str, path: str, copies: int = 1) -> dict:
     return {"id": None, "status": "ok"}
 
 
-def send(route: Route, path: str, title: str, copies: int = 1, media_mm=None, source: str = "") -> dict:
-    """Send the finished PDF the direct route. -> {"id", "status", …}; RouteError if it did not work."""
+def send(
+    route: Route,
+    path: str,
+    title: str,
+    copies: int = 1,
+    media_mm=None,
+    source: str = "",
+    gray: bool = False,
+    crisp: bool = False,
+    dpi: int = 0,
+    prepare_pdf=None,
+) -> dict:
+    """Send the finished PDF the direct route. -> {"id", "status", …}; RouteError if it did not work.
+    gray: IPP asks for monochrome (LPR/9100 know no such thing – pre-rasterise for certainty). crisp/dpi: for PWG
+    raster (plans without smoothing; the pre-rasterising resolution)."""
     if route.kind == "ipp":
-        return send_ipp(route.uri, path, title, copies, media_mm, source)
+        return send_ipp(route.uri, path, title, copies, media_mm, source, gray, route.fmt, crisp, dpi, prepare_pdf)
+    if prepare_pdf is not None:
+        path = prepare_pdf(path)
     if route.kind == "lpr":
         return send_lpr(route.uri, path, title, copies)
     if route.kind == "raw":
@@ -429,6 +632,7 @@ CHECK_ATTRS = [
     "printer-is-accepting-jobs",
     "media-col-ready",
     "media-ready",
+    "pwg-raster-document-resolution-supported",
 ]
 
 
@@ -440,6 +644,7 @@ class Check:
     ok: bool = False
     model: str = ""
     pdf: bool | None = None  # accepts PDF (IPP: document-format-supported); None = unknown
+    pwg: bool = False  # accepts PWG raster (IPP Everywhere)
     accepting: bool | None = None
     rip: bool = False  # the answer looks like a RIP / print server
     error: str = ""
@@ -454,14 +659,16 @@ class Check:
             lines.append(tr("Gerät: {0}").format(self.model))
         if self.pdf is True:
             lines.append(tr("Nimmt PDF an."))
+        if self.pwg:
+            lines.append(tr("Nimmt PWG-Raster an (Passermark rastert, Farben als sRGB)."))
         lines += ["⚠ " + w for w in self.warnings]
         return "\n".join(lines)
 
 
-def _ipp_attrs(uri: str, timeout: float = CONNECT_TIMEOUT) -> tuple:
+def _ipp_attrs(uri: str, timeout: float = CONNECT_TIMEOUT, names=None) -> tuple:
     from . import ipp
 
-    body = ipp.build_request(uri, CHECK_ATTRS)
+    body = ipp.build_request(uri, names or CHECK_ATTRS)
     conn, path = _connection(uri, timeout)
     try:
         conn.request("POST", path, body=body, headers={"Content-Type": "application/ipp"})
@@ -470,7 +677,7 @@ def _ipp_attrs(uri: str, timeout: float = CONNECT_TIMEOUT) -> tuple:
         if r.status != 200:
             raise RouteError(tr("HTTP {0} {1}").format(r.status, r.reason))
         return ipp.parse_response(data)
-    except (OSError, http.client.HTTPException, ValueError) as e:
+    except (OSError, http.client.HTTPException, ValueError, struct.error) as e:
         if isinstance(e, RouteError):
             raise
         raise RouteError(str(e)) from e
@@ -506,10 +713,13 @@ def check(uri: str, printer: str = "", driver: str = "") -> Check:
             return c
         c.ok = True
         fm = [str(x).lower() for x in attrs.get("document-format-supported", [])]
-        c.pdf = True if "application/pdf" in fm else (None if not fm else False)
-        if c.pdf is False:
+        c.pdf = True if PDF_MIME in fm else (None if not fm else False)
+        c.pwg = PWG_MIME in fm
+        if c.pdf is False and not c.pwg:
             c.warnings.append(
-                tr("Das Gerät meldet kein PDF unter den angenommenen Formaten ({0}).").format(", ".join(fm[:6]))
+                tr("Das Gerät meldet weder PDF noch PWG-Raster unter den angenommenen Formaten ({0}).").format(
+                    ", ".join(fm[:6])
+                )
             )
         acc = attrs.get("printer-is-accepting-jobs")
         c.accepting = bool(acc[0]) if acc else None
@@ -558,22 +768,62 @@ def ipp_candidates(host: str) -> list:
     return out
 
 
-def auto(host: str, printer: str = "", driver: str = "") -> Check:
-    """ "Automatisch": the address from the printer's port – IPP (with PDF) first, then LPR, then port 9100.
+def system_uri(printer: str) -> str:
+    """How the system itself sends to ``printer`` – Windows: the port (standard TCP/IP: RAW -> socket://host:port,
+    LPR -> lpd://host/queue), CUPS: the device URI. "" if that is no address the direct route can use (WSD, USB,
+    vendor port monitor, print server share)."""
+    try:
+        from . import printers
+
+        for p in printers.list_printers():
+            if p.name != printer:
+                continue
+            if sys.platform == "win32":
+                from .printers_win import port_route
+
+                uri = port_route(p.uri, p.name)
+            else:
+                uri = str(p.uri or "").split("?", 1)[0]
+            return uri if valid_uri(uri) else ""
+    except Exception:  # noqa: BLE001 – no printer list: no system route
+        pass
+    return ""
+
+
+def auto(host: str, printer: str = "", driver: str = "", system: str = "") -> Check:
+    """ "Automatisch": IPP (with PDF) first – it can carry roll and size –, then the way the system itself sends
+    (``system``: Windows port / CUPS device URI, known to reach the device), then LPR, then port 9100.
     Returns the check of the first address that answers (ok=False with the reasons if none does)."""
+    if not host and system:
+        host = parse(system)[1]
     if not host:
-        return Check("", error=tr("Keine Geräteadresse am Druckerport gefunden – bitte von Hand eintragen."))
-    open_ports = {p for p in (631, 443, 515, 9100) if _port_open(host, p, 1.5)}
+        return Check(
+            "",
+            error=tr(
+                "Der Druckerport verrät keine Geräteadresse (z. B. WSD-Port, Herstellerport oder Druckserver) – "
+                "bitte die IP-Adresse des Geräts von Hand eintragen."
+            ),
+        )
+    ports = {631, 443, 515, 9100} | ({parse(system)[2]} if system else set())
+    open_ports = {p for p in ports if _port_open(host, p, 1.5)}
     if not open_ports:
-        return Check("", error=tr("{0} antwortet auf keinem Druckport (631, 443, 515, 9100)").format(host))
+        return Check(
+            "", error=tr("{0} antwortet auf keinem Druckport ({1})").format(host, ", ".join(map(str, sorted(ports))))
+        )
     errors = []
     for uri in ipp_candidates(host):
         if parse(uri)[2] not in open_ports:
             continue
         c = check(uri, printer, driver)
-        if c.ok and c.pdf is not False:
+        if c.ok and (c.pdf is not False or c.pwg):
             return c
         errors.append(f"{uri}: {c.error or tr('kein PDF')}")
+    if system and parse(system)[0] not in ("ipp", "ipps") and parse(system)[2] in open_ports:
+        c = check(system, printer, driver)
+        if c.ok:
+            c.warnings.insert(0, tr("So schickt auch das System an diesen Drucker – der Weg ist sicher erreichbar."))
+            return c
+        errors.append(f"{system}: {c.error}")
     h = f"[{host}]" if ":" in host else host
     for uri, port in ((f"lpd://{h}/lp", 515), (f"socket://{h}:9100", 9100)):
         if port not in open_ports:

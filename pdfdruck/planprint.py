@@ -1812,6 +1812,9 @@ def run_values(session, printer: str, caps, base_vals: dict, run: Run, rolls: li
     from .printers import MEDIA_SOURCE_KEY, PRERASTER_KEY
 
     vals[PRERASTER_KEY] = str(preraster_dpi(session, printer, s))  # "0" = explicitly not
+    from .printers import PLAN_KIND_KEY
+
+    vals[PLAN_KIND_KEY] = s.kind
     if roll is not None and roll.device:
         vals[MEDIA_SOURCE_KEY] = roll.device  # direct route (IPP): the roll as the device names it
     return vals, rmat

@@ -36,6 +36,7 @@ KINDS = (
     ("lpd", "Direkt per LPR – ohne Treiber"),
     ("socket", "Direkt an Port 9100 – ohne Treiber"),
 )
+FORMATS = (("", "Automatisch"), ("pdf", "PDF"), ("pwg", "Raster (PWG, sRGB)"))
 DEFAULT_URI = {"ipp": "ipp://{0}/ipp/print", "lpd": "lpd://{0}/lp", "socket": "socket://{0}:9100"}
 
 
@@ -78,6 +79,17 @@ class RouteBox(QGroupBox):
         self.lbl_state = QLabel()
         self.lbl_state.setWordWrap(True)
         f.addRow(self.lbl_state)
+        self.cmb_fmt = QComboBox()
+        for k, t in FORMATS:
+            self.cmb_fmt.addItem(tr(t), k)
+        self.cmb_fmt.setToolTip(
+            tr(
+                "Nur IPP. Automatisch: PDF, wenn das Gerät es annimmt, sonst PWG-Raster. PWG-Raster: Passermark "
+                "rastert selbst und schickt Bilder als sRGB – das Gerät gibt die Farben farbmetrisch wieder, Pläne "
+                "kommen mit harten Linienkanten. Hilft bei Geräten ohne PostScript (z. B. Epson SC-T)."
+            )
+        )
+        f.addRow(tr("Daten:"), self.cmb_fmt)
         self.cmb_raster = QComboBox()
         self.cmb_raster.setToolTip(
             tr(
@@ -92,6 +104,7 @@ class RouteBox(QGroupBox):
         self.btn_check.clicked.connect(self._check)
         self.btn_auto.clicked.connect(self._auto)
         self.cmb_raster.currentIndexChanged.connect(self._raster_changed)
+        self.cmb_fmt.currentIndexChanged.connect(self._fmt_changed)
 
     # ------------------------------------------------------------------ #
     def set_printer(self, printer: str, model: str = ""):
@@ -102,6 +115,7 @@ class RouteBox(QGroupBox):
             route = self._route()
             self.cmb_kind.setCurrentIndex(max(0, self.cmb_kind.findData(self._kind_of(route.uri))))
             self.ed_uri.setText(route.uri)
+            self.cmb_fmt.setCurrentIndex(max(0, self.cmb_fmt.findData(route.fmt)))
             admin = printers.preraster_admin(self.session.cfg, self.printer)
             self.cmb_raster.clear()
             self.cmb_raster.addItem(
@@ -129,6 +143,7 @@ class RouteBox(QGroupBox):
         kind = self.cmb_kind.currentData() or ""
         self.ed_uri.setEnabled(bool(kind))
         self.btn_check.setEnabled(bool(kind))
+        self.cmb_fmt.setEnabled(kind == "ipp")
         route = self._route()
         if not kind:
             txt, col = tr("Aufträge gehen über den Druckertreiber."), theme.MUTED
@@ -175,7 +190,8 @@ class RouteBox(QGroupBox):
             who = getpass.getuser()
         except Exception:  # noqa: BLE001
             who = ""
-        route = printroute.Route(c.uri, who[:60], time.strftime("%Y-%m-%d"), (c.model or "")[:200])
+        fmt = (self.cmb_fmt.currentData() or "") if self._kind_of(c.uri) == "ipp" else ""
+        route = printroute.Route(c.uri, who[:60], time.strftime("%Y-%m-%d"), (c.model or "")[:200], fmt)
         printroute.set_user_route(self.printer, route)
         self._changed()
 
@@ -205,7 +221,7 @@ class RouteBox(QGroupBox):
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            c = printroute.auto(self._host(), self.printer, self.model)
+            c = printroute.auto(self._host(), self.printer, self.model, printroute.system_uri(self.printer))
         finally:
             QApplication.restoreOverrideCursor()
         if c.uri:
@@ -216,6 +232,16 @@ class RouteBox(QGroupBox):
             finally:
                 self._loading = False
         self._result(c)
+
+    def _fmt_changed(self, *_a):
+        """Data format of the IPP route (no new check needed – the address stays)."""
+        if self._loading or not self.printer:
+            return
+        route = self._route()
+        if route.kind == "ipp":
+            route.fmt = self.cmb_fmt.currentData() or ""
+            printroute.set_user_route(self.printer, route)
+            self._changed()
 
     def _raster_changed(self, *_a):
         if self._loading or not self.printer:

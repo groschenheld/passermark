@@ -176,7 +176,7 @@ every window; the administration (Druckerstandards → *Druckweg und Vorrastern*
 `.preraster`) sets the default for all users. Driver (default) or directly to the device/RIP – IPP Print-Job (PDF, copies,
 `print-scaling none`, `media-col` with the page size and the roll's `media-source`; a device that rejects these
 gets the job once more without them), LPR (RFC 1179) or port 9100. *Automatisch* takes the host from the printer
-port (`rolls.host_for`) and tries IPPS/IPP, LPR, 9100; *Verbindung prüfen* asks the address
+port (`rolls.host_for`) and tries IPPS/IPP, then the way the system itself sends (`printroute.system_uri`: Windows standard TCP/IP port RAW/LPR with its queue from the registry, `printers_win.port_route`; CUPS device URI), then LPR, 9100; *Verbindung prüfen* asks the address
 (Get-Printer-Attributes) and warns when the system printer belongs to a RIP/print server but a bare engine answers.
 A direct route is only stored after a successful check (`by`, `at`, `answer`). Print, plan and poster windows show a
 label next to the printer (`gui/common.show_route`); `printjob.send_prepared` takes the route for every job, logs
@@ -185,6 +185,22 @@ jobs as picture PDF (strips of 1024 rows rendered in worker processes, grey stri
 dpi – per printer for every job (box *Druckweg*, otherwise the administration); CLI/workflow per plan job with
 `PlanSettings.preraster` ("" = as the printer, `off`, dpi). On Windows through the driver it forces the GDI raster
 path at that resolution (`print_pdf(raster_dpi=…)`).
+**Greyscale is guaranteed** when the job asks for it (`printers.wants_gray`: the driver's colour option on a grey
+choice): the Windows raster strips are neutral grey (PostScript/vector then go the raster way), pre-rastered pictures
+are grey, IPP gets `print-color-mode monochrome` – a driver that ignores the colour field prints no colour. The
+DEVMODE goes to the driver as built (user/material base plus the public fields); the DocumentProperties merge was
+removed again (an Epson PS driver printed blank sheets with it). **Roll sources set by hand** (*Rollen …*) win over
+the guess when the device reports its rolls (`rolls.keep_manual_slots`, same width ± 3 mm) – the guess by name/order
+sent a 914 plan to the 42″ roll. **IPP data** (`Route.fmt`, box *Druckweg* → *Daten*): automatic = PDF if the device lists it, otherwise PWG raster;
+or fixed. PWG raster (`pwgraster.py`, PWG 5102.4, `image/pwg-raster`): Passermark renders the finished PDF in strips
+and sends sRGB/sGray pictures – the device reproduces sRGB colorimetrically (devices without PostScript such as
+Epson SC-T); plans without smoothing; width rounded down to whole points (never wider than the roll); MediaPosition
+from the roll (roll-N = 39+N); copies as repeated pages; print-quality high. Every IPP job is checked with
+Validate-Job first: rejected attributes are left out, monochrome refused -> process-monochrome. The roll goes as
+`media-col` with `media-source` plus the margins/type the device reports loaded for it (`media-col-ready`, the entry
+with margins) – no `media-size` (Epson takes width × length for a custom sheet and stops), no vendor user-setting
+type. A busy device is asked again for two minutes. Every direct job is logged in `druck-direkt.log` (log folder, part of *Fehler
+melden*).
 
 **Prepress check** (`preflight.py`, sidebar *Prüfung*): fonts (embedded, subset, Type 3 …), layers,
 transparency, page boxes and bleed, protection, PDF/X and output intent, form fields, empty pages, page size
@@ -206,7 +222,7 @@ as PDF (`checkreport.py`: summary set with reportlab, then the original pages wi
 numbered by a pikepdf overlay in page coordinates) or as text. *Alles reparieren …* (`gui/autofixdialog.py`, job `autofix` in `autofix.py`) plans one step per
 finding with an automatic repair, each can be switched off; printing condition for RGB → CMYK and PDF/X-4; the
 result opens as an edited document. The ink coverage check (`preflight.measure_tac`)
-separates with Ghostscript via the CMYK output intent and locates the areas above `tac_max`. **RGB for RIPs** (`rgbcare.py`, 1.20.3): RGB stays RGB unless converted on purpose; the check reports what goes wrong with it anyway – RGB without profile (the RIP guesses its source profile), grey as RGB (mixed from all inks, casts), black text as RGB (four-colour black), damaged/duplicate/v4 profiles (checks `rgb_untagged`, `rgb_gray`, `rgb_black_text`, `icc_problem`; warnings in Offset, GWG, Digital, Plan). The repair step *RGB pflegen* marks untagged RGB as sRGB (`/DefaultRGB`, the values stay), turns grey/black RGB colours and grey RGB images into grey (images lossless, JPEG stays JPEG), replaces damaged RGB profiles by sRGB (CC0 sRGB v2 profile built in) and merges duplicates. Plan & poster materials have *RGB als sRGB*: the marking is applied to every job and hot-folder file of that material. Dokument → Prüfprofil chooses, *Prüfprofile bearbeiten …* (`gui/checkprofiledialog.py`) edits
+separates with Ghostscript via the CMYK output intent and locates the areas above `tac_max`. **RGB for RIPs** (`rgbcare.py`, 1.20.3): RGB stays RGB unless converted on purpose; the check reports what goes wrong with it anyway – RGB without profile (the RIP guesses its source profile), grey as RGB (mixed from all inks, casts), black text as RGB (four-colour black), damaged/duplicate/v4 profiles (checks `rgb_untagged`, `rgb_gray`, `rgb_black_text`, `icc_problem`; warnings in Offset, GWG, Digital, Plan). The repair step *RGB pflegen* marks untagged RGB as sRGB (`/DefaultRGB`, the values stay), turns grey/black RGB colours and grey RGB images into grey (images lossless, JPEG stays JPEG), replaces damaged RGB profiles by sRGB (CC0 sRGB v2 profile built in) and merges duplicates. Plan & poster materials have *RGB als sRGB*: the marking is applied to every job and hot-folder file of that material – it takes effect where the PDF itself reaches the device (direct route, CUPS); through the Windows driver Passermark rasterises, there the driver's RGB setting counts. Dokument → Prüfprofil chooses, *Prüfprofile bearbeiten …* (`gui/checkprofiledialog.py`) edits
 ("Melden" / "Grenzwerte"), saves as an own profile, imports and exports.
 
 **Colour** (`colorcheck.py`, `cmyk.py`, `colorconv.py`, `proof.py`, `pipette.py`, `colorlab.py`): colour check

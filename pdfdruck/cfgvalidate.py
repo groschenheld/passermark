@@ -355,10 +355,12 @@ def _check_route(q: str, pc: dict):
 
     r = pc.get("route")
     if r is not None:
-        if not isinstance(r, dict) or set(r) - {"uri", "by", "at", "answer"}:
+        if not isinstance(r, dict) or set(r) - {"uri", "by", "at", "answer", "fmt"}:
             raise ValueError(f"Drucker {q}: Druckweg ungültig")
         if not valid_uri(str(r.get("uri", ""))):
             raise ValueError(f"Drucker {q}: Adresse für den Direktdruck ungültig")
+        if r.get("fmt", "") not in ("", "pdf", "pwg"):
+            raise ValueError(f"Drucker {q}: Druckweg fmt ungültig")
         for k in ("by", "at", "answer"):
             v = r.get(k, "")
             if not isinstance(v, str) or len(v) > 200 or re.search(r"[\x00-\x1f]", v):

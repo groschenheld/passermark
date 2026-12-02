@@ -233,6 +233,41 @@ def port_host(port: str, printer: str = "") -> str:
     return ""
 
 
+def port_route(port: str, printer: str = "") -> str:
+    """How Windows sends to this port, as an address for the direct route: standard TCP/IP port with RAW ->
+    socket://host:port, with LPR -> lpd://host/queue (registry, also on the print server); a port that already is an
+    address (socket://, lpd://, ipp://, http://…:631/…) as it is. "" = not to be told (WSD, vendor port monitor)."""
+    from urllib.parse import quote
+
+    p = str(port or "").strip()
+    low = p.lower()
+    if low.startswith(("socket://", "lpd://", "ipp://", "ipps://")):
+        return p
+    if low.startswith(("http://", "https://")) and (":631" in low or "/ipp" in low):
+        return ("ipps://" if low.startswith("https") else "ipp://") + p.split("://", 1)[1]
+    try:
+        import winreg
+    except ImportError:
+        return ""
+    roots = [winreg.HKEY_LOCAL_MACHINE]
+    if printer.startswith("\\\\"):  # connection via a print server: its registry
+        try:
+            roots.append(winreg.ConnectRegistry("\\\\" + printer[2:].split("\\")[0], winreg.HKEY_LOCAL_MACHINE))
+        except OSError:
+            pass
+    base = r"SYSTEM\CurrentControlSet\Control\Print\Monitors\Standard TCP/IP Port\Ports" + "\\" + p
+    for root in roots:
+        v = _reg_values(root, base)
+        host = str(v.get("HostName") or "").strip() or str(v.get("IPAddress") or "").strip()
+        if not host:
+            continue
+        h = f"[{host}]" if ":" in host else host
+        if int(v.get("Protocol") or 1) == 2:
+            return f"lpd://{h}/{quote(str(v.get('Queue') or '').strip() or 'lp', safe='')}"
+        return f"socket://{h}:{int(v.get('PortNumber') or 9100)}"
+    return ""
+
+
 def _caps(printer, port, cap):
     import win32print
 
@@ -385,37 +420,7 @@ def _devmode_for_job(printer: str, values: dict, copies: int, collate: bool, swa
     setf("Copies", max(1, copies), DM_COPIES)
     setf("Collate", 1 if collate else 0, DM_COLLATE)
     dm.Fields = fields
-    return _merged(printer, dm)
-
-
-MERGE_INFO: dict = {}  # last merge: {"merged": bool, "before": {...}} – for the job log
-
-
-def _merged(printer: str, dm):
-    """Let the driver take over the changed public fields (paper size, roll, media …) into its own private part.
-    Windows asks for exactly this (DocumentProperties with DM_IN_BUFFER | DM_OUT_BUFFER) – without it, PostScript
-    and plotter drivers keep the custom size they stored themselves (e.g. a 42″ roll) and only confirm ours to
-    Windows. Any failure: the DEVMODE as it was."""
-    MERGE_INFO.clear()
-    MERGE_INFO["before"] = _dm_summary(dm)
-    try:
-        import win32print
-
-        h = win32print.OpenPrinter(printer)
-        try:
-            out = win32print.GetPrinter(h, 2)["pDevMode"]  # a buffer of the driver's full size
-            if out is None:
-                MERGE_INFO["merged"] = False
-                return dm
-            r = win32print.DocumentProperties(0, h, printer, out, dm, DM_IN_BUFFER | DM_OUT_BUFFER)
-        finally:
-            win32print.ClosePrinter(h)
-        MERGE_INFO["merged"] = r == 1
-        return out if r == 1 else dm
-    except Exception as e:  # noqa: BLE001 – driver/spooler: print with the DEVMODE as built
-        MERGE_INFO["merged"] = False
-        MERGE_INFO["error"] = repr(e)[:200]
-        return dm
+    return dm
 
 
 # --------------------------------------------------------------------------- #
@@ -536,8 +541,9 @@ def _pump():
             pass
 
 
-def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jpeg):
-    """Rasterize the page in horizontal strips and hand it to the driver (BGR DIB or JPEG, if possible)."""
+def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jpeg, gray=False):
+    """Rasterize the page in horizontal strips and hand it to the driver (BGR DIB or JPEG, if possible).
+    gray: the strips as neutral grey – even a driver that ignores the colour field prints no colour then."""
     import ctypes
     import io as _io
 
@@ -562,6 +568,8 @@ def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jp
             .to_pil()
             .convert("RGB")
         )
+        if gray:
+            img = img.convert("L").convert("RGB")
         dy0 = int(round(y_pt * dpy / 72.0))
         dy1 = int(round(y2 * dpy / 72.0))
         dw = int(round(w_pt * dpx / 72.0))
@@ -674,7 +682,6 @@ def _open_dc(printer: str, values: dict, copies: int, collate: bool, want_mm: tu
         how = paper_fit(got, want_mm) if want_mm else "same"
         seen.append([round(v, 1) for v in got])
         info.update(devmode=_dm_summary(dm), paper_mm=[round(v, 1) for v in got], swap=swap, fit=how)
-        info.update({f"devmode_{k}": v for k, v in MERGE_INFO.items()})  # what Passermark set, did the driver take it
         if how or not cust:
             return hdc, how or "same"
         win32gui.DeleteDC(hdc)
@@ -697,6 +704,7 @@ def print_pdf(
     collate: bool = True,
     force_mode: str | None = None,
     raster_dpi: int = 0,
+    gray: bool = False,
 ) -> int:
     """Hand the fully imposed PDF to the Windows driver page by page.
 
@@ -719,7 +727,11 @@ def print_pdf(
         wanted = force_mode
     if raster_dpi:  # pre-rasterise (plans): raster at exactly this resolution, never PostScript/vector
         wanted, dpi_setting = "raster", int(raster_dpi)
-    info = {"printer": printer, "wanted": wanted, "preraster": int(raster_dpi or 0)}
+    info = {"printer": printer, "wanted": wanted, "preraster": int(raster_dpi or 0), "gray": bool(gray)}
+    if gray and wanted in ("postscript", "vector"):
+        # greyscale is guaranteed only by Passermark's own raster (drivers ignore the colour field now and then)
+        wanted = "raster"
+        info["gray_raster"] = True
     doc = pdfium.PdfDocument(pdf_path)
     w0, h0 = doc.get_page_size(0) if len(doc) else (0.0, 0.0)
     want = (w0 * 25.4 / 72.0, h0 * 25.4 / 72.0) if len(doc) else None
@@ -774,7 +786,7 @@ def print_pdf(
             w, h = page.get_size()
             try:
                 if mode == "raster":
-                    st = _raster_page(gdi, hdc, page, w, h, (dpx, dpy), ox, oy, raster_dpi, use_jpeg)
+                    st = _raster_page(gdi, hdc, page, w, h, (dpx, dpy), ox, oy, raster_dpi, use_jpeg, gray)
                     info["bands"] += (st or {}).get("bands", 0)
                 else:
                     sx, sy = int(round(w * dpx / 72.0)), int(round(h * dpy / 72.0))
