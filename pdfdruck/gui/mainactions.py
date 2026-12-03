@@ -86,6 +86,10 @@ class MainActionsMixin:
         self.a_print = A(tr("Drucken…"), self.print_dialog, QKeySequence.StandardKey.Print, "print")
         self.a_repair = A(tr("Reparieren, optimieren, Passwort…"), self.repair_dialog, "Ctrl+Shift+R", "repair")
         self.a_shrink = A(tr("Datei verkleinern …"), self.shrink_dialog, None, "shrink")
+        self.a_raster = A(tr("Rastern …"), self.raster_dialog, None, "export")
+        self.a_raster.setToolTip(tr("Jede Seite als Bild – neues Dokument, z. B. für Drucker, die an Vektoren hängen"))
+        self.a_rgbcare = A(tr("RGB pflegen …"), self.rgbcare_dialog, None, "color")
+        self.a_rgbcare.setToolTip(tr("RGB als sRGB kennzeichnen, Grau als Grau, Profile bereinigen – ohne Umrechnung"))
         self.a_close = A(tr("Schließen"), self.close, QKeySequence.StandardKey.Close)
         self.a_props = A(tr("Eigenschaften …"), self.properties_dialog, "Ctrl+D", "info")
         self.a_copy = A(tr("Markierten Text kopieren"), self.copy_text, QKeySequence.StandardKey.Copy, "copy")
@@ -249,6 +253,7 @@ class MainActionsMixin:
             None,
             self.a_separate,
             self.a_cut,
+            self.a_raster,
             None,
             self.a_vdp,
             self.a_data,
@@ -292,6 +297,7 @@ class MainActionsMixin:
         m.addSeparator()
         m.addAction(self.a_press)
         m.addAction(self.a_manip_cmyk)
+        m.addAction(self.a_rgbcare)
         m.addSeparator()
         self.a_materials = A(tr("Papiere und Messungen …"), lambda: self.materials_dialog(), None, "material")
         self.a_std_profiles = A(tr("Standardprofile holen …"), lambda: self.standard_profiles(), None, "color")
@@ -392,6 +398,10 @@ class MainActionsMixin:
             a = QAction(tr("Windows-Druck testen …"), self)
             a.triggered.connect(self._win_print_test)
             m.addAction(a)
+        a = QAction(tr("Fehler melden …"), self)
+        a.setToolTip(tr("Anonym an den Entwickler oder über GitHub – mit Vorschau, was gesendet wird"))
+        a.triggered.connect(lambda: __import__("pdfdruck.gui.crashui", fromlist=["x"]).report_bug(self))
+        m.addAction(a)
         a = QAction(tr("Fehlerprotokolle öffnen"), self)
         a.triggered.connect(lambda: __import__("pdfdruck.gui.crashui", fromlist=["x"]).open_log_dir())
         m.addAction(a)
@@ -401,6 +411,13 @@ class MainActionsMixin:
         a.setToolTip(tr("Lizenz von Passermark (GPL-3.0) und aller mitgelieferten Komponenten (Qt, Ghostscript, …)"))
         a.triggered.connect(self._open_licenses)
         m.addAction(a)
+        # bug icon right next to "Hilfe": reporting a problem in one click
+        a = QAction(svg_icon("bug"), "", self)
+        a.setToolTip(tr("Fehler melden …"))
+        a.setStatusTip(tr("Anonym an den Entwickler oder über GitHub – mit Vorschau, was gesendet wird"))
+        a.triggered.connect(lambda: __import__("pdfdruck.gui.crashui", fromlist=["x"]).report_bug(self))
+        mb.addAction(a)
+        self.a_report_bug = a
 
     def _build_main_toolbar(self, dock):
         """Main toolbar in the groups of the 1.19.0 design: file · navigation · tools · rotate/layout · zoom."""

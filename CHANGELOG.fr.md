@@ -5,6 +5,15 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.20.3
+
+- Signaler une erreur : accessible par l'icône insecte à côté de « Aide » ; anonymement (journaux nettoyés, aperçu modifiable) vers issue.passwright.eu ou via le formulaire GitHub prérempli ; désactivable dans l'administration.
+- RGB pour les RIP : nouveaux points de contrôle pour le RVB sans profil, le gris ou le noir en RVB et les profils suspects ; « soigner le RVB » fait partie de « tout réparer » et est maintenant aussi un outil qui crée un nouveau document.
+- Outil « rastériser ... » : 150, 300 ou 600 dpi, niveaux de gris seuls et bords durs en option ; crée un nouveau document consultable avant impression, aussi en ligne de commande.
+- Chemin d'impression direct vers l'appareil (IPP, LPR ou port 9100) seulement comme cas particulier derrière le bouton « chemin d'impression ... ».
+- Contrôle plus rapide sur les plans CAO : le contrôle des calques ne lit plus que les commandes utiles.
+- Corrigé sous Windows : l'enregistrement dans l'administration installée ne s'interrompt plus, et le réglage « journaux d'erreurs désactivés » vaut maintenant aussi pour druck-windows.log.
+- Plan et poster : inchangés, comme en 1.20.2.
 ## 1.20.2
 
 - Profils de contrôle : le contrôle suit un profil qui détermine, point par point, s'il est signalé en erreur, avertissement, remarque ou pas du tout, avec des seuils (résolution, plus petit corps, épaisseur de trait, fond perdu, couverture d'encre, version PDF/X ...). Intégrés : standard, offset (proche du PDF/X-4), offset feuille GWG (GWG2015), impression numérique, grand format et écran ; profils propres dans l'éditeur de profils, avec import et export en JSON, choisis dans le panneau de contrôle ou sous Document -> profil de contrôle. La ligne de commande et les flux contrôlent toujours avec « standard » sauf indication contraire, le résultat reste ainsi reproductible.

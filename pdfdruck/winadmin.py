@@ -126,7 +126,8 @@ def run_elevated(bundle: dict) -> tuple[int, str, dict]:
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(bundle, f, ensure_ascii=False)
     if getattr(sys, "frozen", False):
-        exe, params, cwd = sys.executable, f'--admin-apply "{tmp}"', None
+        # a directory is required: ShellExecuteEx does not take None ("None is not a valid string in this context")
+        exe, params, cwd = sys.executable, f'--admin-apply "{tmp}"', os.path.dirname(sys.executable)
     else:
         exe = sys.executable
         params = f'-m pdfdruck --admin-apply "{tmp}"'

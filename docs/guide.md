@@ -1,6 +1,6 @@
 # Passermark – features and code guide
 
-State: version 1.20.2 (November 2026). Written for a reader who wants to understand the program as a whole –
+State: version 1.20.3 (November 2026). Written for a reader who wants to understand the program as a whole –
 what it does for the user and how the code is built – before reviewing or changing it.
 
 How this fits with the other documents:
@@ -90,7 +90,7 @@ Since 1.19 the window follows a design sheet by the author:
 | ↳ **Plan & Poster** | plan printing (Ctrl+Alt+P) · poster printing · hand the document over to plan/poster printing · last prints (history) · rolls of the printers |
 | **Ansicht** (view) | page arrangement · rulers (Ctrl+R) · measure (Ctrl+Shift+L) · trim and bleed (Ctrl+Shift+B) · soft proof · sidebar · whole page (Ctrl+1), page width (Ctrl+2), actual size (Ctrl+0) · rotate view |
 | **Verwaltung** (administration) | admin defaults (password prompt) · open the preset folder |
-| **Hilfe** (help) | command line guide and variable data guide (PDF) · get examples · Windows print test (Windows only) · open error logs · check for updates · licences |
+| **Hilfe** (help) | command line guide and variable data guide (PDF) · get examples · Windows print test (Windows only) · report a bug (anonymously to the developer or via the GitHub form, see below; also the bug icon right of the menu) · open error logs · check for updates · licences |
 
 Home/End jump to the first/last page; Ctrl+4…7 switch the page arrangement.
 
@@ -155,6 +155,31 @@ window never waits for a CAD plan; the preview of the print pages is drawn from 
 On Windows `printers_win._open_dc` checks the paper the driver really took: turned → the page is turned, too small
 → error instead of a cut-off plan; `druck-windows.log` records page, paper and the DEVMODE fields.
 
+1.20.3 – plan and poster printing itself is as in 1.20.2 (the attempts at roll and driver hand-over for the
+ColorWave/Epson were taken back). The plan check gained speed in general: parts a profile switches off entirely
+(safety distance, overprint) are skipped, layers are looked up with a filtered content parse (`BDC`/`Do` only),
+`preflight.analyze(quick=True)` leaves out the file size analysis.
+**Print route** per printer (`printroute.py`, special cases only): print dialog → *Druckweg …* (`gui/routebox.py`,
+remembered per printer for the user – setting `print_routes`), for all users in the administration (Druckerstandards,
+folded group at the bottom, `printers.<name>.route`). Driver (default) or directly to the device/RIP – IPP, LPR
+(RFC 1179) or port 9100. *Automatisch* takes the host from the printer port (`rolls.host_for`) and tries IPPS/IPP,
+then the way the system itself sends (`printroute.system_uri`: Windows standard TCP/IP port RAW/LPR with its queue
+from the registry, `printers_win.port_route`; CUPS device URI), then LPR, 9100; *Prüfen* asks the address
+(Get-Printer-Attributes) and warns when the system printer belongs to a RIP/print server but a bare engine answers.
+A direct route is only stored after a successful check. Print and plan/poster windows show a label next to the
+printer (`gui/common.show_route`); `printjob.send_prepared` takes the route for every job, a failure is an error –
+never a silent fallback to the driver. Greyscale asked for (`printers.wants_gray`) -> IPP `print-color-mode
+monochrome`. **IPP data** (`Route.fmt`): automatic = PDF if the device lists it, otherwise PWG raster; or fixed. PWG
+raster (`pwgraster.py`, PWG 5102.4): Passermark renders the PDF in strips and sends sRGB/sGray pictures (the device
+reproduces sRGB colorimetrically); width rounded down to whole points; copies as repeated pages. Every IPP job is
+checked with Validate-Job first (rejected attributes left out, monochrome refused -> process-monochrome); no
+`media-size` is sent. Every direct job is logged in `druck-direkt.log` (log folder, part of *Fehler melden*).
+**Tools that make a new document** (Werkzeuge panel and menus, background jobs `raster` / `rgbcare` in `core.JOBS`):
+*Rastern …* (`preraster.py`: every page as a picture at 150/300/600 dpi, strips rendered in worker processes, grey
+strips as DeviceGray, optionally hard edges for plans) – for devices that choke on many vectors, looked at before
+printing; *RGB pflegen …* (`rgbcare.fix`: mark RGB without profile as sRGB, neutral grey to DeviceGray, clean up
+profiles – no conversion).
+
 **Prepress check** (`preflight.py`, sidebar *Prüfung*): fonts (embedded, subset, Type 3 …), layers,
 transparency, page boxes and bleed, protection, PDF/X and output intent, form fields, empty pages, page size
 against the default printer, images (resolution, colour space – `imagecheck.py`). Every finding names its
@@ -175,7 +200,7 @@ as PDF (`checkreport.py`: summary set with reportlab, then the original pages wi
 numbered by a pikepdf overlay in page coordinates) or as text. *Alles reparieren …* (`gui/autofixdialog.py`, job `autofix` in `autofix.py`) plans one step per
 finding with an automatic repair, each can be switched off; printing condition for RGB → CMYK and PDF/X-4; the
 result opens as an edited document. The ink coverage check (`preflight.measure_tac`)
-separates with Ghostscript via the CMYK output intent and locates the areas above `tac_max`. Dokument → Prüfprofil chooses, *Prüfprofile bearbeiten …* (`gui/checkprofiledialog.py`) edits
+separates with Ghostscript via the CMYK output intent and locates the areas above `tac_max`. **RGB for RIPs** (`rgbcare.py`, 1.20.3): RGB stays RGB unless converted on purpose; the check reports what goes wrong with it anyway – RGB without profile (the RIP guesses its source profile), grey as RGB (mixed from all inks, casts), black text as RGB (four-colour black), damaged/duplicate/v4 profiles (checks `rgb_untagged`, `rgb_gray`, `rgb_black_text`, `icc_problem`; warnings in Offset, GWG, Digital, Plan). The repair step *RGB pflegen* marks untagged RGB as sRGB (`/DefaultRGB`, the values stay), turns grey/black RGB colours and grey RGB images into grey (images lossless, JPEG stays JPEG), replaces damaged RGB profiles by sRGB (CC0 sRGB v2 profile built in) and merges duplicates. The same repair as a tool: Werkzeuge → *RGB pflegen …* (new document). It takes effect where the PDF itself reaches the device (RIP, hot folder, direct route); through the Windows driver Passermark rasterises, there the driver's RGB setting counts. Dokument → Prüfprofil chooses, *Prüfprofile bearbeiten …* (`gui/checkprofiledialog.py`) edits
 ("Melden" / "Grenzwerte"), saves as an own profile, imports and exports.
 
 **Colour** (`colorcheck.py`, `cmyk.py`, `colorconv.py`, `proof.py`, `pipette.py`, `colorlab.py`): colour check
@@ -211,6 +236,14 @@ defaults, finisher templates, colour management, tray assignment, colour profile
 **Updates** (`updates.py`, `gui/updatestatus.py`): check against the GitHub releases (stable or test channel),
 download with checksum, apply per installation type (AppImage swaps itself, Windows setup runs silently, an
 install.sh installation is reinstalled by the root helper from the source package).
+
+**Bug reports** (`bugreport.py`, `gui/crashui.ReportDialog`, receiver at issue.passwright.eu, not part of the repo): Help →
+Report a bug, also from the error message and the crash notice. Only on the user's click: either anonymously to
+the developer's receiver (description plus, if ticked, the newest error logs – cleaned of user/computer name,
+document paths, mail and IP addresses; the user sees and can edit exactly what is sent; a random report number,
+no computer ID) or via the GitHub form with version, system and print path filled in. The anonymous way can be
+switched off in the administration (`"bug_reports": {"enabled": false}`); its address is `bugreport.REPORT_URL`
+or `"bug_reports": {"url": "https://…"}`. The receiver stores files and sends a mail, it keeps no IP addresses. Against abuse (an open-source client cannot carry a secret): a proof of work bound to the content (20 bits, about a second), the same content only once, limits per address (salted hash, daily salt) and per day, storage outside the web root or no service.
 
 **Error logs** (`crashlog.py`, `gui/crashui.py`, `gui/stallwatch.py`): every error and every hang of the
 interface ends up in a log file that can be sent along; after a crash the next start points to it. Qt's own

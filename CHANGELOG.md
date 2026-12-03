@@ -2,6 +2,15 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.20.3
+
+- Report a bug: reachable through the bug icon next to "Help"; anonymously (logs cleaned, editable preview) to issue.passwright.eu or through the pre-filled GitHub form; can be turned off in the administration.
+- RGB for RIPs: new check points for RGB without a profile, grey or black as RGB and suspicious profiles; "care for RGB" is part of "fix everything" and now also a tool that creates a new document.
+- Tool "rasterise ...": 150, 300 or 600 dpi, greyscale only and hard edges optional; creates a new document you can look at before printing, also from the command line.
+- Print route straight to the device (IPP, LPR or port 9100) only as a special case behind the "print route ..." button.
+- Faster check on CAD plans: the layers check now reads only the commands it needs.
+- Fixed on Windows: saving in the installed administration no longer aborts, and the "error logs off" switch now also applies to druck-windows.log.
+- Plan & poster: unchanged, as in 1.20.2.
 ## 1.20.2
 
 - Check profiles: the check runs with a profile that decides per finding whether it is reported as an error, a warning, a note or not at all, with limits (resolution, smallest type, line width, bleed, ink coverage, PDF/X version ...). Built in: standard, offset (along PDF/X-4), GWG sheetfed offset (GWG2015), digital, large format and screen; own profiles in the profile editor, with import and export as JSON, chosen in the check panel or under Document -> check profile. Command line and workflows always check with "standard" unless told otherwise, so the result stays reproducible.

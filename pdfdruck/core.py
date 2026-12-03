@@ -556,6 +556,49 @@ def _job_autofix(src, dst, s, opts, progress, cancel):
     return JobResult(dst, {"errors": c["error"], "warnings": c["warning"], "profile": after.profile.name}, notes)
 
 
+def _raster_settings():
+    from .preraster import RasterSettings
+
+    return RasterSettings
+
+
+def _job_raster(src, dst, s, opts, progress, cancel):
+    """Rasterise every page (tool "Rastern …"): a new picture PDF at s.dpi, grey/hard edges on request."""
+    from . import preraster
+
+    def step(done, total):
+        _check(cancel)
+        _report(progress, done, total, tr("Streifen {0} von {1} …").format(done, total))
+
+    _report(progress, 0, 1, tr("Rastere …"))
+    tmp = dst + ".part.pdf"
+    info = preraster.raster_pdf(src, tmp, int(s.dpi), progress=step, gray=bool(s.gray), crisp=bool(s.crisp))
+    _check(cancel)
+    os.replace(tmp, dst)
+    note = tr("{0} Seite(n) mit {1} dpi gerastert in {2} s.").format(info["pages"], info["dpi"], info["seconds"])
+    return JobResult(dst, info, [note])
+
+
+def _rgbcare_settings():
+    from .rgbcare import RgbCareSettings
+
+    return RgbCareSettings
+
+
+def _job_rgbcare(src, dst, s, opts, progress, cancel):
+    """RGB care without converting (tool "RGB pflegen …"): mark as sRGB, neutral grey to grey, fix profiles."""
+    from . import rgbcare
+
+    with open(src, "rb") as f:
+        data = f.read()
+    _report(progress, 0, 1, tr("Bearbeite …"))
+    out, notes = rgbcare.fix(data, tag=bool(s.tag), gray=bool(s.gray), profiles=bool(s.profiles))
+    _check(cancel)
+    _write_atomic(dst, out)
+    _report(progress, 1, 1, "")
+    return JobResult(dst, {}, notes or [tr("Nichts zu tun – RGB war schon in Ordnung.")])
+
+
 def _manip_settings():
     from .cmyk import ManipSettings
 
@@ -577,6 +620,8 @@ JOBS = {
     "colorrules": (_colorrules_settings, _job_colorrules),
     "bleed": (_bleed_settings, _job_bleed),
     "autofix": (_autofix_settings, _job_autofix),
+    "raster": (_raster_settings, _job_raster),
+    "rgbcare": (_rgbcare_settings, _job_rgbcare),
 }
 
 

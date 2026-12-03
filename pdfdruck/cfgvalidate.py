@@ -199,6 +199,18 @@ def _check_updates(cfg: dict):
         raise ValueError("updates.channel muss stable oder test sein")
 
 
+def _check_bug_reports(cfg: dict):
+    """Anonymous bug reports: {"enabled": bool, "url": "https://…"} (pdfdruck/bugreport.py)."""
+    b = cfg.get("bug_reports", {})
+    if not isinstance(b, dict) or set(b) - {"enabled", "url"}:
+        raise ValueError("bug_reports ungültig")
+    if not isinstance(b.get("enabled", True), bool):
+        raise ValueError("bug_reports.enabled muss bool sein")
+    url = b.get("url", "")
+    if not isinstance(url, str) or (url and not url.startswith("https://")) or len(url) > 300:
+        raise ValueError("bug_reports.url muss leer oder eine https-Adresse sein")
+
+
 def _check_print_log(cfg: dict, windows: bool):
     """The print log block."""
     pl = cfg.get("print_log", {})
@@ -319,6 +331,8 @@ def _check_printer(q: str, pc, ids: set, windows: bool):
         "tray_auto",
         "tray_live",
         "tray_host",
+        "route",
+        "preraster",
     }
     if unknown:
         raise ValueError(f"Drucker {q}: unbekannte Schlüssel {sorted(unknown)}")
@@ -332,6 +346,28 @@ def _check_printer(q: str, pc, ids: set, windows: bool):
         raise ValueError(f"Drucker {q}: Intent ungültig")
     _check_trays(q, pc)
     _check_presets(q, pc)
+    _check_route(q, pc)
+
+
+def _check_route(q: str, pc: dict):
+    """Direct print route (IPP/LPR/port 9100) and pre-rasterising of printer q."""
+    from .printroute import valid_uri
+
+    r = pc.get("route")
+    if r is not None:
+        if not isinstance(r, dict) or set(r) - {"uri", "by", "at", "answer", "fmt"}:
+            raise ValueError(f"Drucker {q}: Druckweg ungültig")
+        if not valid_uri(str(r.get("uri", ""))):
+            raise ValueError(f"Drucker {q}: Adresse für den Direktdruck ungültig")
+        if r.get("fmt", "") not in ("", "pdf", "pwg"):
+            raise ValueError(f"Drucker {q}: Druckweg fmt ungültig")
+        for k in ("by", "at", "answer"):
+            v = r.get(k, "")
+            if not isinstance(v, str) or len(v) > 200 or re.search(r"[\x00-\x1f]", v):
+                raise ValueError(f"Drucker {q}: Druckweg {k} ungültig")
+    pr = pc.get("preraster", 0)
+    if isinstance(pr, bool) or not isinstance(pr, int) or pr not in (0, 150, 300, 600):
+        raise ValueError(f"Drucker {q}: Vorrastern ungültig")
 
 
 def validate(cfg, icc_dir: str, windows: bool = False):
@@ -359,6 +395,7 @@ def _validate(cfg, icc_dir: str, windows: bool):
         "print_log",
         "materials",
         "updates",
+        "bug_reports",
     }
     extra = set(cfg) - allowed
     if extra:
@@ -366,6 +403,7 @@ def _validate(cfg, icc_dir: str, windows: bool):
     _check_general(cfg, windows)
     _check_print_log(cfg, windows)
     _check_updates(cfg)
+    _check_bug_reports(cfg)
     dp = cfg.get("default_printer", "")
     if dp and not _queue_ok(dp, windows):
         raise ValueError("default_printer ungültig")

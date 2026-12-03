@@ -227,6 +227,41 @@ def port_host(port: str, printer: str = "") -> str:
     return ""
 
 
+def port_route(port: str, printer: str = "") -> str:
+    """How Windows sends to this port, as an address for the direct route: standard TCP/IP port with RAW ->
+    socket://host:port, with LPR -> lpd://host/queue (registry, also on the print server); a port that already is an
+    address (socket://, lpd://, ipp://, http://…:631/…) as it is. "" = not to be told (WSD, vendor port monitor)."""
+    from urllib.parse import quote
+
+    p = str(port or "").strip()
+    low = p.lower()
+    if low.startswith(("socket://", "lpd://", "ipp://", "ipps://")):
+        return p
+    if low.startswith(("http://", "https://")) and (":631" in low or "/ipp" in low):
+        return ("ipps://" if low.startswith("https") else "ipp://") + p.split("://", 1)[1]
+    try:
+        import winreg
+    except ImportError:
+        return ""
+    roots = [winreg.HKEY_LOCAL_MACHINE]
+    if printer.startswith("\\\\"):  # connection via a print server: its registry
+        try:
+            roots.append(winreg.ConnectRegistry("\\\\" + printer[2:].split("\\")[0], winreg.HKEY_LOCAL_MACHINE))
+        except OSError:
+            pass
+    base = r"SYSTEM\CurrentControlSet\Control\Print\Monitors\Standard TCP/IP Port\Ports" + "\\" + p
+    for root in roots:
+        v = _reg_values(root, base)
+        host = str(v.get("HostName") or "").strip() or str(v.get("IPAddress") or "").strip()
+        if not host:
+            continue
+        h = f"[{host}]" if ":" in host else host
+        if int(v.get("Protocol") or 1) == 2:
+            return f"lpd://{h}/{quote(str(v.get('Queue') or '').strip() or 'lp', safe='')}"
+        return f"socket://{h}:{int(v.get('PortNumber') or 9100)}"
+    return ""
+
+
 def _caps(printer, port, cap):
     import win32print
 
@@ -775,8 +810,11 @@ def _log_job(info: dict):
     import os
 
     try:
+        from . import crashlog
         from . import platform as _platform
 
+        if not crashlog.enabled():  # error logs switched off (File → Settings): no job log either
+            return
         d = _platform.user_log_dir()
         os.makedirs(d, exist_ok=True)
         p = os.path.join(d, "druck-windows.log")

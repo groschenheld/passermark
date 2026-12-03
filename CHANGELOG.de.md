@@ -2,6 +2,15 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.20.3
+
+- Fehler melden: über das Käfer-Symbol neben "Hilfe" erreichbar; anonym (Protokolle bereinigt, Vorschau editierbar) an issue.passwright.eu oder über das vorausgefüllte GitHub-Formular; in der Verwaltung abschaltbar.
+- RGB für RIPs: neue Prüfpunkte für RGB ohne Profil, Grau oder Schwarz als RGB und auffällige Profile; "RGB pflegen" gibt es in "Alles reparieren" und jetzt auch als Werkzeug, das ein neues Dokument erzeugt.
+- Werkzeug "Rastern ...": 150, 300 oder 600 dpi, nur Graustufen und harte Kanten wählbar; erzeugt ein neues Dokument, das du vor dem Drucken ansehen kannst, auch über die Kommandozeile.
+- Druckweg direkt ans Gerät (IPP, LPR oder Port 9100) nur noch als Sonderfall hinter dem Knopf "Druckweg ...".
+- Prüfung bei CAD-Plänen schneller: die Ebenenprüfung liest nur noch die nötigen Befehle.
+- Behoben unter Windows: das Speichern in der installierten Verwaltung bricht nicht mehr ab, und der Schalter "Fehlerprotokolle aus" gilt jetzt auch für druck-windows.log.
+- Plan & Poster: unverändert wie in 1.20.2.
 ## 1.20.2
 
 - Prüfprofile: Die Prüfung läuft nach einem Profil. Es legt pro Prüfpunkt fest, ob er als Fehler, Warnung, Hinweis oder gar nicht gemeldet wird, samt Grenzwerten (Auflösung, Mindestschrift, Linienstärke, Anschnitt, Farbauftrag, PDF/X-Version ...). Eingebaut: Standard, Offset (angelehnt an PDF/X-4), GWG Bogenoffset (GWG2015), Digitaldruck, Plan- und Großformat, Bildschirm; eigene Profile im Profileditor mit Import und Export als JSON, gewählt im Prüf-Panel oder unter Dokument -> Prüfprofil. Kommandozeile und Abläufe prüfen ohne Angabe immer mit "standard", das Ergebnis bleibt so reproduzierbar.

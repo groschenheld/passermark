@@ -86,7 +86,7 @@ def _oc_keys_in_stream(obj, props, res, seen) -> set:
 
     keys = set()
     try:
-        ops = pikepdf.parse_content_stream(obj)
+        ops = pikepdf.parse_content_stream(obj, "BDC Do")  # only these two matter (CAD plans: 1 million operators)
     except Exception:  # noqa: BLE001 – malformed PDF object: skipped or default value
         return keys
     xo = res.get("/XObject") if res is not None else None

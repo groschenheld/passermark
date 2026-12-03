@@ -233,7 +233,7 @@ RGB images carry the sRGB profile, CMYK images the print profile. With `--json` 
 
 - `autofix` (1.20.2, program: check panel → *Alles reparieren …*): checks with `profile` and repairs every finding
   that has an automatic repair, in this order: `layers` (flatten, `layers`: print | view), `hdr`, `fonts`
-  (`font_map`), `softmask` (transparent gradients, `dpi`), `spots` (spot colours → CMYK, cut contours stay), `cmyk`
+  (`font_map`), `softmask` (transparent gradients, `dpi`), `spots` (spot colours → CMYK, cut contours stay), `rgbcare` (1.20.3, RGB for RIPs without converting it: RGB without profile marked as sRGB – `rgb_tag`, default true –, grey and black RGB colours and grey RGB images to grey, damaged RGB profiles → sRGB, duplicate profiles merged), `cmyk`
   (RGB → CMYK with `target`, `intent`, `bpc`), `overprint`, `bleed` (`bleed_min_mm` of the profile, `bleed_mode`),
   `pdfx` (PDF/X-4: output intent, XMP `GTS_PDFXVersion`, document/version id, trim box, PDF 1.6, no JavaScript).
   `steps`: only these (default: all needed). Without `target` the CMYK output intent of the file is used; without

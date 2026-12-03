@@ -1092,3 +1092,19 @@ if sys.platform == "win32":
 
     list_printers = _win.list_printers  # type: ignore[assignment]  # noqa: F811
     load_caps = _win.load_caps  # type: ignore[assignment]  # noqa: F811
+
+
+GRAY_RX = re.compile(r"gray|grey|grau|mono|black|schwarz|^k$|kgray", re.I)
+
+
+def wants_gray(caps, values: dict) -> bool:
+    """Does the job ask for greyscale (the driver's colour option set to a grey/mono choice)? – direct route."""
+    key = (getattr(caps, "roles", None) or {}).get("color")
+    if not key or key not in (values or {}):
+        return False
+    v = str(values[key])
+    opt = (getattr(caps, "options", None) or {}).get(key)
+    texts = [v]
+    if opt is not None:
+        texts += [c.text for c in getattr(opt, "choices", []) if str(c.value) == v]
+    return any(GRAY_RX.search(t or "") for t in texts)

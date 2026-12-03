@@ -1902,7 +1902,9 @@ Get-ChildItem eingang\\*.pdf | ForEach-Object {
         P(
             "Repariert in einem Durchgang alles, was das Profil bemängelt und sich automatisch lösen lässt – in "
             "dieser Reihenfolge: Ebenen festschreiben, HDR-Zusatzseiten entfernen, Schriften einbetten, transparente "
-            "Verläufe umwandeln, Sonderfarben in CMYK (Schneidkonturen bleiben), RGB in CMYK, Überdrucken korrigieren, "
+            "Verläufe umwandeln, Sonderfarben in CMYK (Schneidkonturen bleiben), RGB pflegen (ohne Umwandlung: "
+            "RGB ohne Profil als sRGB kennzeichnen, Grau und Schwarz aus RGB zu Graustufen, kaputte Profile "
+            "ersetzen), RGB in CMYK, Überdrucken korrigieren, "
             "Anschnitt erzeugen und zuletzt als PDF/X-4 ausweisen. Zu kleine Bilder, zu kleine Schrift, Haarlinien "
             "und zu hoher Farbauftrag bleiben – die stehen danach in den Hinweisen."
         )
@@ -1916,6 +1918,7 @@ Get-ChildItem eingang\\*.pdf | ForEach-Object {
                 [c("intent"), c("relative"), "Render-Intent der Farbumwandlung"],
                 [c("steps"), "[]", "nur diese Schritte, z. B. " + c('["fonts", "pdfx"]') + "; leer = alle nötigen"],
                 [c("layers"), c("print"), "Ebenen festschreiben wie beim Druck (" + c("view") + ": wie am Bildschirm)"],
+                [c("rgb_tag"), c("true"), "RGB pflegen: RGB ohne Profil als sRGB kennzeichnen (Werte bleiben)"],
             ],
             [24 * mm, 24 * mm, W - 48 * mm],
         )
@@ -1926,6 +1929,13 @@ Get-ChildItem eingang\\*.pdf | ForEach-Object {
             "Mit Druckbedingung: RGB wird nach PSO Coated v3 umgewandelt, die Datei als PDF/X-4 ausgewiesen.",
             "passermark-cli autofix kunde.pdf kunde-x4.pdf --set profile=gwg \\\n"
             "    --set target=/pfad/PSOcoated_v3.icc",
+        )
+    )
+    s.append(
+        example(
+            "RGB für den RIP aufbereiten",
+            "Nichts umwandeln – nur RGB ohne Profil als sRGB kennzeichnen, Grau und schwarzen Text zu Graustufen.",
+            "passermark-cli autofix kunde.pdf kunde-rip.pdf --set profile=plot \\\n    --set 'steps=[\"rgbcare\"]'",
         )
     )
     s.append(

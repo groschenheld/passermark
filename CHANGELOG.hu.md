@@ -5,6 +5,15 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.20.3
+
+- Hiba bejelentése: a "Súgó" melletti bogár ikonon érhető el; névtelenül (naplók tisztítva, szerkeszthető előnézet) az issue.passwright.eu címre vagy az előre kitöltött GitHub-űrlapon; az adminisztrációban kikapcsolható.
+- RGB a RIP-ekhez: új ellenőrzési pontok profiltalan RGB-re, szürke vagy fekete RGB-ként és gyanús profilokra; az "RGB gondozása" a "mindent javít" része, és most már eszközként is, új dokumentumot hozva létre.
+- Eszköz "raszterezés ...": 150, 300 vagy 600 dpi, csak szürkeárnyalat és éles élek választható; új dokumentumot hoz létre, amely nyomtatás előtt megnézhető; parancssorból is.
+- Nyomtatási út közvetlenül az eszközre (IPP, LPR vagy 9100-es port) csak különleges esetként a "nyomtatási út ..." gomb mögött.
+- Gyorsabb ellenőrzés CAD-terveknél: a rétegek ellenőrzése csak a szükséges parancsokat olvassa.
+- Javítva Windowson: a telepített adminisztrációban a mentés nem szakad meg többé, és a "hibanaplók kikapcsolva" kapcsoló most a druck-windows.log-ra is érvényes.
+- Terv és plakát: változatlan, ahogy az 1.20.2-ben volt.
 ## 1.20.2
 
 - Ellenőrzési profilok: az ellenőrzés profil szerint fut; a profil megadja, hogy egy-egy ellenőrzési pont hibaként, figyelmeztetésként, megjegyzésként vagy sehogy jelenik-e meg, határértékekkel (felbontás, legkisebb betű, vonalvastagság, levágás, festékfedés, PDF/X-verzió ...). Beépítve: standard, ofszet (a PDF/X-4 mintájára), GWG laposofszet (GWG2015), digitális nyomtatás, nagy formátum, képernyő; saját profilok a profilszerkesztőben, JSON importtal és exporttal, kiválasztva az ellenőrző panelen vagy a Dokumentum -> ellenőrzési profil menüben. A parancssor és a munkafolyamatok megadás nélkül mindig "standard" profillal ellenőriznek, így az eredmény visszavezethető marad.

@@ -5,6 +5,15 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.20.3
+
+- Informar de un error: accesible por el icono de insecto junto a «Ayuda»; de forma anónima (registros limpiados, vista previa editable) a issue.passwright.eu o por el formulario de GitHub prerellenado; se puede apagar en la administración.
+- RGB para los RIP: nuevos puntos de comprobación para RGB sin perfil, gris o negro como RGB y perfiles llamativos; «cuidar el RGB» forma parte de «reparar todo» y ahora también es una herramienta que crea un nuevo documento.
+- Herramienta «rasterizar ...»: 150, 300 o 600 dpi, solo escala de grises y bordes duros opcionales; crea un nuevo documento consultable antes de imprimir, también desde la línea de comandos.
+- Camino de impresión directo al dispositivo (IPP, LPR o puerto 9100) solo como caso especial tras el botón «camino de impresión ...».
+- Comprobación más rápida en planos CAD: la comprobación de capas ahora solo lee las órdenes necesarias.
+- Corregido en Windows: guardar en la administración instalada ya no se interrumpe, y el interruptor «registros de errores apagados» vale ahora también para druck-windows.log.
+- Plan y póster: sin cambios, como en 1.20.2.
 ## 1.20.2
 
 - Perfiles de comprobación: la comprobación se ejecuta según un perfil que decide, punto por punto, si se informa como error, aviso, nota o no se informa, con valores límite (resolución, cuerpo mínimo, grosor de línea, sangrado, cobertura de tinta, versión PDF/X ...). Incorporados: estándar, offset (siguiendo el PDF/X-4), offset de pliego GWG (GWG2015), impresión digital, gran formato y pantalla; perfiles propios en el editor de perfiles, con importación y exportación en JSON, elegidos en el panel de comprobación o en Documento -> perfil de comprobación. La línea de comandos y los flujos comprueban siempre con «estándar» salvo indicación contraria, así el resultado sigue siendo reproducible.

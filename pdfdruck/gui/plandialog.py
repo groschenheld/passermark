@@ -242,6 +242,11 @@ class PlanDialog(PlanBuildMixin, QDialog):
     def _printer_changed(self, *_a):
         self.printer = self.cmb_printer.currentData() or ""
         self.caps = None
+        from .common import show_route
+
+        show_route(
+            getattr(self, "lbl_route", None), self.session.cfg, "" if pp.is_folder(self.printer) else self.printer
+        )
         if self.printer and not pp.is_folder(self.printer):
             try:
                 self.caps = self.session.caps_for(self.printer)

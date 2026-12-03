@@ -13,3 +13,6 @@ __pycache__/
 windows/*.ico
 linux/tools/
 *.bak
+
+# server files of issue.passwright.eu (report receiver) – kept locally, never committed
+tools/report-server/

@@ -7,13 +7,16 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
 import tempfile
 
-from . import colorconv, config, layout, printers
+from . import colorconv, config, layout, printers, printroute
 from .l10n import tr
+
+log = logging.getLogger(__name__)
 
 
 def make_plans(sizes, pages, sheet, settings: layout.LayoutSettings, reverse: bool = False, trims=None, bleeds=None):
@@ -320,6 +323,10 @@ def send_prepared(
             off = printers.color_off_option(caps)
             if off:
                 opts[off[0]] = off[1]
+        route = printroute.route_for(session.cfg, printer)
+        if route.direct:  # set up for this printer: straight to the device – no driver, no silent fallback
+            gray = printers.wants_gray(caps, values)
+            return _send_direct(route, printer, job, title, copies, sent, gray)
         if caps.backend == "win":  # Windows: via GDI to the vendor driver
             from .printers_win import print_pdf
 
@@ -346,6 +353,60 @@ def send_prepared(
         return printers.submit(printer, job, title, opts)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+DIRECT_LOG = "druck-direkt.log"
+DIRECT_LOG_LINES = 200
+
+
+def _log_direct(entry: dict):
+    """Every direct job briefly in druck-direkt.log (log folder, the last 200) – like druck-windows.log; nothing if
+    the error logs are switched off."""
+    import datetime
+    import json
+
+    try:
+        from . import crashlog
+
+        if not crashlog.enabled():
+            return
+        d = crashlog.log_dir()
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, DIRECT_LOG)
+        lines = []
+        if os.path.exists(p):
+            with open(p, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()[-(DIRECT_LOG_LINES - 1) :]
+        stamp = datetime.datetime.now().isoformat(timespec="seconds")
+        lines.append(f"{stamp} {json.dumps(entry, ensure_ascii=False, default=str)}")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except Exception:  # noqa: BLE001 – the log must never stop a print
+        pass
+
+
+def _send_direct(route, printer: str, job: str, title: str, copies: int, sent, gray=False):
+    """Direct route (IPP/LPR/port 9100): the finished PDF (or PWG raster over IPP), copies, grey."""
+    media = printroute.page_mm(job)
+    entry = {"printer": printer, "route": route.uri, "format": route.fmt or "auto", "media_mm": media}
+    entry.update(gray=gray, copies=copies, bytes=os.path.getsize(job))
+    try:
+        res = printroute.send(route, job, title, copies, media, "", gray)
+    except printroute.RouteError as e:
+        log.warning("Direktdruck %s → %s fehlgeschlagen: %s", printer, route.uri, e)
+        _log_direct(dict(entry, error=str(e)[:300]))
+        raise RuntimeError(tr("Direktdruck an {0} fehlgeschlagen: {1}").format(route.uri, e)) from e
+    _log_direct(dict(entry, answer=res))
+    if sent is not None:
+        sent.clear()
+        sent.update({"__route__": route.uri, "copies": str(copies)})
+        if media:
+            sent["media-size"] = f"{media[0]}x{media[1]}mm"
+    jid = res.get("id")
+    try:
+        return int(jid)
+    except (TypeError, ValueError):
+        return 0
 
 
 def print_file(path: str, session, password: str | None = None) -> tuple[str, int]:

@@ -144,6 +144,10 @@ _SHAPES = {
     '<path d="M7 4h10.5c1.9 0 3.5 2 3.5 4.5S19.4 13 17.5 13H10"/><path d="M10 13v7.5h10V13"/>',
     "plan": '<rect x="3" y="5" width="18" height="14" rx="0.5"/><rect x="5.2" y="7.2" width="13.6" height="9.6"/>'
     '<path d="M12.5 13.3h6.3M12.5 13.3v3.5"/>',
+    # report a bug (menu bar next to "Hilfe"): beetle with antennae and three legs a side
+    "bug": '<path d="M9 8.6a3 3 0 0 1 6 0"/><path d="M10.2 6.2 8.6 3.6M13.8 6.2l1.6-2.6"/>'
+    '<path d="M7 13.5C7 10.5 9.2 8.6 12 8.6s5 1.9 5 4.9v1.5c0 3.2-2.2 5.5-5 5.5s-5-2.3-5-5.5z"/>'
+    '<path d="M12 9v11"/><path d="M7 12H3.8M7 15.5H3.5M7.6 18.6 5 20.8M17 12h3.2M17 15.5h3.5M16.4 18.6l2.6 2.2"/>',
 }
 
 
