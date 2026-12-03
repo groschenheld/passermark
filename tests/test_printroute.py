@@ -86,12 +86,6 @@ def test_uri_and_config():
         except ValueError:
             continue
         raise AssertionError(bad)
-    assert printers.preraster_default({"printers": {"CW": {"preraster": 300}}}, "CW") == 300
-    assert printers.preraster_default({"printers": {"CW": {"preraster": 7}}}, "CW") == 0
-    printers.set_preraster_user("CW", 0)  # own choice in a print window beats the administration
-    assert printers.preraster_default({"printers": {"CW": {"preraster": 300}}}, "CW") == 0
-    printers.set_preraster_user("CW", None)
-    assert printers.preraster_default({"printers": {"CW": {"preraster": 300}}}, "CW") == 300
 
 
 def test_rip_warning():
@@ -295,7 +289,7 @@ class _Session:
         return ("", "")
 
 
-def test_send_prepared_takes_the_direct_route_and_prerasters():
+def test_send_prepared_takes_the_direct_route():
     srv = _server()
     try:
         uri = f"ipp://127.0.0.1:{srv.server_port}/ipp/print"
@@ -309,14 +303,12 @@ def test_send_prepared_takes_the_direct_route_and_prerasters():
             with tempfile.TemporaryDirectory() as d:
                 path = _pdf(os.path.join(d, "p.pdf"), 210, 297)
                 sent = {}
-                vals = {printers.PRERASTER_KEY: "150", printers.MEDIA_SOURCE_KEY: "roll-1"}
-                jid = printjob.send_prepared(sess, "CW", _Caps(), path, "T", vals, 1, True, sent)
+                jid = printjob.send_prepared(sess, "CW", _Caps(), path, "T", {}, 1, True, sent)
+                data = open(path, "rb").read()
         finally:
             printers.submit = old
-        assert jid == 7 and not submitted and sent["__route__"] == uri and sent[printers.PRERASTER_KEY] == "150"
-        body = _Ipp.got[0]
-        assert b"/Subtype /Image" in body or b"/Subtype/Image" in body  # the pre-rastered picture PDF
-        assert b"roll-1" in body
+        assert jid == 7 and not submitted and sent["__route__"] == uri
+        assert _Ipp.got[0].endswith(data)  # the PDF as it is – no pre-rasterising in the print path
         # failing direct route: error, never silently through the driver
         sess.cfg["printers"]["CW"]["route"]["uri"] = "ipp://127.0.0.1:1/ipp/print"
         printers.submit = lambda *a: submitted.append(a) or 1

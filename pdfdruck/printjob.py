@@ -323,15 +323,10 @@ def send_prepared(
             off = printers.color_off_option(caps)
             if off:
                 opts[off[0]] = off[1]
-        dpi = (
-            _preraster_dpi(values)
-            if printers.PRERASTER_KEY in values
-            else printers.preraster_default(session.cfg, printer)
-        )
-        gray = printers.wants_gray(caps, values)
         route = printroute.route_for(session.cfg, printer)
-        if route.direct:  # administration: straight to the device/RIP – no driver, no silent fallback
-            return _send_direct(route, printer, job, title, values, copies, dpi, tmp, sent, gray)
+        if route.direct:  # set up for this printer: straight to the device – no driver, no silent fallback
+            gray = printers.wants_gray(caps, values)
+            return _send_direct(route, printer, job, title, copies, sent, gray)
         if caps.backend == "win":  # Windows: via GDI to the vendor driver
             from .printers_win import print_pdf
 
@@ -339,11 +334,7 @@ def send_prepared(
                 sent.update(opts)
                 if values.get(printers.COLOR_OFF_KEY) == "1":
                     sent["ICMMethod"] = "none"
-                if dpi:
-                    sent[printers.PRERASTER_KEY] = str(dpi)
-            return print_pdf(printer, job, title, values, copies, collate, raster_dpi=dpi, gray=gray)
-        if dpi:
-            job = _rastered(job, dpi, tmp, gray)
+            return print_pdf(printer, job, title, values, copies, collate)
         opts.update(
             {
                 "copies": str(copies),
@@ -359,8 +350,6 @@ def send_prepared(
         )
         if sent is not None:
             sent.update(opts)
-            if dpi:
-                sent[printers.PRERASTER_KEY] = str(dpi)
         return printers.submit(printer, job, title, opts)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -396,36 +385,13 @@ def _log_direct(entry: dict):
         pass
 
 
-def _preraster_dpi(values: dict) -> int:
-    try:
-        v = int(values.get(printers.PRERASTER_KEY) or 0)
-    except (TypeError, ValueError):
-        return 0
-    return v if v in printers.PRERASTER_DPI else 0
-
-
-def _rastered(job: str, dpi: int, tmp: str, gray: bool = False) -> str:
-    """The job as a picture PDF (pre-rasterised) – logged with time and size."""
-    from . import preraster
-
-    out = os.path.join(tmp, "job-raster.pdf")
-    info = preraster.raster_pdf(job, out, dpi, gray=gray)
-    log.info("Vorgerastert: %s", info)
-    return out
-
-
-def _send_direct(
-    route, printer: str, job: str, title: str, values: dict, copies: int, dpi: int, tmp: str, sent, gray=False
-):
-    """Direct route (IPP/LPR/port 9100): the finished PDF (or PWG raster over IPP), copies, the roll and grey."""
+def _send_direct(route, printer: str, job: str, title: str, copies: int, sent, gray=False):
+    """Direct route (IPP/LPR/port 9100): the finished PDF (or PWG raster over IPP), copies, grey."""
     media = printroute.page_mm(job)
-    source = str(values.get(printers.MEDIA_SOURCE_KEY) or "")
-    entry = {"printer": printer, "route": route.uri, "media_mm": media, "source": source, "preraster": dpi}
+    entry = {"printer": printer, "route": route.uri, "format": route.fmt or "auto", "media_mm": media}
     entry.update(gray=gray, copies=copies, bytes=os.path.getsize(job))
     try:
-        crisp = values.get(printers.PLAN_KIND_KEY) == "plan"  # plans: hard line edges
-        prep = (lambda p: _rastered(p, dpi, tmp, gray)) if dpi else None
-        res = printroute.send(route, job, title, copies, media, source, gray, crisp, dpi, prep)
+        res = printroute.send(route, job, title, copies, media, "", gray)
     except printroute.RouteError as e:
         log.warning("Direktdruck %s → %s fehlgeschlagen: %s", printer, route.uri, e)
         _log_direct(dict(entry, error=str(e)[:300]))
@@ -436,10 +402,6 @@ def _send_direct(
         sent.update({"__route__": route.uri, "copies": str(copies)})
         if media:
             sent["media-size"] = f"{media[0]}x{media[1]}mm"
-        if source:
-            sent["media-source"] = source
-        if dpi:
-            sent[printers.PRERASTER_KEY] = str(dpi)
     jid = res.get("id")
     try:
         return int(jid)

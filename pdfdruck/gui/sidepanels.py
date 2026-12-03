@@ -194,6 +194,7 @@ def tools_panel(window) -> QWidget:
             ),
             [
                 (window.a_manip_cmyk, tr("CMYK-Umwandlung")),
+                (window.a_rgbcare, tr("RGB pflegen")),
                 (window.a_softproof_setup, tr("Softproof einrichten")),
                 (window.a_output, tr("Ausgabevorschau")),
                 (window.a_colorrules, tr("Farbregeln")),
@@ -233,6 +234,7 @@ def tools_panel(window) -> QWidget:
             [
                 (window.a_preflight, tr("Dokumentprüfung")),
                 (window.a_shrink, tr("Datei verkleinern")),
+                (window.a_raster, tr("Rastern")),
                 (window.a_repair, tr("Reparieren, optimieren, Passwort")),
             ],
         ),

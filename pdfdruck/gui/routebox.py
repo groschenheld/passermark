@@ -5,8 +5,9 @@
 # It is provided WITHOUT ANY WARRANTY. See the file LICENSE.
 """Print route and pre-rasterising of the chosen printer – the same box in the print, plan and poster window.
 
-Remembered per printer (user setting, ``printroute.USER_KEY`` / ``printers.PRERASTER_SETTING``) and valid in every
-window. A direct route is only taken over after a successful check; until then the previous route stays.
+Opened from the print dialog with *Druckweg …* (deliberately not prominent: the driver is the normal way).
+Remembered per printer (user setting ``printroute.USER_KEY``) and valid in every print window. A direct route is
+only taken over after a successful check; until then the previous route stays.
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -24,9 +27,10 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QVBoxLayout,
 )
 
-from .. import printers, printroute
+from .. import printroute
 from ..l10n import tr
 from . import theme
 
@@ -90,20 +94,11 @@ class RouteBox(QGroupBox):
             )
         )
         f.addRow(tr("Daten:"), self.cmb_fmt)
-        self.cmb_raster = QComboBox()
-        self.cmb_raster.setToolTip(
-            tr(
-                "Passermark rendert jede Seite vor dem Senden zum Bild – für Geräte, die an CAD-Plänen mit "
-                "zehntausenden Vektoren ewig rechnen oder mit vollem Speicher abbrechen. Dauert am PC etwas, die "
-                "Datei wird größer; Farben wie in der Bildschirmdarstellung."
-            )
-        )
-        f.addRow(tr("Vorrastern:"), self.cmb_raster)
+
         self.cmb_kind.currentIndexChanged.connect(self._kind_changed)
         self.ed_uri.textEdited.connect(lambda _t: self._show_state())
         self.btn_check.clicked.connect(self._check)
         self.btn_auto.clicked.connect(self._auto)
-        self.cmb_raster.currentIndexChanged.connect(self._raster_changed)
         self.cmb_fmt.currentIndexChanged.connect(self._fmt_changed)
 
     # ------------------------------------------------------------------ #
@@ -116,16 +111,6 @@ class RouteBox(QGroupBox):
             self.cmb_kind.setCurrentIndex(max(0, self.cmb_kind.findData(self._kind_of(route.uri))))
             self.ed_uri.setText(route.uri)
             self.cmb_fmt.setCurrentIndex(max(0, self.cmb_fmt.findData(route.fmt)))
-            admin = printers.preraster_admin(self.session.cfg, self.printer)
-            self.cmb_raster.clear()
-            self.cmb_raster.addItem(
-                tr("Wie in der Verwaltung ({0})").format(tr("{0} dpi").format(admin) if admin else tr("aus")), None
-            )
-            self.cmb_raster.addItem(tr("Aus"), 0)
-            for d in printers.PRERASTER_DPI:
-                self.cmb_raster.addItem(tr("{0} dpi").format(d), d)
-            user = printers.preraster_user(self.printer) if self.printer else None
-            self.cmb_raster.setCurrentIndex(max(0, self.cmb_raster.findData(user)) if user is not None else 0)
         finally:
             self._loading = False
         self.setEnabled(bool(self.printer))
@@ -243,8 +228,18 @@ class RouteBox(QGroupBox):
             printroute.set_user_route(self.printer, route)
             self._changed()
 
-    def _raster_changed(self, *_a):
-        if self._loading or not self.printer:
-            return
-        printers.set_preraster_user(self.printer, self.cmb_raster.currentData())
-        self._changed()
+
+class RouteDialog(QDialog):
+    """Print dialog → *Druckweg …*: the route box for the chosen printer in its own small window."""
+
+    def __init__(self, session, printer: str, model: str = "", on_change=None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Druckweg – {0}").format(printer))
+        v = QVBoxLayout(self)
+        self.box = RouteBox(session, on_change, self)
+        self.box.set_printer(printer, model)
+        v.addWidget(self.box)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        bb.rejected.connect(self.reject)
+        bb.accepted.connect(self.accept)
+        v.addWidget(bb)

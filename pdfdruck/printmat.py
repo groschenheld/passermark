@@ -45,8 +45,6 @@ FIELDS = (
     "updated",
     "checked",
     "color_mode",
-    "devmode",  # 1.20.3: Windows – the vendor driver dialog's settings for this material (colour mode, media …)
-    "rgb_tag",  # 1.20.4: RGB without profile marked as sRGB before sending (values unchanged) – for RIPs
 )  # 1.18.11
 SOURCES = ("hand", "device", "import")  # where the material comes from
 COLOR_MODES = ("convert", "embed", "none")
@@ -82,11 +80,10 @@ def _clean(m: dict) -> dict | None:
             out[k] = max(0, min(5000, int(out.get(k) or 0)))
         except (TypeError, ValueError):
             out[k] = 0
-    for k in ("media", "quality", "density_key", "density", "profile", "intent", "notes", "updated", "devmode"):
+    for k in ("media", "quality", "density_key", "density", "profile", "intent", "notes", "updated"):
         out[k] = str(out.get(k) or "")
     out["source"] = out.get("source") if out.get("source") in SOURCES else "hand"
     out["checked"] = bool(out["checked"]) if "checked" in out else out["source"] == "hand"
-    out["rgb_tag"] = bool(out.get("rgb_tag"))
     out["color_mode"] = out.get("color_mode") if out.get("color_mode") in COLOR_MODES else "convert"
     o = out.get("options")
     out["options"] = {str(k): str(v) for k, v in o.items()} if isinstance(o, dict) else {}

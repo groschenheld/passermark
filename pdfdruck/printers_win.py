@@ -78,12 +78,6 @@ def devmode_from_str(printer: str, s: str | None):
     h = win32print.OpenPrinter(printer)
     try:
         dm = win32print.GetPrinter(h, 2)["pDevMode"]
-        try:  # the user's printing preferences (Windows "Druckeinstellungen") rather than the printer defaults
-            ud = win32print.GetPrinter(h, 2)["pDevMode"]
-            if ud is not None and win32print.DocumentProperties(0, h, printer, ud, None, DM_OUT_BUFFER) == 1:
-                dm = ud
-        except Exception:  # noqa: BLE001 – printer/driver query: the printer defaults then
-            pass
         if not s:
             return dm
         try:
@@ -541,9 +535,8 @@ def _pump():
             pass
 
 
-def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jpeg, gray=False):
-    """Rasterize the page in horizontal strips and hand it to the driver (BGR DIB or JPEG, if possible).
-    gray: the strips as neutral grey – even a driver that ignores the colour field prints no colour then."""
+def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jpeg):
+    """Rasterize the page in horizontal strips and hand it to the driver (BGR DIB or JPEG, if possible)."""
     import ctypes
     import io as _io
 
@@ -568,8 +561,6 @@ def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jp
             .to_pil()
             .convert("RGB")
         )
-        if gray:
-            img = img.convert("L").convert("RGB")
         dy0 = int(round(y_pt * dpy / 72.0))
         dy1 = int(round(y2 * dpy / 72.0))
         dw = int(round(w_pt * dpx / 72.0))
@@ -668,12 +659,10 @@ def _open_dc(printer: str, values: dict, copies: int, collate: bool, want_mm: tu
     printing it cut off (Windows drivers silently fall back to another paper)."""
     import win32gui
 
-    from .printers import FEED_SWAP_KEY, parse_custom
+    from .printers import parse_custom
 
     cust = parse_custom(values.get("PageSize"))
     tries = (False, True) if cust else (False,)
-    if cust and values.get(FEED_SWAP_KEY) == "1":  # set per printer: the device lays the portrait page wrong
-        tries = (True, False)
     seen = []
     for swap in tries:
         dm = _devmode_for_job(printer, values, copies, collate, swap=swap)
@@ -703,8 +692,6 @@ def print_pdf(
     copies: int = 1,
     collate: bool = True,
     force_mode: str | None = None,
-    raster_dpi: int = 0,
-    gray: bool = False,
 ) -> int:
     """Hand the fully imposed PDF to the Windows driver page by page.
 
@@ -725,13 +712,7 @@ def print_pdf(
     wanted, dpi_setting = print_settings()
     if force_mode:
         wanted = force_mode
-    if raster_dpi:  # pre-rasterise (plans): raster at exactly this resolution, never PostScript/vector
-        wanted, dpi_setting = "raster", int(raster_dpi)
-    info = {"printer": printer, "wanted": wanted, "preraster": int(raster_dpi or 0), "gray": bool(gray)}
-    if gray and wanted in ("postscript", "vector"):
-        # greyscale is guaranteed only by Passermark's own raster (drivers ignore the colour field now and then)
-        wanted = "raster"
-        info["gray_raster"] = True
+    info = {"printer": printer, "wanted": wanted}
     doc = pdfium.PdfDocument(pdf_path)
     w0, h0 = doc.get_page_size(0) if len(doc) else (0.0, 0.0)
     want = (w0 * 25.4 / 72.0, h0 * 25.4 / 72.0) if len(doc) else None
@@ -786,7 +767,7 @@ def print_pdf(
             w, h = page.get_size()
             try:
                 if mode == "raster":
-                    st = _raster_page(gdi, hdc, page, w, h, (dpx, dpy), ox, oy, raster_dpi, use_jpeg, gray)
+                    st = _raster_page(gdi, hdc, page, w, h, (dpx, dpy), ox, oy, raster_dpi, use_jpeg)
                     info["bands"] += (st or {}).get("bands", 0)
                 else:
                     sx, sy = int(round(w * dpx / 72.0)), int(round(h * dpy / 72.0))

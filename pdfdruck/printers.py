@@ -559,86 +559,6 @@ _BL_EXP_RX = re.compile(r"expan|extension|erweiterung|[üu]berstand|overspray|am
 _BL_ON_RX = re.compile(r"^(true|on|yes|1)$|borderless|randlos|full\s*-?bleed|ohne\s*rand|no\s*margin", re.I)
 _BL_OFF_RX = re.compile(r"^(false|off|no|0|none|normal|standard)$|bordered|with\s*margin|mit\s*rand|^border$", re.I)
 COLOR_OFF_KEY = "__driver_color_off__"  # job value "1": switch the driver's own colour adjustment off (this job)
-FEED_SWAP_KEY = "__feed_swap__"  # job value "1" (Windows): hand a roll page over as landscape (width ↔ length)
-FEED_SWAP_SETTING = "win_feed_swap"  # user setting: printers whose device lays the portrait roll page wrong
-PRERASTER_KEY = "__preraster__"  # job value "<dpi>" / "0": render the pages to pictures before sending
-MEDIA_SOURCE_KEY = "__media_source__"  # job value: IPP media-source of the roll (direct route only)
-PLAN_KIND_KEY = "__plan_kind__"  # job value: plan | poster (direct route: plans rastered without smoothing)
-PRERASTER_DPI = (150, 300, 600)
-PRERASTER_SETTING = "print_preraster"  # user setting: {printer: dpi} (0 = off) – set in the print windows
-
-
-def _dpi(v) -> int | None:
-    return int(v) if isinstance(v, int) and not isinstance(v, bool) and (v == 0 or v in PRERASTER_DPI) else None
-
-
-GRAY_RX = re.compile(r"gray|grey|grau|mono|black|schwarz|^k$|kgray", re.I)
-
-
-def wants_gray(caps, values: dict) -> bool:
-    """Does the job ask for greyscale (the driver's colour option set to a grey/mono choice)?"""
-    key = (getattr(caps, "roles", None) or {}).get("color")
-    if not key or key not in (values or {}):
-        return False
-    v = str(values[key])
-    opt = (getattr(caps, "options", None) or {}).get(key)
-    texts = [v]
-    if opt is not None:
-        texts += [c.text for c in getattr(opt, "choices", []) if str(c.value) == v]
-    return any(GRAY_RX.search(t or "") for t in texts)
-
-
-def preraster_admin(cfg: dict | None, printer: str) -> int:
-    """Administration: resolution jobs for this printer are pre-rasterised with (0 = off)."""
-    return _dpi((((cfg or {}).get("printers") or {}).get(printer) or {}).get("preraster", 0)) or 0
-
-
-def preraster_user(printer: str) -> int | None:
-    """The choice made in a print window for this printer (None = none, the administration applies)."""
-    from .l10n import load_settings
-
-    return _dpi((load_settings().get(PRERASTER_SETTING) or {}).get(printer))
-
-
-def set_preraster_user(printer: str, dpi: int | None):
-    """Remember the pre-rasterising for this printer (None: back to the administration's setting)."""
-    from .l10n import load_settings, save_settings
-
-    d = load_settings()
-    cur = dict(d.get(PRERASTER_SETTING) or {})
-    if dpi is None:
-        cur.pop(printer, None)
-    else:
-        cur[printer] = int(dpi)
-    d[PRERASTER_SETTING] = cur
-    save_settings(d)
-
-
-def preraster_default(cfg: dict | None, printer: str) -> int:
-    """Resolution jobs for this printer are pre-rasterised with (0 = off): print window choice, else administration."""
-    u = preraster_user(printer)
-    return u if u is not None else preraster_admin(cfg, printer)
-
-
-def feed_swap(printer: str) -> bool:
-    """Windows: does this printer get roll pages as landscape (its device turned the portrait page the wrong way)?"""
-    from .l10n import load_settings
-
-    return printer in (load_settings().get(FEED_SWAP_SETTING) or [])
-
-
-def set_feed_swap(printer: str, on: bool):
-    """Remember per printer whether roll pages go to the driver as landscape."""
-    from .l10n import load_settings, save_settings
-
-    d = load_settings()
-    cur = [p for p in (d.get(FEED_SWAP_SETTING) or []) if p != printer]
-    if on:
-        cur.append(printer)
-    d[FEED_SWAP_SETTING] = sorted(cur)
-    save_settings(d)
-
-
 _CO_KEY_RX = re.compile(
     r"colou?r\s*-?(correct|match|adjust|manag|enhanc)|farb(anpass|korrektur|management|abgleich)|^(icm|cms)\b|"
     r"colormanagement|colorcorrection|colormatching",
@@ -1172,3 +1092,19 @@ if sys.platform == "win32":
 
     list_printers = _win.list_printers  # type: ignore[assignment]  # noqa: F811
     load_caps = _win.load_caps  # type: ignore[assignment]  # noqa: F811
+
+
+GRAY_RX = re.compile(r"gray|grey|grau|mono|black|schwarz|^k$|kgray", re.I)
+
+
+def wants_gray(caps, values: dict) -> bool:
+    """Does the job ask for greyscale (the driver's colour option set to a grey/mono choice)? – direct route."""
+    key = (getattr(caps, "roles", None) or {}).get("color")
+    if not key or key not in (values or {}):
+        return False
+    v = str(values[key])
+    opt = (getattr(caps, "options", None) or {}).get(key)
+    texts = [v]
+    if opt is not None:
+        texts += [c.text for c in getattr(opt, "choices", []) if str(c.value) == v]
+    return any(GRAY_RX.search(t or "") for t in texts)

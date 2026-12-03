@@ -1765,10 +1765,9 @@ Get-ChildItem eingang\\*.pdf | ForEach-Object {
     s.append(P("Plandruck auf Rollen", H3))
     s.append(
         P(
-            "Im Programm: Arbeitsbereich <b>Plan &amp; Poster → Plandruck</b>. Jede Seite ist ein Plan. "
-            "Gedruckt wird standardmäßig bis zum Außenrand, also die Seite, wie sie ist – die Rolle steht sofort "
-            "fest. " + c("pad") + " gibt rundum 5 mm weißen Rand dazu, " + c("auto") + " sucht zwei Außenlinien "
-            "(langsamer). Jeder Plan geht auf die Rolle mit der kürzesten "
+            "Im Programm: Arbeitsbereich <b>Plan &amp; Poster → Plandruck</b>. Jede Seite ist ein Plan. Hat der "
+            "Plan zwei Außenlinien, wird bis zur äußeren gedruckt – sie verschwindet, um den Plan bleibt ein "
+            "exakter Rand. Sonst kommt der Inhalt plus 5 mm. Jeder Plan geht auf die Rolle mit der kürzesten "
             "Länge (Drehen erlaubt – ein A1 kommt quer auf die 841er statt hoch auf die 594er), bei gleicher "
             "Länge auf die schmälere. Für Pläne zählen nur Rollen mit Planpapier (Standard 75/80 g/m², "
             + c("weights")

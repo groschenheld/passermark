@@ -82,14 +82,10 @@ class PrintBuildMixin:
         self.lbl_pstate = QLabel()
         self.lbl_pstate.setWordWrap(True)
         f.addRow(tr("Status:"), self.lbl_pstate)
-        self.lbl_route = QLabel()  # direct route (administration): never overlooked
+        self.lbl_route = QLabel()  # a direct route is set for this printer: never overlooked
         self.lbl_route.setStyleSheet(f"color: white; background: {theme.WARN}; padding: 2px 6px; border-radius: 3px;")
         self.lbl_route.hide()
         f.addRow(self.lbl_route)
-        from .routebox import RouteBox
-
-        self.route_box = RouteBox(self.s, self._route_changed)
-        f.addRow(self.route_box)
         self.lbl_admin = QLabel()
         self.lbl_admin.setWordWrap(True)
         self.lbl_admin.setStyleSheet(f"color: {theme.MUTED};")
@@ -97,6 +93,16 @@ class PrintBuildMixin:
         self.btn_reset = QPushButton(tr("Auf Admin-Standards zurücksetzen"))
         self.btn_reset.clicked.connect(self._reset_to_admin)
         f.addRow("", self.btn_reset)
+        self.btn_route = QPushButton(tr("Druckweg …"))  # special cases only: directly per IPP/LPR/port 9100
+        self.btn_route.setFlat(True)
+        self.btn_route.setStyleSheet(f"color: {theme.MUTED}; text-align: left;")
+        self.btn_route.setToolTip(
+            tr(
+                "Nur für Sonderfälle: diesen Drucker direkt per IPP, LPR oder Port 9100 ansprechen statt über den Treiber"
+            )
+        )
+        self.btn_route.clicked.connect(self._route_dialog)
+        f.addRow("", self.btn_route)
         # only when saving as PDF: password protection
         self.pw_box = QWidget()
         pv = QVBoxLayout(self.pw_box)

@@ -4,19 +4,13 @@
 
 ## 1.20.3
 
-- Fixed on Windows: saving in the installed administration no longer aborts; the switch "error logs off" now also applies to druck-windows.log; and print jobs start from your personal Windows printing preferences, so what you set in the driver finally arrives (before, Passermark used the printer's defaults).
-- Plan & poster, page sideways to the driver: new switch (Windows only, remembered per printer) for PostScript drivers that swap width and length for custom roll formats; with the switch the dimensions go to the driver swapped and Passermark turns the content with it, so the plan no longer comes out sideways on the roll and the poster no longer sideways on the strip.
-- Driver per material: the materials have a new "driver" column; it opens the maker's dialog to set per paper what only the driver knows, for example Epson's medium, colour mode and quality; the setting applies only to the material's printer, a right click resets it.
-- "Applies to:" above the per-plan settings now shows whether they apply to all plans or only to the selected ones (highlighted); "for all" lifts the selection.
-- Orientation that does not fit: when the chosen orientation fits no roll (for example the long side sideways on the UG2), Passermark lays out the plan the other way round; that now shows with a warning sign and a tooltip in the roll column instead of happening silently, and the margin tolerance applies to it too.
-- Report a bug (bug icon next to "Help", the menu entry there, and the error and crash messages): a description, the checkbox "include the error logs (cleaned)" and an editable preview of what will be sent; under Linux the browser opens for it now, and Passermark always shows a reply with the address to copy.
-- Sending anonymously removes user and computer name, document paths, mail and IP addresses beforehand; every report gets a random number, and a small proof of work slows down mass sending.
-- Reporting on GitHub pre-fills version, system and print path in the form (the address stays under 1800 characters); the administration gains the switch "allow anonymous error reports", and the GitHub form a section for plan and poster printing.
-- The paper size now reaches the driver (DEVMODE takeover on Windows); this cures, among others, the ColorWave demanding a 42" roll and the Epson printing only half the page.
-- Plan & poster, speed and print area: "outer margin (whole page)" is the new default and the roll is fixed at once; "outer margin plus margin all round" adds 5 mm, the detection stays selectable, marked "(slow)"; the CLI gains --frame none|pad|..., the preview renders small and results are remembered per session, and the check in the plan window is about twice as fast.
-- Direct printing and pre-rasterising: the print route is set per printer, driver, IPP, LPR or port 9100, with "automatic", a connection test and a RIP warning; it is saved only after a successful test; every print window shows the route, so there is no silent fall-back to the driver; pre-rasterising at 150, 300 or 600 dpi is chosen per printer in the administration and per job in the window; the print log records route and preraster_dpi.
-- RGB for RIPs: RGB stays RGB unless it is converted explicitly; new check points for RGB without a profile, grey as RGB, black text in RGB and suspicious profiles; the new repair step "care for RGB (without conversion)", also as autofix; the materials gain an "RGB as sRGB" column.
-
+- Report a bug: reachable through the bug icon next to "Help"; anonymously (logs cleaned, editable preview) to issue.passwright.eu or through the pre-filled GitHub form; can be turned off in the administration.
+- RGB for RIPs: new check points for RGB without a profile, grey or black as RGB and suspicious profiles; "care for RGB" is part of "fix everything" and now also a tool that creates a new document.
+- Tool "rasterise ...": 150, 300 or 600 dpi, greyscale only and hard edges optional; creates a new document you can look at before printing, also from the command line.
+- Print route straight to the device (IPP, LPR or port 9100) only as a special case behind the "print route ..." button.
+- Faster check on CAD plans: the layers check now reads only the commands it needs.
+- Fixed on Windows: saving in the installed administration no longer aborts, and the "error logs off" switch now also applies to druck-windows.log.
+- Plan & poster: unchanged, as in 1.20.2.
 ## 1.20.2
 
 - Check profiles: the check runs with a profile that decides per finding whether it is reported as an error, a warning, a note or not at all, with limits (resolution, smallest type, line width, bleed, ink coverage, PDF/X version ...). Built in: standard, offset (along PDF/X-4), GWG sheetfed offset (GWG2015), digital, large format and screen; own profiles in the profile editor, with import and export as JSON, chosen in the check panel or under Document -> check profile. Command line and workflows always check with "standard" unless told otherwise, so the result stays reproducible.

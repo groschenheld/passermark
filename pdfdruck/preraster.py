@@ -3,13 +3,13 @@
 # This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
 # License, version 3 or (at your option) any later version.
 # It is provided WITHOUT ANY WARRANTY. See the file LICENSE.
-"""Pre-rasterise a finished print PDF: every page becomes a picture (in strips) at a fixed resolution.
+"""Rasterise a PDF: every page becomes a picture (in strips) at a fixed resolution – tool *Rastern …*.
 
 For devices that choke on CAD plans with tens of thousands of vectors, hatches and transparency: the printer's own
-interpreter is slow, runs out of memory and cancels the job. Passermark renders on the PC instead (several strips
-at once in worker processes) and sends a plain picture PDF. Strips without colour are stored as grey (a third of
-the size), all lossless (Flate). The colours are those of the screen rendering (pdfium) – fine for plans; for
-colour-critical posters better leave it off.
+interpreter is slow, runs out of memory and cancels the job. Passermark renders on the PC (several strips at once in
+worker processes) and makes a new, plain picture PDF that can be looked at and checked before it is printed. Strips
+without colour are stored as grey (a third of the size), all lossless (Flate). The colours are those of the screen
+rendering (pdfium) – fine for plans; for colour-critical posters better not.
 """
 
 from __future__ import annotations
@@ -18,13 +18,25 @@ import math
 import os
 import time
 import zlib
+from dataclasses import dataclass
 
 DPI_CHOICES = (150, 300, 600)
 BAND_PX = 1024  # rows per strip
 PARALLEL_MIN_PX = 40_000_000  # below this one process is quicker than starting workers
 
 
-def _render_band(path: str, index: int, scale: float, top_pt: float, rows: int, gray: bool = False) -> tuple:
+@dataclass
+class RasterSettings:
+    """Job "raster": resolution, only grey, hard edges (no smoothing – plans)."""
+
+    dpi: int = 300
+    gray: bool = False
+    crisp: bool = False
+
+
+def _render_band(
+    path: str, index: int, scale: float, top_pt: float, rows: int, gray: bool = False, crisp: bool = False
+) -> tuple:
     """Rows from top_pt down (displayed page, pt), rendered at ``scale`` -> (width, height, grey, Flate data)."""
     import numpy as np
     import pypdfium2 as pdfium
@@ -36,7 +48,14 @@ def _render_band(path: str, index: int, scale: float, top_pt: float, rows: int, 
             W, H = page.get_size()
             bottom = min(H, top_pt + rows / scale)
             crop = (0.0, max(0.0, H - bottom), 0.0, max(0.0, top_pt))
-            bm = page.render(scale=scale, crop=crop, may_draw_forms=True, grayscale=gray)
+            bm = page.render(
+                scale=scale,
+                crop=crop,
+                may_draw_forms=True,
+                grayscale=gray,
+                no_smoothpath=crisp,
+                no_smoothtext=crisp,
+            )
             a = bm.to_numpy()
         finally:
             page.close()
@@ -63,7 +82,13 @@ def _jobs(sizes: list, scale: float, band: int) -> list:
 
 
 def raster_pdf(
-    src: str, dst: str, dpi: int = 300, workers: int | None = None, progress=None, gray: bool = False
+    src: str,
+    dst: str,
+    dpi: int = 300,
+    workers: int | None = None,
+    progress=None,
+    gray: bool = False,
+    crisp: bool = False,
 ) -> dict:
     """Write ``dst``: the pages of ``src`` as pictures at ``dpi``. -> {"pages", "strips", "seconds", "bytes"}.
     progress(done, total) per strip if given. gray: grey pictures only (the job asked for greyscale)."""
@@ -86,14 +111,17 @@ def raster_pdf(
         from concurrent.futures import ProcessPoolExecutor, as_completed
 
         with ProcessPoolExecutor(max_workers=min(n, len(jobs)), mp_context=mp.get_context("spawn")) as ex:
-            futs = {ex.submit(_render_band, src, i, scale, top, rows, gray): k for k, (i, top, rows) in enumerate(jobs)}
+            futs = {
+                ex.submit(_render_band, src, i, scale, top, rows, gray, crisp): k
+                for k, (i, top, rows) in enumerate(jobs)
+            }
             for done, f in enumerate(as_completed(futs), 1):
                 results[futs[f]] = f.result()
                 if progress is not None:
                     progress(done, len(jobs))
     else:
         for k, (i, top, rows) in enumerate(jobs):
-            results[k] = _render_band(src, i, scale, top, rows, gray)
+            results[k] = _render_band(src, i, scale, top, rows, gray, crisp)
             if progress is not None:
                 progress(k + 1, len(jobs))
     pdf = pikepdf.new()

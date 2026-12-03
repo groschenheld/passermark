@@ -502,7 +502,6 @@ class AdminDialog(QDialog):
         pc = self._pcfg(name)
         inner = QWidget()
         v = QVBoxLayout(inner)
-        self._build_route_box(v, name, pc)
         for gname, gtext, keys in caps.groups:
             box = QGroupBox(
                 gtext
@@ -590,12 +589,13 @@ class AdminDialog(QDialog):
         f.addRow(tr("Intent:"), self.p_intent)
         v.addWidget(g)
         v.addWidget(QLabel(tr("* = vom Treiber-Standard abweichend")))
+        self._build_route_box(v, name, pc)  # special cases only: at the bottom, folded away
         v.addStretch()
         self.p_area.setWidget(inner)
         fit_width(inner)
         self.p_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
 
-    # ---------------- Print route and pre-rasterising ---------------- #
+    # ---------------- Print route (special cases) ---------------- #
     ROUTE_KINDS = (
         ("", "Druckertreiber (Standard)"),
         ("ipp", "Direkt per IPP – ohne Treiber"),
@@ -604,19 +604,26 @@ class AdminDialog(QDialog):
     )
 
     def _build_route_box(self, v, name, pc):
-        """Print route (driver or directly to the device/RIP) and pre-rasterising – at the top of the printer page,
-        so a direct route is never overlooked."""
+        """Print route (driver or directly to the device/RIP) for all users – special cases only: at the bottom of the
+        printer page, a checkable group that stays folded unless a direct route is set."""
         from .. import printroute
 
-        g = QGroupBox(tr("Druckweg und Vorrastern – Standard für alle Benutzer"))
-        f = QFormLayout(g)
+        g = QGroupBox(tr("Sonderfall: Druckweg direkt ans Gerät (für alle Benutzer)"))
+        g.setCheckable(True)
+        g.setChecked(printroute.admin_route(self.cfg, name).direct)
+        body = QWidget()
+        f = QFormLayout(body)
+        outer = QVBoxLayout(g)
+        outer.addWidget(body)
+        body.setVisible(g.isChecked())
+        g.toggled.connect(body.setVisible)
         hint = QLabel(
             tr(
                 "Standard ist der Druckertreiber. „Direkt“ schickt Passermark das fertige PDF selbst an das Gerät – "
                 "ohne Treiber und ohne Warteschlange des Systems. Nur einschalten, wenn das Netzwerk das erlaubt. "
                 "Hängt ein RIP davor (Fiery, PRISMAsync …), muss die Adresse die des RIP sein, nie die der Maschine. "
-                "Gespeichert wird der direkte Weg erst nach einer erfolgreichen Prüfung. Im Druck-, Plan- und "
-                "Posterfenster lässt sich beides je Drucker für den eigenen Benutzer ändern."
+                "Gespeichert wird der direkte Weg erst nach einer erfolgreichen Prüfung. Im Druckdialog unter "
+                "„Druckweg …“ lässt er sich je Drucker für den eigenen Benutzer ändern."
             )
         )
         hint.setWordWrap(True)
@@ -643,32 +650,19 @@ class AdminDialog(QDialog):
         self.lbl_route = QLabel()
         self.lbl_route.setWordWrap(True)
         f.addRow(self.lbl_route)
-        self.cmb_preraster = QComboBox()
-        fill_combo(
-            self.cmb_preraster,
-            [(0, tr("Aus"))] + [(d, tr("{0} dpi").format(d)) for d in printers.PRERASTER_DPI],
-            printers.preraster_admin(self.cfg, name),
-        )
-        self.cmb_preraster.setToolTip(
-            tr(
-                "Passermark rendert jede Seite vor dem Senden zum Bild – für Geräte, die an CAD-Plänen mit "
-                "zehntausenden Vektoren ewig rechnen oder mit vollem Speicher abbrechen. Dauert am PC etwas, die "
-                "Datei wird größer; Farben wie in der Bildschirmdarstellung."
-            )
-        )
-        f.addRow(tr("Vorrastern:"), self.cmb_preraster)
-        self.cmb_preraster.currentIndexChanged.connect(
-            lambda _i: (
-                pc.__setitem__("preraster", int(self.cmb_preraster.currentData() or 0))
-                if self.cmb_preraster.currentData()
-                else pc.pop("preraster", None)
-            )
-        )
         self._route_state(name, pc)
         self.cmb_route.currentIndexChanged.connect(lambda _i: self._route_kind(name, pc))
         self.ed_route.textEdited.connect(lambda _t: self._route_edited(name, pc))
         b_check.clicked.connect(lambda: self._route_check(name, pc))
         b_auto.clicked.connect(lambda: self._route_auto(name, pc))
+
+        def _off(on):
+            if not on:  # folded away = the driver again
+                pc.pop("route", None)
+                self.cmb_route.setCurrentIndex(max(0, self.cmb_route.findData("")))
+                self._route_state(name, pc)
+
+        g.toggled.connect(_off)
         v.addWidget(g)
 
     def _route_state(self, name, pc):

@@ -73,8 +73,6 @@ d._route_edited("CW", pc)
 assert "route" not in pc
 d._route_check("CW", pc)
 assert pc["route"]["uri"] == uri and pc["route"]["answer"] == "Canon ColorWave 3600", pc
-d.cmb_preraster.setCurrentIndex(d.cmb_preraster.findData(300))
-pc["preraster"] = 300
 from pdfdruck import cfgvalidate
 cfgvalidate.validate(d.cfg, str(config.ICC_DIR))
 d.ed_route.setText(uri + "x")
@@ -107,6 +105,13 @@ assert printroute.route_for(admin, "CW").kind == "driver"
 printroute.set_user_route("CW", None)
 assert printroute.route_for(admin, "CW").uri == "ipp://10.9.9.9/ipp/print"
 srv.shutdown()
+# tools that make a new document: settings for core.JOBS
+from pdfdruck.gui import tooldialogs as TD
+TD.QComboBox = Combo
+rd = TD.RasterDialog()
+assert rd.settings()["dpi"] == 300 and set(rd.settings()) == {"dpi", "gray", "crisp"}
+cd = TD.RgbCareDialog()
+assert set(cd.settings()) == {"tag", "gray", "profiles"}
 print("ROUTE-GUI-OK")
 """
 

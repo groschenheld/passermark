@@ -402,6 +402,26 @@ class MainDialogsMixin:
 
         SettingsDialog(self).exec()
 
+    def raster_dialog(self):
+        """Werkzeuge → Rastern: every page as a picture, as a new document (background job)."""
+        if self.doc is None:
+            return
+        from .tooldialogs import RasterDialog
+
+        dlg = RasterDialog(self)
+        if dlg.exec():
+            self.start_job("raster", dlg.settings(), suffix=tr("_gerastert"), title=tr("Rastern"))
+
+    def rgbcare_dialog(self):
+        """Werkzeuge → RGB pflegen: mark as sRGB, grey to grey, clean profiles – as a new document."""
+        if self.doc is None:
+            return
+        from .tooldialogs import RgbCareDialog
+
+        dlg = RgbCareDialog(self)
+        if dlg.exec():
+            self.start_job("rgbcare", dlg.settings(), suffix=tr("_rgb"), title=tr("RGB pflegen"))
+
     def shrink_dialog(self):
         """Break down and reduce the file size – also for files that do not count as too large."""
         if self.doc is None:

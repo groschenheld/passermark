@@ -16,14 +16,6 @@ import pypdfium2.raw as r
 from pdfdruck import printers  # noqa: F401  load first: on Windows printers.py pulls in printers_win
 from pdfdruck import printers_win as pw
 
-# the job log (druck-windows.log) of the many test prints must never land in the user's real log folder
-import tempfile as _tempfile  # noqa: E402
-
-from pdfdruck import platform as _pl_guard  # noqa: E402
-
-_LOGS = _tempfile.mkdtemp()
-_pl_guard.user_log_dir = lambda: _LOGS
-
 SAMPLE = os.path.join(HERE, "sample.pdf")
 _ORIG_DEVMODE = pw._devmode_for_job
 
@@ -86,19 +78,6 @@ def test_error_aborts_job():
     assert ("abort",) in g.calls
 
 
-def test_gray_job_prints_grey_strips_even_in_postscript_mode():
-    """Greyscale asked for: the strips are neutral grey (a driver that ignores the colour field prints no colour);
-    PostScript/vector would bypass that – raster then."""
-    g = _setup(dpi=150, ps=True)
-    pw.print_settings = lambda: ("postscript", 0)
-    pw.print_pdf("CW", SAMPLE, "t", {}, 1, True, gray=True)
-    a = np.asarray(g.pages[0], int)
-    assert pw.LAST_INFO["mode"] == "raster" and pw.LAST_INFO["gray"] and pw.LAST_INFO["gray_raster"]
-    assert (a[..., 0] == a[..., 1]).all() and (a[..., 1] == a[..., 2]).all()
-    ref = np.asarray(pdfium.PdfDocument(SAMPLE)[0].render(scale=0.5).to_pil().convert("RGB"), int)
-    assert np.abs(ref[..., 0] - ref[..., 2]).max() > 30  # the sample does have colour
-
-
 def test_auto_is_plain_raster_even_if_driver_claims_more():
     """Automatic: never PostScript/JPEG – those led to blank sheets with some drivers."""
     g = _setup(dpi=300, ps=True, jpeg=True)
@@ -133,19 +112,6 @@ def test_job_log_written():
         pl.user_log_dir = old
     lines = open(os.path.join(d, "druck-windows.log"), encoding="utf-8").read().splitlines()
     assert len(lines) == 2 and '"mode": "raster"' in lines[0] and "Büro-Drucker" in lines[0] and "error" in lines[1]
-    # error logs switched off in the settings: no job log either
-    from pdfdruck import crashlog
-
-    old_en = crashlog.enabled
-    crashlog.enabled = lambda: False
-    pl.user_log_dir = lambda: d
-    try:
-        _setup(dpi=300)
-        pw.print_pdf("Büro-Drucker", SAMPLE, "t", {}, 1, True)
-    finally:
-        crashlog.enabled = old_en
-        pl.user_log_dir = old
-    assert len(open(os.path.join(d, "druck-windows.log"), encoding="utf-8").read().splitlines()) == 2
 
 
 def test_test_print_all_modes():
@@ -176,23 +142,6 @@ def test_custom_paper_size_devmode():
     assert dm.Fields & pw.DM_PAPERWIDTH and dm.Fields & pw.DM_PAPERLENGTH and dm.Fields & pw.DM_PAPERSIZE
     dm = _ORIG_DEVMODE("T", {"PageSize": "9"}, 1, True)
     assert dm.PaperSize == 9 and not hasattr(dm, "PaperWidth")
-
-
-def test_devmode_is_sent_as_built():
-    """1.20.3: no DocumentProperties merge any more (an Epson PS driver printed blank sheets with it) – the DEVMODE
-    goes to CreateDC as built: user/material base, the public fields Passermark set."""
-    import sys as _sys
-
-    class DM:
-        Fields = 0
-
-    w32p = _sys.modules["win32print"]
-    calls = []
-    w32p.DocumentProperties = lambda *a: calls.append(a) or 1
-    pw.devmode_from_str = lambda printer, s: DM()
-    dm = _ORIG_DEVMODE("CW", {"PageSize": printers.custom_value(914, 1090.6), "ColorModel": "1"}, 1, True)
-    assert isinstance(dm, DM) and dm.PaperWidth == 9140 and dm.Color == 1 and not calls
-    delattr(w32p, "DocumentProperties")
 
 
 def test_paper_fit():
@@ -237,15 +186,6 @@ def test_custom_size_not_taken_is_not_printed_cut_off():
     fakewin.install(g, g.paper_px)
     pw.print_pdf("Epson", path, "t", {"PageSize": printers.custom_value(913.9, 1090.6)}, 1, True)
     assert pw.LAST_INFO["fit"] == "rotated" and g.pages and g.pages[0].size == g.paper_px
-    # set per printer (device lays the portrait page wrong): landscape is tried first
-    seen.clear()
-    g = _setup(dpi=50)
-    g.paper_px = (round(1090.6 * 50 / 25.4), px)
-    fakewin.install(g, g.paper_px)
-    pw._devmode_for_job = lambda *a, **k: seen.append(k.get("swap"))
-    vals = {"PageSize": printers.custom_value(913.9, 1090.6), printers.FEED_SWAP_KEY: "1"}
-    pw.print_pdf("Epson", path, "t", vals, 1, True)
-    assert seen[0] is True and pw.LAST_INFO["swap"] is True and pw.LAST_INFO["fit"] == "rotated"
 
 
 if __name__ == "__main__":

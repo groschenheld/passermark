@@ -63,7 +63,7 @@ class PlanBuildMixin:
         self.cmb_printer = QComboBox()
         self.cmb_printer.setMinimumWidth(160)
         top.addWidget(self.cmb_printer)
-        self.lbl_route = QLabel()  # direct route (administration): never overlooked
+        self.lbl_route = QLabel()  # a direct route is set for this printer (print dialog → Druckweg …)
         self.lbl_route.setStyleSheet(f"color: white; background: {theme.WARN}; padding: 2px 6px; border-radius: 3px;")
         self.lbl_route.hide()
         top.addWidget(self.lbl_route)
@@ -177,10 +177,6 @@ class PlanBuildMixin:
         rv = QVBoxLayout(right)
         rv.setContentsMargins(0, 0, 0, 0)
         self._build_length_group(rv)
-        from .routebox import RouteBox
-
-        self.route_box = RouteBox(self.session, self._route_changed)  # per printer, as in the print window
-        rv.addWidget(self.route_box)
         self._build_settings_group(rv)
         self._build_banner_group(rv)
         rv.addStretch(1)
@@ -282,32 +278,10 @@ class PlanBuildMixin:
             )
         )
         f.addRow("", self.chk_drvcolor)
-        self.chk_feed = QCheckBox(tr("Seite quer an den Treiber übergeben (dieser Drucker)"))
-        self.chk_feed.setToolTip(
-            tr(
-                "Nur Windows. Wenn das Gerät den Plan falsch gedreht auf die Rolle legt (lange Seite quer, "
-                "„wird abgeschnitten“): Breite und Länge gehen getauscht als Querformat an den Treiber, "
-                "Passermark dreht den Inhalt mit. Wird je Drucker gemerkt."
-            )
-        )
-        self.chk_feed.toggled.connect(self._feed_toggled)
-        f.addRow("", self.chk_feed)
 
     def _build_media_rows(self, f):
         """Material, roll and where on the roll the drawing sits."""
         s0 = self.s0
-        # the following settings apply to the selected plans – or to all if none (or every one) is selected
-        row = QHBoxLayout()
-        self.lbl_scope = QLabel(tr("alle Pläne"))
-        row.addWidget(self.lbl_scope, 1)
-        self.btn_scope_all = QPushButton(tr("Für alle"))
-        self.btn_scope_all.setToolTip(
-            tr("Auswahl in der Liste aufheben – die Einstellungen gelten dann für alle Pläne")
-        )
-        self.btn_scope_all.clicked.connect(self.tree.clearSelection)
-        self.btn_scope_all.setEnabled(False)
-        row.addWidget(self.btn_scope_all)
-        f.addRow(tr("Gilt für:"), row)
         row = QHBoxLayout()
         self.cmb_mat = QComboBox()
         self.cmb_mat.setToolTip(
@@ -350,12 +324,8 @@ class PlanBuildMixin:
         fill_combo(self.cmb_frame, [(k, tr(t)) for k, t in FRAME_TEXT.items()], s0.frame)
         self.cmb_frame.setToolTip(
             tr(
-                "Außenrand: die Seite wird so gedruckt, wie sie ist – die Rolle steht sofort fest. Eine Rahmenlinie "
-                "am Plan liegt ohnehin im unbedruckbaren Rand des Druckers.\n"
-                "Außenrand + Rand rundum: für Pläne, die bis an die Kante gezeichnet sind – rundum kommt weißer "
-                "Rand dazu.\n"
-                "Erkennen (langsam): die Seite wird gerendert, um zwei Außenlinien oder den Inhalt zu finden – "
-                "bei CAD-Plänen dauert das Sekunden."
+                "Zwei Außenlinien: gedruckt wird bis zur äußeren – sie verschwindet, um den "
+                "Plan bleibt ein exakter Rand. Sonst: Inhalt + Rand."
             )
         )
         f.addRow(tr("Druckbereich:"), self.cmb_frame)
@@ -364,10 +334,7 @@ class PlanBuildMixin:
         self.spn_margin.setDecimals(1)
         self.spn_margin.setSuffix(" mm")
         self.spn_margin.setValue(s0.margin_mm)
-        self.spn_margin.setToolTip(
-            tr("„Außenrand + Rand rundum“: so viel weißer Rand kommt rundum dazu. Erkennen: Rand um den Inhalt.")
-        )
-        f.addRow(tr("Rand:"), self.spn_margin)
+        f.addRow(tr("Rand ohne Außenlinien:"), self.spn_margin)
         self.cmb_rotate = QComboBox()
         fill_combo(self.cmb_rotate, [(k, tr(t)) for k, t in ROTATE_TEXT.items()], s0.rotate)
         f.addRow(tr("Lage:"), self.cmb_rotate)
@@ -578,7 +545,7 @@ class PlanBuildMixin:
             (self.cmb_align, "align", lambda: self.cmb_align.currentData() or "center"),
             (self.cmb_rotate, "rotate", lambda: self.cmb_rotate.currentData() or "auto"),
             (self.cmb_bleed, "bleed_mode", lambda: self.cmb_bleed.currentData() or "mirror"),
-            (self.cmb_frame, "frame", lambda: self.cmb_frame.currentData() or "none"),
+            (self.cmb_frame, "frame", lambda: self.cmb_frame.currentData() or "auto"),
         ):
             w.currentIndexChanged.connect(lambda _i, key=key, get=get: self._set_field({key: get()}))
         self.spn_bleed.valueChanged.connect(lambda v: self._set_field({"bleed_mm": v}))

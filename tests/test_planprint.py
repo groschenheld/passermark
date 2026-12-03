@@ -58,18 +58,13 @@ def near(a, b, tol=0.4):
 
 def test_detect_frame_margin_page():
     d = pdfium.PdfDocument(plan_pdf("f2.pdf", 620, 870))
-    a0 = pp.detect(d, 0)  # 1.20.3: default = outer edge (the page, nothing rendered)
-    assert a0.kind == "page" and near(a0.w_mm, 620, 0.01) and near(a0.h_mm, 870, 0.01)
-    ap = pp.detect(d, 0, "pad", 5)  # page + 5 mm all round
-    assert ap.kind == "pad" and near(ap.w_mm, 630, 0.01) and near(ap.rect[0] / MM, -5, 0.01)
-    assert pp.page_area(100, 200, "auto") is None and pp.PlanSettings().frame == "none"
-    a = pp.detect(d, 0, "auto")
+    a = pp.detect(d, 0)
     x0, y0, x1, y1 = (v / MM for v in a.rect)
     assert a.kind == "frame", a
     # the outer line (0.13 mm at 10 mm) lies outside: edge just inside the line
     assert 10.05 < x0 < 10.4 and 10.05 < y0 < 10.4 and 609.6 < x1 < 609.95 and 859.6 < y1 < 859.95, (x0, y0, x1, y1)
     d1 = pdfium.PdfDocument(plan_pdf("f1.pdf", 620, 870, frames=1))
-    a1 = pp.detect(d1, 0, "auto")
+    a1 = pp.detect(d1, 0)
     assert a1.kind == "margin" and near(a1.rect[0] / MM, 10 - 5, 0.8) and near(a1.w_mm, 600 + 10, 1.5)
     a1f = pp.detect(d1, 0, "frame")
     assert a1f.kind == "margin" and a1f.note  # explicitly a frame, but only one is there
@@ -83,7 +78,7 @@ def test_detect_frame_margin_page():
     c = canvas.Canvas(p, pagesize=(200, 300))
     c.showPage()
     c.save()
-    assert pp.detect(pdfium.PdfDocument(p), 0, "auto").kind == "empty"
+    assert pp.detect(pdfium.PdfDocument(p), 0).kind == "empty"
 
 
 def test_rotated_page():
@@ -95,7 +90,7 @@ def test_rotated_page():
     out = os.path.join(TMP, "rot90.pdf")
     pdf.save(out)
     d = pdfium.PdfDocument(out)
-    a = pp.detect(d, 0, "auto")
+    a = pp.detect(d, 0)
     assert a.kind == "frame" and near(a.w_mm, 277 - 0.3, 0.5) and near(a.h_mm, 400 - 0.3, 0.5), a
 
 
@@ -204,7 +199,7 @@ def test_lengths_and_order():
 
 def test_make_page_rotated_bleed_marks():
     d = pdfium.PdfDocument(plan_pdf("mk.pdf", 620, 870))
-    a = pp.detect(d, 0, "auto")
+    a = pp.detect(d, 0)
     for mode in pp.BLEED_MODES:
         s = pp.PlanSettings(bleed_mm=3, bleed_mode=mode, bleed_color="#ff0000", crop_marks=True)
         w, h = pp.finished_size(a, s)
@@ -228,16 +223,6 @@ def test_make_page_rotated_bleed_marks():
     W_, H_ = img.size
     assert min(img.getpixel((x, H_ // 2)) for x in range(0, 6)) > 240
     assert min(img.getpixel((x, H_ // 2)) for x in range(int(20 * MM * 2) - 6, int(20 * MM * 2) + 6)) < 80
-    out.close()
-    # outer edge + 5 mm all round: the page 10 mm bigger, the outer line (10 mm in) now at 15 mm
-    ap = pp.detect(d, 0, "pad", 5)
-    f = pp.choose(ap.w_mm, ap.h_mm, R + [rolls.Roll(1067)], "keep")
-    out = pp.make_page(d, 0, ap, f, pp.PlanSettings(rotate="keep", frame="pad"))
-    assert near(out.get_page_size(0)[0] / MM, 630, 0.05)
-    img = out[0].render(scale=2, grayscale=True).to_pil()
-    W_, H_ = img.size
-    assert min(img.getpixel((x, H_ // 2)) for x in range(0, int(14 * MM * 2))) > 240
-    assert min(img.getpixel((x, H_ // 2)) for x in range(int(14.5 * MM * 2), int(15.5 * MM * 2))) < 120
 
 
 def test_hairlines_count_and_fix():
@@ -311,9 +296,7 @@ def test_print_jobs_and_log():
     src = plan_pdf("job.pdf", 620, 870, pages=2)
     with FakePlotter() as fp:
         sess = Session(dict(config.BUILTIN, print_log={"force": True, "dir": logdir}))
-        s = pp.PlanSettings(
-            frame="auto", printer="Plotter", copies=3, color="gray", live_rolls=False, copies_mode="count"
-        )
+        s = pp.PlanSettings(printer="Plotter", copies=3, color="gray", live_rolls=False, copies_mode="count")
         info = pp.plan_files([src], s, session=sess)
     assert len(fp.sent) == 2, fp.sent  # count to the device: one job per plan, 3 copies
     o = fp.sent[0]["opts"]
@@ -333,18 +316,12 @@ def test_print_jobs_and_log():
     # collated: set by set -> 6 jobs of 1 each
     with FakePlotter() as fp:
         sess = Session(config.BUILTIN)
-        pp.plan_files(
-            [src],
-            pp.PlanSettings(frame="auto", printer="Plotter", copies=3, collate=True, live_rolls=False),
-            session=sess,
-        )
+        pp.plan_files([src], pp.PlanSettings(printer="Plotter", copies=3, collate=True, live_rolls=False), session=sess)
     assert len(fp.sent) == 6 and all(x["opts"]["copies"] == "1" for x in fp.sent)
     # default: one job per plan, one sheet per copy (copies = 1)
     with FakePlotter() as fp:
         pp.plan_files(
-            [src],
-            pp.PlanSettings(frame="auto", printer="Plotter", copies=3, live_rolls=False),
-            session=Session(config.BUILTIN),
+            [src], pp.PlanSettings(printer="Plotter", copies=3, live_rolls=False), session=Session(config.BUILTIN)
         )
     assert len(fp.sent) == 2 and all(x["opts"]["copies"] == "1" for x in fp.sent)
 
@@ -371,7 +348,7 @@ def _cli(*args):
 
 def test_cli_plan_dry_run_and_workflow():
     src = plan_pdf("cli.pdf", 620, 870, pages=2)
-    r = _cli("plan", src, "--frame", "auto", "--rolls", "594,841,914", "--copies", "2", "--dry-run", "--json")
+    r = _cli("plan", src, "--rolls", "594,841,914", "--copies", "2", "--dry-run", "--json")
     assert r.returncode == 0, r.stderr
     ev = [json.loads(x) for x in r.stdout.splitlines() if x.strip()]
     done = ev[-1]
@@ -553,53 +530,6 @@ def test_quality_mode():
                 session=Session(config.BUILTIN),
             )
             assert fp.sent and all(x["opts"].get("CNQualityMode") == want for x in fp.sent), (kind, mode, fp.sent)
-
-
-def test_align_on_roll_and_forced_position():
-    """Position on the roll: left/centre/right by the free width (mm); a position that fits no roll is marked."""
-    rr = [rolls.Roll(914.0), rolls.Roll(592.9)]
-    it = pp.Item(0, 1, pp.Area((0, 0, 879.6 * MM, 1090.6 * MM), "frame"), source="ug2.pdf")
-    for align, want in (("left", 0.0), ("center", 17.2), ("right", 34.4)):
-        s = pp.PlanSettings(align=align)
-        pp.place([it], rr, s)
-        run = pp.build_runs([it], rr, s)[0]
-        assert near(run.pieces[0][1], want, 0.05), (align, run.pieces[0][1])
-        assert near(run.across, 914.0, 0.01)
-    # long side across does not fit 914: laid the other way round, and marked as such
-    pp.place([it], rr, pp.PlanSettings(rotate="long"))
-    assert it.fit.forced and abs(it.fit.across - 879.6) < 0.1
-    pp.place([it], rr, pp.PlanSettings(rotate="short"))
-    assert not it.fit.forced
-
-
-def test_material_keeps_driver_settings():
-    """Windows: the vendor dialog's settings are kept per material and used only on its printer."""
-    from pdfdruck import printmat
-
-    m = printmat._clean({"name": "Satin 190", "printer": "EPSON", "devmode": "abc"})
-    assert m["devmode"] == "abc"
-    assert printmat._clean({"name": "x"})["devmode"] == ""
-
-
-def test_feed_swap_per_printer():
-    """Windows: roll pages as landscape to the driver – remembered per printer, only in Windows jobs."""
-    import tempfile
-
-    from pdfdruck import l10n
-
-    old = l10n._settings_file
-    d = tempfile.mkdtemp()
-    l10n._settings_file = lambda: os.path.join(d, "settings.json")
-    l10n._settings_cache = None
-    try:
-        assert not printers.feed_swap("Colorwave")
-        printers.set_feed_swap("Colorwave", True)
-        assert printers.feed_swap("Colorwave") and not printers.feed_swap("Epson")
-        printers.set_feed_swap("Colorwave", False)
-        assert not printers.feed_swap("Colorwave")
-    finally:
-        l10n._settings_file = old
-        l10n._settings_cache = None
 
 
 if __name__ == "__main__":

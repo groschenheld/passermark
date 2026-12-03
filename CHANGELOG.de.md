@@ -4,19 +4,13 @@
 
 ## 1.20.3
 
-- Behoben unter Windows: Das Speichern in der installierten Verwaltung bricht nicht mehr ab; der Schalter "Fehlerprotokolle aus" gilt jetzt auch für druck-windows.log; und Druckaufträge starten von deinen persönlichen Windows-Druckeinstellungen, sodass ankommt, was du im Treiber eingestellt hast (vorher nahm Passermark die Standardwerte des Druckers).
-- Plan & Poster, Seite quer an den Treiber übergeben: neuer Schalter (nur Windows, je Drucker gemerkt) für PostScript-Treiber, die bei eigenen Rollenformaten Breite und Länge vertauschen; mit dem Schalter gehen die Maße vertauscht an den Treiber und Passermark dreht den Inhalt mit, damit der Plan nicht mehr quer auf der Rolle und das Poster nicht mehr quer auf dem Streifen landet.
-- Treiber je Material: die Materialien haben eine neue Spalte "Treiber"; darüber öffnet sich der Herstellerdialog, um je Papier festzulegen, was nur der Treiber kennt, zum Beispiel beim Epson Medium, Farbmodus und Qualität; die Einstellung gilt nur für den Drucker des Materials, ein Rechtsklick setzt sie zurück.
-- "Gilt für:" über den Einstellungen je Plan zeigt jetzt, ob sie für alle Pläne gelten oder nur für die ausgewählten (dann hervorgehoben); "Für alle" hebt die Auswahl auf.
-- Lage passt nicht: passt die gewählte Lage auf keine Rolle (etwa lange Seite quer beim UG2), legt Passermark den Plan andersherum; das steht jetzt mit Warnzeichen und Tooltip in der Spalte Rolle, statt stillschweigend zu geschehen, und die Randtoleranz gilt dabei auch.
-- Fehler melden (Käfer-Symbol neben „Hilfe", der Menüpunkt dort und über die Fehler- und Absturzmeldungen): eine Beschreibung, das Häkchen „Fehlerprotokolle mitschicken (bereinigt)" und eine bearbeitbare Vorschau dessen, was gesendet wird; unter Linux öffnet sich dafür jetzt der Browser, und Passermark zeigt danach immer eine Rückmeldung mit der Adresse zum Kopieren.
-- Anonym senden entfernt vorher Benutzer- und Rechnername, Dokumentpfade, Mail- und IP-Adressen; jede Meldung bekommt eine Zufallsnummer, und ein kleiner Rechenbeweis bremst Massenversand.
-- Auf GitHub melden füllt Version, System und Druckweg im Formular vor (die Adresse bleibt unter 1800 Zeichen); die Verwaltung bekommt den Schalter „Anonyme Fehlermeldungen erlauben", das GitHub-Formular einen Bereich für Plan- und Posterdruck.
-- Die Papiergröße kommt jetzt am Treiber an (DEVMODE-Übernahme unter Windows); das behebt unter anderem die 42"-Anforderung der ColorWave und den nur halb bedruckten Epson-Bogen.
-- Plan & Poster, Tempo und Druckbereich: "Außenrand (ganze Seite)" ist der neue Standard, die Rolle steht damit sofort fest; "Außenrand + Rand rundum" ergänzt 5 mm, die Erkennung bleibt wählbar und ist als "(langsam)" markiert; die Kommandozeile bekommt --frame none|pad|..., die Vorschau wird klein gerendert und Ergebnisse werden je Sitzung gemerkt, und die Prüfung im Planfenster ist etwa doppelt so schnell.
-- Direktdruck und Vorrastern: der Druckweg wird je Drucker gewählt, Treiber, IPP, LPR oder Port 9100, mit "Automatisch", "Verbindung prüfen" und RIP-Warnung; gespeichert wird der direkte Weg erst nach erfolgreicher Prüfung; in allen Druckfenstern steht der Weg als Etikett, ein stiller Rückfall auf den Treiber gibt es nicht; Vorrastern mit 150, 300 oder 600 dpi wird je Drucker in der Verwaltung und je Auftrag im Fenster gewählt; im Druckprotokoll stehen jetzt route und preraster_dpi.
-- RGB für RIPs: RGB bleibt RGB, solange nicht ausdrücklich umgewandelt wird; neue Prüfpunkte für RGB ohne Profil, Grau als RGB, schwarzen Text in RGB und auffällige Profile; der neue Reparaturschritt "RGB pflegen (ohne Umwandlung)", auch als autofix; die Materialien bekommen eine Spalte "RGB als sRGB".
-
+- Fehler melden: über das Käfer-Symbol neben "Hilfe" erreichbar; anonym (Protokolle bereinigt, Vorschau editierbar) an issue.passwright.eu oder über das vorausgefüllte GitHub-Formular; in der Verwaltung abschaltbar.
+- RGB für RIPs: neue Prüfpunkte für RGB ohne Profil, Grau oder Schwarz als RGB und auffällige Profile; "RGB pflegen" gibt es in "Alles reparieren" und jetzt auch als Werkzeug, das ein neues Dokument erzeugt.
+- Werkzeug "Rastern ...": 150, 300 oder 600 dpi, nur Graustufen und harte Kanten wählbar; erzeugt ein neues Dokument, das du vor dem Drucken ansehen kannst, auch über die Kommandozeile.
+- Druckweg direkt ans Gerät (IPP, LPR oder Port 9100) nur noch als Sonderfall hinter dem Knopf "Druckweg ...".
+- Prüfung bei CAD-Plänen schneller: die Ebenenprüfung liest nur noch die nötigen Befehle.
+- Behoben unter Windows: das Speichern in der installierten Verwaltung bricht nicht mehr ab, und der Schalter "Fehlerprotokolle aus" gilt jetzt auch für druck-windows.log.
+- Plan & Poster: unverändert wie in 1.20.2.
 ## 1.20.2
 
 - Prüfprofile: Die Prüfung läuft nach einem Profil. Es legt pro Prüfpunkt fest, ob er als Fehler, Warnung, Hinweis oder gar nicht gemeldet wird, samt Grenzwerten (Auflösung, Mindestschrift, Linienstärke, Anschnitt, Farbauftrag, PDF/X-Version ...). Eingebaut: Standard, Offset (angelehnt an PDF/X-4), GWG Bogenoffset (GWG2015), Digitaldruck, Plan- und Großformat, Bildschirm; eigene Profile im Profileditor mit Import und Export als JSON, gewählt im Prüf-Panel oder unter Dokument -> Prüfprofil. Kommandozeile und Abläufe prüfen ohne Angabe immer mit "standard", das Ergebnis bleibt so reproduzierbar.

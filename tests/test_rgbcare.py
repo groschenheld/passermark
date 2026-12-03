@@ -4,7 +4,6 @@
 import io
 import os
 import sys
-import tempfile
 import zlib
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -14,7 +13,7 @@ import pikepdf  # noqa: E402
 import pypdfium2 as pdfium  # noqa: E402
 from PIL import Image  # noqa: E402
 
-from pdfdruck import autofix, preflight, printmat, rgbcare  # noqa: E402
+from pdfdruck import autofix, preflight, rgbcare  # noqa: E402
 
 
 def _jpeg(arr):
@@ -149,17 +148,10 @@ def test_autofix_step():
     assert rgbcare.survey_bytes(out2).untagged  # not marked when switched off
 
 
-def test_material_option_and_print_tagging():
-    assert printmat._clean({"name": "Foto", "rgb_tag": 1})["rgb_tag"] is True
-    assert printmat._clean({"name": "Plan"})["rgb_tag"] is False
-    from pdfdruck import planprint
-
-    path = os.path.join(tempfile.mkdtemp(), "job.pdf")
-    with open(path, "wb") as fh:
-        fh.write(sample())
-    planprint.tag_srgb(path)
-    f = rgbcare.survey_bytes(open(path, "rb").read())
-    assert not f.untagged and f.gray_vec  # only the marking, no grey conversion when printing
+def test_only_tag_keeps_grey():
+    out, _notes = rgbcare.fix(sample(), tag=True, gray=False, profiles=False)
+    f = rgbcare.survey_bytes(out)
+    assert not f.untagged and f.gray_vec  # only the marking, no grey conversion
 
 
 if __name__ == "__main__":

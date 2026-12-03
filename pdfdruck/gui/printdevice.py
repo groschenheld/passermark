@@ -117,6 +117,15 @@ class PrintDeviceMixin:
         else:
             self.btn_print.setEnabled(False)
 
+    def _route_dialog(self):
+        """*Druckweg …*: driver or directly to the device, for the chosen printer (all print windows)."""
+        from .routebox import RouteDialog
+
+        p = self.cmb_printer.currentData()
+        if p is None or p.name == printers.PDF_TARGET:
+            return
+        RouteDialog(self.s, p.name, p.model, self._route_changed, self).exec()
+
     def _route_changed(self):
         """Label next to the printer: direct route of the chosen printer (set in the box "Druckweg")."""
         from .common import show_route
@@ -141,8 +150,8 @@ class PrintDeviceMixin:
                 f"{tr(p.state_text)} – {p.model}" + (f"\n{p.state_message}" if p.state_message else "")
             )
         name = "" if p.name == printers.PDF_TARGET else p.name
-        if getattr(self, "route_box", None) is not None:
-            self.route_box.set_printer(name, p.model)
+        if getattr(self, "btn_route", None) is not None:
+            self.btn_route.setEnabled(bool(name))
         self._route_changed()
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:

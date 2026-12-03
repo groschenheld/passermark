@@ -605,16 +605,11 @@ def _args_plan(p: argparse.ArgumentParser, cmd: str):
     p.add_argument("--color", default="", help=tr("color | gray (leer = wie im Treiber)"))
     p.add_argument(
         "--frame",
-        default="none",
-        choices=["none", "pad", "auto", "frame", "margin"],
-        help=tr(
-            "Druckbereich: none (Außenrand = Seite), pad (Seite + Rand rundum), auto (zwei Außenlinien, sonst Inhalt"
-            " + Rand), frame (zwei Außenlinien), margin (Inhalt + Rand)"
-        ),
+        default="auto",
+        choices=["auto", "frame", "margin", "none"],
+        help=tr("Druckbereich: auto, frame (zwei Außenlinien), margin (Inhalt + Rand), none (Seite)"),
     )
-    p.add_argument(
-        "--margin", type=float, default=5.0, help=tr("Rand in mm (pad: rundum dazu; margin/auto: um den Inhalt)")
-    )
+    p.add_argument("--margin", type=float, default=5.0, help=tr("Rand in mm ohne zwei Außenlinien"))
     p.add_argument(
         "--rotate",
         default="auto",
@@ -1743,7 +1738,7 @@ def _plan_cmd(a, rep, fail) -> int:
             sett["copies_mode"] = "count" if a.no_split else a.copies_mode
         if a.align:
             sett["align"] = a.align
-        if a.frame != "none" or a.kind == "plan":
+        if a.frame != "auto" or a.kind == "plan":
             sett["frame"] = a.frame
         if a.rolls:
             sett["rolls"] = [r.width_mm for r in rl.parse_widths(a.rolls)]

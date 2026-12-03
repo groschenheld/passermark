@@ -293,7 +293,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/planprint.py` | Plan printing on roll printers (production print, usually 75/80 g paper). No Qt. |
 | `pdfdruck/platform.py` | Operating system differences in one place: paths, user id, notifications, programs. |
 | `pdfdruck/preflight.py` | Preflight: check a document (fonts, layers, transparency, characters) and repair it in a targeted way. |
-| `pdfdruck/preraster.py` | Pre-rasterise a finished print PDF: every page becomes a picture (in strips) at a fixed resolution. |
+| `pdfdruck/preraster.py` | Rasterise a PDF: every page becomes a picture (in strips) at a fixed resolution – tool *Rastern …*. |
 | `pdfdruck/presets.py` | Presets: named settings per job – the same files for the GUI, the command line and (later) the watcher. |
 | `pdfdruck/pressexport.py` | Output for the print shop (job "press"): convert as recommended, always embed the printing condition as output intent, check before/after, optionally a package with PDF, ICC profiles and a short report. |
 | `pdfdruck/printcli.py` | Printing without a user interface (workflow step "print", passermark-cli printers / caps). |
@@ -402,6 +402,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/gui/theme.py` | Dark theme in Hias' colours (1.19.0: blue accent #007DAF, black/#272727 surfaces) + global mouse wheel guard. |
 | `pdfdruck/gui/thumbs.py` | Thumbnails of the pages in the side bar: list, drawing of an entry, loading in the background. |
 | `pdfdruck/gui/titlebar.py` | Own title bar (1.19.0 design) |
+| `pdfdruck/gui/tooldialogs.py` | Small tool dialogs that make a new document: *Rastern …* and *RGB pflegen …* (Werkzeuge, menus). |
 | `pdfdruck/gui/updatestatus.py` | Update state in the status bar of every window, the update dialog and applying an update (pdfdruck/updates.py). |
 | `pdfdruck/gui/vdpdialog.py` | Dialog "Variable data": create fields and place them with the mouse, CSV data source, numbering, preview of any record. |
 | `pdfdruck/gui/viewlayout.py` | View modes of the document view: how the pages are arranged in the scroll area. |

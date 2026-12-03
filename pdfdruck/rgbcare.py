@@ -349,6 +349,15 @@ def survey_bytes(data: bytes) -> RgbFacts:
 
 
 # ---- repair ---- #
+@dataclass
+class RgbCareSettings:
+    """Job "rgbcare" (tool *RGB pflegen …*): which of the three repairs."""
+
+    tag: bool = True  # RGB without profile marked as sRGB
+    gray: bool = True  # neutral grey/black from RGB to DeviceGray
+    profiles: bool = True  # broken / duplicate / v4 profiles
+
+
 def fix(data: bytes, tag: bool = True, gray: bool = True, profiles: bool = True) -> tuple[bytes, list]:
     """Repair RGB without converting it -> (result, notes). tag: RGB without profile as sRGB; gray: grey/black RGB
     (colours and images) to grey; profiles: damaged RGB profiles -> sRGB, duplicates merged."""

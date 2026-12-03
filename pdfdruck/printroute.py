@@ -5,14 +5,14 @@
 # It is provided WITHOUT ANY WARRANTY. See the file LICENSE.
 """Print route per printer: through the driver (default) or directly to the device – IPP, LPR or port 9100.
 
-Switched on only by the administration, per printer (configuration ``printers.<name>.route``). Passermark never
-looks for a route on its own and never falls back silently: if the direct route fails, the job fails with a clear
-message. The address is the one the job is meant for – with an upstream RIP (Fiery, PRISMAsync …) that is the RIP,
-never the engine behind it. "Verbindung prüfen" shows what answers and warns when it looks like the bare engine.
+Switched on per printer – by the user in the print dialog (*Druckweg …*, user setting) or for everyone by the
+administration (configuration ``printers.<name>.route``). Passermark never looks for a route on its own and never
+falls back silently: if the direct route fails, the job fails with a clear message. The address is the one the job
+is meant for – with an upstream RIP (Fiery, PRISMAsync …) that is the RIP, never the engine behind it. "Prüfen"
+shows what answers and warns when it looks like the bare engine.
 
-What is sent: the finished PDF unchanged (colours as Passermark prepared them), copies, and with IPP the media
-size of the page (roll width × length) and the roll (media-source) if the device reported it. With LPR and port
-9100 only the PDF – the device decides everything else.
+What is sent: the finished PDF unchanged (or, over IPP, PWG raster as sRGB/sGray), copies; over IPP first checked
+with Validate-Job. With LPR and port 9100 only the PDF – the device decides everything else.
 """
 
 from __future__ import annotations
@@ -436,7 +436,6 @@ def send_ipp(
     fmt: str = "",
     crisp: bool = False,
     dpi: int = 0,
-    prepare_pdf=None,
 ) -> dict:
     """Print-Job: PDF or PWG raster (what the device takes, or as set). First Validate-Job: attributes the device
     rejects are left out (monochrome refused -> process-monochrome); a busy device is asked again for a while.
@@ -464,8 +463,6 @@ def send_ipp(
     if rejected:
         notes.append(tr("vom Gerät abgelehnt, weggelassen: {0}").format(", ".join(rejected)))
     doc, tmp = path, None
-    if kind == "pdf" and prepare_pdf is not None:  # pre-rasterise: only for PDF (PWG is a picture anyway)
-        doc = prepare_pdf(path)
     if kind == "pwg":
         from . import pwgraster
 
@@ -587,15 +584,12 @@ def send(
     gray: bool = False,
     crisp: bool = False,
     dpi: int = 0,
-    prepare_pdf=None,
 ) -> dict:
     """Send the finished PDF the direct route. -> {"id", "status", …}; RouteError if it did not work.
     gray: IPP asks for monochrome (LPR/9100 know no such thing – pre-rasterise for certainty). crisp/dpi: for PWG
-    raster (plans without smoothing; the pre-rasterising resolution)."""
+    raster (plans without smoothing; resolution, 0 = 600 dpi or what the device takes)."""
     if route.kind == "ipp":
-        return send_ipp(route.uri, path, title, copies, media_mm, source, gray, route.fmt, crisp, dpi, prepare_pdf)
-    if prepare_pdf is not None:
-        path = prepare_pdf(path)
+        return send_ipp(route.uri, path, title, copies, media_mm, source, gray, route.fmt, crisp, dpi)
     if route.kind == "lpr":
         return send_lpr(route.uri, path, title, copies)
     if route.kind == "raw":
