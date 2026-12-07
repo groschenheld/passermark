@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/groschenheld/passermark/main/docs/addon.schema.json",
+  "title": "Passermark add-on (addon.json, API 1)",
+  "description": "Description of a Passermark add-on. \"format\" and \"api\" mark the file as a Passermark add-on; see docs/addons.md.",
+  "type": "object",
+  "required": ["format", "api", "id", "name", "version"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "format": {"const": "passermark-addon", "description": "Marks the file as a Passermark add-on."},
+    "api": {"const": 1, "description": "Version of the add-on interface the add-on is written for."},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$", "description": "Unique id, the same as the folder name."},
+    "name": {"type": "string", "maxLength": 120},
+    "version": {"type": "string", "pattern": "^v?[0-9]+(\\.[0-9]+){1,2}", "description": "Raise it to publish an update."},
+    "requires": {"type": "string", "description": "Lowest Passermark version, e.g. 1.21.0."},
+    "kind": {"type": "string", "description": "device (default) or another kind of add-on."},
+    "description": {"type": "string", "maxLength": 500},
+    "author": {"type": "string", "maxLength": 120},
+    "homepage": {"type": "string", "pattern": "^https://"},
+    "license": {"type": "string", "maxLength": 60, "description": "SPDX id, e.g. GPL-3.0-or-later."},
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "printer": {"type": "array", "items": {"type": "string"}, "maxItems": 20},
+        "ipp_model": {"type": "array", "items": {"type": "string"}, "maxItems": 20}
+      }
+    },
+    "entry": {"type": "string", "pattern": "^[A-Za-z0-9._-]+\\.py$", "description": "Module with register(api)."}
+  }
+}

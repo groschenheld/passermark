@@ -1,4 +1,4 @@
-# Passermark 1.20.3
+# Passermark 1.21.0
 
 Visionneuse PDF, outil d'impression et boîte à outils de préparation prépresse pour **Linux et Windows**.
 Logiciel libre (GPL-3.0-or-later).

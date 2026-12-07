@@ -437,8 +437,9 @@ def send_ipp(
     crisp: bool = False,
     dpi: int = 0,
 ) -> dict:
-    """Print-Job: PDF or PWG raster (what the device takes, or as set). First Validate-Job: attributes the device
-    rejects are left out (monochrome refused -> process-monochrome); a busy device is asked again for a while.
+    """Print-Job: PDF or PWG raster (what the device takes, or as set). First Validate-Job: a refused roll/paper or
+    a refused grey mode stops the job (monochrome refused -> process-monochrome first), other refused attributes are
+    left out; a busy device is asked again for a while.
     media_mm is not sent (see media_for)."""
     import os
     import tempfile
@@ -458,6 +459,11 @@ def send_ipp(
         notes.append("process-monochrome")
     if status == 0x040A:
         raise RouteError(tr("{0} nimmt dieses Datenformat nicht an ({1})").format(uri, mime))
+    # never print something else than asked: a refused roll/paper would only be held at the device, a refused
+    # grey mode would print in colour – stop with the reason instead (1.21)
+    stop = [n for n in rejected if n.startswith("media") or (n == "print-color-mode" and gray)]
+    if stop:
+        raise RouteError(tr("{0} lehnt diese Einstellungen ab: {1} – nicht gesendet.").format(uri, ", ".join(stop)))
     for name in rejected:
         job.pop(name, None)
     if rejected:

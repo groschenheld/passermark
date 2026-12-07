@@ -388,7 +388,17 @@ def for_printer(session, printer: str, live: bool = True, force: bool = False) -
     except Exception:  # noqa: BLE001 – printer not reachable: no driver values
         caps = None
     st = RollState([], "none")
+    found = None
     if live:
+        try:  # an add-on for this printer reads the rolls itself (addons.py) – otherwise as always
+            from . import addons
+
+            found, _lo = addons.manager().rolls(printer)
+        except Exception:  # noqa: BLE001 – add-on trouble never stops the roll detection
+            found = None
+    if found:
+        st = RollState([Roll.from_dict(r.to_dict() if hasattr(r, "to_dict") else vars(r)) for r in found], "addon")
+    elif live:
         from . import roland
 
         host = host_for(session, printer)

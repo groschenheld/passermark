@@ -1,6 +1,6 @@
 # Passermark – features and code guide
 
-State: version 1.20.3 (November 2026). Written for a reader who wants to understand the program as a whole –
+State: version 1.21.0 (December 2026). Written for a reader who wants to understand the program as a whole –
 what it does for the user and how the code is built – before reviewing or changing it.
 
 How this fits with the other documents:
@@ -157,8 +157,7 @@ On Windows `printers_win._open_dc` checks the paper the driver really took: turn
 
 1.20.3 – plan and poster printing itself is as in 1.20.2 (the attempts at roll and driver hand-over for the
 ColorWave/Epson were taken back). The plan check gained speed in general: parts a profile switches off entirely
-(safety distance, overprint) are skipped, layers are looked up with a filtered content parse (`BDC`/`Do` only),
-`preflight.analyze(quick=True)` leaves out the file size analysis.
+(safety distance, overprint) are skipped, layers are looked up with a filtered content parse (`BDC`/`Do` only).
 **Print route** per printer (`printroute.py`, special cases only): print dialog → *Druckweg …* (`gui/routebox.py`,
 remembered per printer for the user – setting `print_routes`), for all users in the administration (Druckerstandards,
 folded group at the bottom, `printers.<name>.route`). Driver (default) or directly to the device/RIP – IPP, LPR
@@ -172,13 +171,32 @@ never a silent fallback to the driver. Greyscale asked for (`printers.wants_gray
 monochrome`. **IPP data** (`Route.fmt`): automatic = PDF if the device lists it, otherwise PWG raster; or fixed. PWG
 raster (`pwgraster.py`, PWG 5102.4): Passermark renders the PDF in strips and sends sRGB/sGray pictures (the device
 reproduces sRGB colorimetrically); width rounded down to whole points; copies as repeated pages. Every IPP job is
-checked with Validate-Job first (rejected attributes left out, monochrome refused -> process-monochrome); no
-`media-size` is sent. Every direct job is logged in `druck-direkt.log` (log folder, part of *Fehler melden*).
+checked with Validate-Job first (monochrome refused -> process-monochrome; since 1.21 a refused roll/paper or a refused
+grey mode stops the job with the reason, other refused attributes are left out); no `media-size` is sent. Every direct job is logged in `druck-direkt.log` (log folder, part of *Fehler melden*).
 **Tools that make a new document** (Werkzeuge panel and menus, background jobs `raster` / `rgbcare` in `core.JOBS`):
 *Rastern …* (`preraster.py`: every page as a picture at 150/300/600 dpi, strips rendered in worker processes, grey
 strips as DeviceGray, optionally hard edges for plans) – for devices that choke on many vectors, looked at before
 printing; *RGB pflegen …* (`rgbcare.fix`: mark RGB without profile as sRGB, neutral grey to DeviceGray, clean up
 profiles – no conversion).
+
+1.21 – **Add-ons** ("Addons", `addons.py`, `gui/addondialog.py`, description: [addons.md](addons.md)):
+solutions for single devices that are not part of the program. An add-on is a folder `addons/<kind>/<id>/` in the
+repository (`addon.json` marked by `"format": "passermark-addon"` and `"api": 1`, code with `register(api)`); setup
+and AppImage never contain it. The tab *Addons* (right edge, after *Poster*; also Plan & Poster → *Addons …* and the
+Werkzeuge panel) lists the add-ons of its sources – the Passermark repository (`main`, a test branch can be set) and
+GitHub repositories of others added by the user or the administration (one API call for the commit, one for the
+file tree per source, no token) – installs one per user by fetching its files one by one and checking each against
+the git blob checksum, remembers the source (`.source.json`) and updates it from there when `version` in its
+`addon.json` goes up – at the program's update check, by click or automatically per add-on. *Aus Datei installieren
+…* takes any ZIP with add-on folders in it (also a delivery with `addons/<kind>/<id>/`; with `.sha256` next to it,
+otherwise only after a warning). *Entfernen* removes folder, settings, route choices and log. An add-on
+is loaded on first use (imported as `passermark_addons.<id>`); an error while loading or in a hook switches it off
+for the session. Hooks (API 1): rolls of the printer (`rolls.for_printer` asks first, origin `addon`), defaults
+for the plan/poster window (only what the user has not saved as his default), own print routes for plan/poster
+(`planprint.submit_run` hands the print page to `addons.Manager.run_route`: check, then send) and a settings
+description (window built by the core, e.g. calibration per paper). The plan/poster window shows a badge next to the
+printer when an add-on fits; its menu chooses the route (default: the add-on's) and opens the settings. Admin
+configuration `addons`: `enabled`, `online`.
 
 **Prepress check** (`preflight.py`, sidebar *Prüfung*): fonts (embedded, subset, Type 3 …), layers,
 transparency, page boxes and bleed, protection, PDF/X and output intent, form fields, empty pages, page size
@@ -281,6 +299,7 @@ Only one instance runs per user; a second start hands its files to it.
 | `linux/`, `windows/` | AppImage build, PyInstaller specs, Inno Setup script, Windows build script, drop-folder service/task |
 | `docs/` | this guide, architecture, CLI interface, generators for the PDF guides, screenshots |
 | `tests/` | ~70 test files, each runnable on its own; `_qtstub/` is a stand-in for Qt |
+| `addons/` | add-ons for single devices (`addons/<kind>/<id>/`), never part of the setup – see addons.md |
 | `tools/` | module overview generator, third-party licence collector |
 | `.github/workflows/` | Linux (tests, ruff, AppImage, release) and Windows (tests, installer, release) |
 | `install.sh`, `uninstall.sh` | system installation on Debian/Ubuntu |

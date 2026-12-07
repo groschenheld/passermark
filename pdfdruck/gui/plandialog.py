@@ -247,6 +247,8 @@ class PlanDialog(PlanBuildMixin, QDialog):
         show_route(
             getattr(self, "lbl_route", None), self.session.cfg, "" if pp.is_folder(self.printer) else self.printer
         )
+        self._show_addon()
+        self._addon_defaults()
         if self.printer and not pp.is_folder(self.printer):
             try:
                 self.caps = self.session.caps_for(self.printer)
@@ -256,6 +258,35 @@ class PlanDialog(PlanBuildMixin, QDialog):
         self._fill_materials()
         self._fill_color_test()
         self._load_rolls()
+
+    def _show_addon(self):
+        """Badge of an add-on for this printer (route for plan/poster, settings) – hidden if there is none."""
+        from .addondialog import show_badge
+        from .common import show_route
+
+        printer = "" if pp.is_folder(self.printer) else self.printer
+
+        def changed():
+            show_route(getattr(self, "lbl_route", None), self.session.cfg, printer)
+            show_badge(getattr(self, "btn_addon", None), printer, changed, getattr(self, "lbl_route", None))
+
+        show_badge(getattr(self, "btn_addon", None), printer, changed, getattr(self, "lbl_route", None))
+
+    def _addon_defaults(self):
+        """Defaults of an add-on for this printer (e.g. the Epson: short side across) – only for what the user has
+        not saved as his own default."""
+        if not self.printer or pp.is_folder(self.printer):
+            return
+        from .. import addons, l10n
+
+        try:
+            d = addons.manager().plan_defaults(self.printer, self.kind)
+            std = l10n.load_settings().get(_std_key(self.kind)) or {}
+            d = {k: v for k, v in d.items() if k not in std}
+            if d:
+                self._fill_from(dataclasses.replace(self.settings(), **d))
+        except Exception:  # noqa: BLE001 – window still being built or odd values: keep what is set
+            pass
 
     def _fill_color_test(self):
         """Colour profile, intent and driver colour for tests (this print only): profiles of the printer."""

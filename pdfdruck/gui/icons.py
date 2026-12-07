@@ -66,6 +66,7 @@ _FILES = {
     "folder_gear": ("automatisierung", False),
     "plan": ("plan", False),
     "poster": ("poster", False),
+    "addons": ("addons", False),
     "cut": ("cutcontour", False),
     "cmyk": ("cmyk", False),
     "color": ("farbe", False),

@@ -123,7 +123,7 @@ def _epson_like():
 
 
 def test_ipp_print_job():
-    """Validate-Job first (rejected attributes are left out), roll via media-source with the reported margins and
+    """Validate-Job first (other rejected attributes are left out), roll via media-source with the reported margins and
     type – never a media-size, never the vendor "user setting" type; PDF or PWG raster."""
     srv = _server()
     try:
@@ -343,6 +343,36 @@ def test_preraster_strips():
             assert len(imgs) == 3 and all(i.Subtype == "/Image" for i in imgs)
             assert sum(int(i.Height) for i in imgs) >= 2953
             assert any(i.ColorSpace == "/DeviceRGB" for i in imgs)  # the blue square
+
+
+def test_refused_roll_or_grey_stops():
+    """1.21: a refused roll/paper or a refused grey mode is never left out – the job stops with the reason
+    (otherwise the device holds it or prints in colour)."""
+    srv = _server()
+    try:
+        uri = f"ipp://127.0.0.1:{srv.server_port}/ipp/print"
+        _Ipp.printer = _epson_like()
+        col = printroute.encode("media-col", {"media-source": printroute.Kw("roll-9")})
+        grey = printroute.encode("print-color-mode", printroute.Kw("monochrome"))
+        grey2 = printroute.encode("print-color-mode", printroute.Kw("process-monochrome"))
+        for answers, gray, word in (
+            ([_ipp_answer(0x0001, [], group=5, raw=col)], False, "media-col"),
+            ([_ipp_answer(0x0001, [], group=5, raw=grey), _ipp_answer(0x0001, [], group=5, raw=grey2)], True, "color"),
+        ):
+            _Ipp.validate[:] = answers
+            _Ipp.got[:] = []
+            with tempfile.TemporaryDirectory() as d:
+                try:
+                    printroute.send(printroute.Route(uri), _pdf(os.path.join(d, "p.pdf")), "x", 1, None, "roll-1", gray)
+                except printroute.RouteError as e:
+                    assert word in str(e)
+                else:
+                    raise AssertionError("sent anyway")
+            assert _Ipp.got == []  # nothing printed
+    finally:
+        _Ipp.printer = None
+        _Ipp.validate[:] = []
+        srv.shutdown()
 
 
 def test_gray_is_guaranteed():

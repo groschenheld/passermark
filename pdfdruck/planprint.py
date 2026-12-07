@@ -1780,8 +1780,55 @@ def run_values(session, printer: str, caps, base_vals: dict, run: Run, rolls: li
     return vals, rmat
 
 
+def addon_route(printer: str):
+    """(add-on, route key) if plans/posters for this printer go through an add-on route, otherwise None."""
+    if not printer or is_folder(printer):
+        return None
+    try:
+        from . import addons
+
+        return addons.manager().chosen_route(printer)
+    except Exception:  # noqa: BLE001 – add-on trouble: the usual route
+        return None
+
+
+def _send_addon(via, path: str, printer: str, run: Run, roll, copies: int, title: str, s, rmat, cancel=None):
+    """Hand the print page to the add-on route (check, then send). Raises RuntimeError with its message."""
+    import types
+
+    from . import addons
+
+    lo, key = via
+    job = types.SimpleNamespace(
+        pdf_path=path,
+        printer=printer,
+        roll=roll,
+        pieces=[(p.across, p.along, p.rotated) for p, _x, _y in run.pieces],
+        copies=max(1, copies),
+        color="gray" if s.color == "gray" else "color",
+        kind=s.kind if s.kind in KINDS else "plan",
+        title=title,
+        material=rmat or None,
+        progress=lambda f: None,
+        cancelled=cancel or (lambda: False),
+    )
+    try:
+        res = addons.manager().run_route(lo, key, job)
+    except addons.AddonError as e:
+        raise RuntimeError(f"{lo.manifest.name}: {e}") from e
+    return res.job_id if res.job_id is not None else "ok"
+
+
 def submit_run(
-    session, printer: str, caps, base_vals: dict, run: Run, rolls: list, s: PlanSettings, log: bool = True
+    session,
+    printer: str,
+    caps,
+    base_vals: dict,
+    run: Run,
+    rolls: list,
+    s: PlanSettings,
+    log: bool = True,
+    cancel=None,
 ) -> int | None:
     """Print one print page run.copies times (one job). With a print log entry incl. run length."""
     from . import printjob, printlog
@@ -1814,6 +1861,15 @@ def submit_run(
             return jid
         vals, rmat = run_values(session, printer, caps, base_vals, run, rolls, s)
         job = os.path.join(tmp, "plan.pdf")
+        via = addon_route(printer)
+        if via is not None:  # an add-on prints this printer's plans/posters itself (addons.py)
+            write_run(run, s, job)
+            try:
+                jid = _send_addon(via, job, printer, run, roll, n, title, s, rmat, cancel)
+            except Exception as e:
+                err = str(e)
+                raise
+            return jid
         mode = copies_mode(s)
         cmode = (rmat.get("color_mode") or "convert") if rmat else "convert"
         old_color = session.color.get(printer) if hasattr(session, "color") else None
@@ -2005,7 +2061,7 @@ def _print_items(session, printer: str, items: list, rolls: list, s: PlanSetting
             except Exception as e:  # noqa: BLE001
                 rec["options_error"] = str(e)
         if not s.dry_run:
-            rec["job_id"] = submit_run(session, printer, caps, base, run, rolls, s)
+            rec["job_id"] = submit_run(session, printer, caps, base, run, rolls, s, cancel=cancel)
         info["jobs"].append(rec)
     if progress:
         progress(len(runs), len(runs), "")

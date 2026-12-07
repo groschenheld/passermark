@@ -314,6 +314,10 @@ class MainActionsMixin:
         self.a_plan.setToolTip(tr("Pläne auf Rollendrucker: Außenlinien, Rollenwahl, Laufmeter, Reihenfolge"))
         self.a_rolls = A(tr("Rollen der Drucker …"), self.rolls_dialog, None, "roll")
         self.a_rolls.setToolTip(tr("Geladene Rollen vom Gerät lesen oder von Hand eintragen"))
+        self.a_addons = A(tr("Addons …"), self.addons_dialog, None, "settings")
+        self.a_addons.setToolTip(
+            tr("Lösungen für einzelne Geräte (Druckweg, Rollen, Kalibrierung) – nur bei Bedarf installieren")
+        )
         self.a_poster = A(
             tr("Posterdruck (Qualität, nebeneinander, Banner) …"), lambda: self.plan_dialog("poster"), None, "poster"
         )
@@ -336,6 +340,7 @@ class MainActionsMixin:
         self.m_plan_hist.aboutToShow.connect(self._fill_plan_history)
         m.addSeparator()
         m.addAction(self.a_rolls)
+        m.addAction(self.a_addons)
 
     def _menu_view(self, mb, dock):
         """Menu "Ansicht": single page, rulers, measuring, trim size, soft proof, sidebar, zoom, rotation."""

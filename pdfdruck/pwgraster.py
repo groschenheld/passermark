@@ -181,6 +181,42 @@ def write(
         doc.close()
 
 
+def render_bands(pdf_path: str, page: int, dpi: int, gray: bool, crisp: bool, band_rows: int = BAND):
+    """One page as uint8 strips (rows, width, 1|3), top to bottom; width = page width at dpi (add-on API 1).
+    crisp: no smoothing (plans: hard edges)."""
+    import pypdfium2 as pdfium
+
+    doc = pdfium.PdfDocument(pdf_path)
+    try:
+        p = doc[page]
+        try:
+            W, H = p.get_size()
+            scale = dpi / 72.0
+            wpx, hpx = int(round(W * scale)), int(round(H * scale))
+            for r0 in range(0, hpx, max(1, band_rows)):
+                r1 = min(hpx, r0 + band_rows)
+                top, bottom = r0 / scale, min(H, r1 / scale)
+                bm = p.render(
+                    scale=scale,
+                    crop=(0.0, max(0.0, H - bottom), 0.0, top),
+                    grayscale=gray,
+                    may_draw_forms=True,
+                    no_smoothpath=crisp,
+                    no_smoothtext=crisp,
+                    no_smoothimage=False,
+                )
+                a = bm.to_numpy()
+                a = a[..., None] if a.ndim == 2 else a[..., :3][..., ::-1]  # BGR(x) -> RGB
+                band = np.full((r1 - r0, wpx, 1 if gray else 3), 255, np.uint8)
+                h, w = min(band.shape[0], a.shape[0]), min(wpx, a.shape[1])
+                band[:h, :w] = a[:h, :w, : band.shape[2]]
+                yield band
+        finally:
+            p.close()
+    finally:
+        doc.close()
+
+
 def read(path_or_bytes) -> list:
     """Decode PWG raster (for checks and tests) -> [(header dict, numpy picture)]."""
     import io
