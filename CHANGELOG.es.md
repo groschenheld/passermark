@@ -5,6 +5,18 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.21.0
+
+- Complementos: soluciones para aparatos concretos, por ejemplo un camino de impresión propio, rollos directamente del aparato o una calibración por papel; no forman parte de la instalación y solo se ponen donde se necesitan. Nueva pestaña «Complementos» a la derecha tras «Póster», también por el menú plan y póster y el panel de herramientas.
+- Instalación con un clic: los complementos disponibles vienen del repositorio de Passermark en GitHub, cada archivo se comprueba contra su suma de verificación, sin token ni cuenta. Las actualizaciones se buscan junto con la del programa, se preguntan una vez por versión nueva y, a petición, se aplican por complemento automáticamente; los ajustes se conservan.
+- Más fuentes en Complementos -> «Fuentes ...»: repositorios GitHub de otros proveedores, con un aviso de que los complementos contienen código; cada complemento solo se actualiza desde la fuente de la que procede. Instalación desde archivo: cualquier ZIP con una carpeta de complemento y su addon.json, también varios complementos en un ZIP; si no hay un archivo de sumas al lado, primero aparece un aviso.
+- La eliminación es total: archivos, ajustes, elección del camino de impresión y registro; los ajustes pueden conservarse a petición. Por complemento hay activar/desactivar, ajustes y su propio registro (addon-<id>.log); un complemento defectuoso se apaga durante la sesión, Passermark sigue funcionando.
+- Plan y póster: con un complemento instalado para la impresora elegida, la ventana muestra una placa junto a la impresora; allí eliges el camino de impresión (el del complemento o «como ajustado») y abres sus ajustes. Un complemento puede aportar los rollos del aparato y fijar valores por defecto, por ejemplo la orientación; lo que guardaste como ajuste propio prevalece. Sin complemento todo se comporta como en 1.20.3.
+- Impresión directa: si el aparato rechaza el rollo, el tipo de papel o el modo de escala de grises, Passermark interrumpe con un mensaje; antes, el trabajo se enviaba igualmente y se quedaba colgado en el aparato o salía en color.
+- Herramientas: nuevo grupo «plan y póster» con «rollos de las impresoras» y «complementos».
+- Administración: nueva clave de configuración addons; enabled apaga los complementos por completo, online solo la consulta a GitHub, user_sources decide si los usuarios pueden añadir sus propias fuentes, sources prescribe fuentes para todos; los complementos para todos los usuarios van en la carpeta de administración bajo addons/.
+- Menor: la herramienta RGB se llama en inglés «Tidy up RGB» en todas partes.
+- Para desarrolladores: docs/addons.md (estructura, addon.json, interfaz API 1), docs/addon.schema.json (esquema JSON para los editores), tools/build_addon.py (empaqueta un complemento como ZIP con .sha256) y tools/run_tests.sh (pasa también por las pruebas de los complementos); el setup y el AppImage incluyen ahora los módulos estándar que los complementos pueden usar.
 ## 1.20.3
 
 - Informar de un error: accesible por el icono de insecto junto a «Ayuda»; de forma anónima (registros limpiados, vista previa editable) a issue.passwright.eu o por el formulario de GitHub prerellenado; se puede apagar en la administración.

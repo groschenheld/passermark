@@ -85,7 +85,7 @@ class RailTab(QToolButton):
 
 
 def build_rail(window) -> QWidget:
-    """The column of tabs at the right edge: Werkzeuge opens the tools panel, Plan and Poster their windows."""
+    """The column of tabs at the right edge: Werkzeuge opens the tools panel, Plan, Poster and Addons their windows."""
     rail = QWidget()
     rail.setObjectName("rail")
     v = QVBoxLayout(rail)
@@ -103,7 +103,11 @@ def build_rail(window) -> QWidget:
     tab_poster.setCheckable(False)
     tab_poster.setToolTip(window.a_poster.toolTip() or window.a_poster.text())
     tab_poster.clicked.connect(window.a_poster.trigger)
-    rail.tabs = [window.tab_tools, tab_plan, tab_poster]
+    tab_addons = RailTab(tr("Addons"), "addons")
+    tab_addons.setCheckable(False)
+    tab_addons.setToolTip(window.a_addons.toolTip() or window.a_addons.text())
+    tab_addons.clicked.connect(window.a_addons.trigger)
+    rail.tabs = [window.tab_tools, tab_plan, tab_poster, tab_addons]
     for t in rail.tabs:
         v.addWidget(t, 0, Qt.AlignmentFlag.AlignLeft)
     v.addStretch(1)
@@ -224,6 +228,14 @@ def tools_panel(window) -> QWidget:
                 "Namensschilder, Gutscheine oder Etiketten."
             ),
             [(window.a_vdp, tr("Variable Daten")), (window.a_data, tr("Variable Daten erfassen"))],
+        ),
+        (
+            tr("Plan und Poster"),
+            tr(
+                "Rollen der Drucker lesen oder eintragen und Addons für einzelne Geräte installieren "
+                "(eigener Druckweg, Rollen vom Gerät, Kalibrierung je Papier)."
+            ),
+            [(window.a_rolls, tr("Rollen der Drucker")), (window.a_addons, tr("Addons"))],
         ),
         (
             tr("Dokument und Prüfung"),

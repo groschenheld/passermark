@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Passermark – Copyright (C) 2026 Hias
-# Run all tests (tests/test_*.py, each a script of its own) and list what failed.
+# Run all tests (tests/test_*.py and the add-ons' addons/*/*/tests/test_*.py, each a script of its own) and list
+# what failed.
 #
 #   tools/run_tests.sh               all tests
 #   tools/run_tests.sh preflight vdp only tests whose name contains one of the words
@@ -24,13 +25,14 @@ fi
   echo "$PY lacks packages of the program: $("$PY" -c "$NEED" 2>&1 | tail -1)"; exit 2; }
 echo "Python: $PY"
 ok=0; bad=""
-for f in tests/test_*.py; do
+for f in tests/test_*.py addons/*/*/tests/test_*.py; do
+  [ -f "$f" ] || continue
   name=$(basename "$f" .py)
   if [ $# -gt 0 ]; then
     hit=0; for w in "$@"; do case "$name" in *"$w"*) hit=1;; esac; done
     [ $hit = 1 ] || continue
   fi
-  if "$PY" "$f" > "/tmp/passermark-$name.log" 2>&1; then
+  if PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}" "$PY" "$f" > "/tmp/passermark-$name.log" 2>&1; then
     ok=$((ok + 1))
   else
     bad="$bad $name"; echo "FAILED $name  (log: /tmp/passermark-$name.log)"

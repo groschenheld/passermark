@@ -67,6 +67,10 @@ class PlanBuildMixin:
         self.lbl_route.setStyleSheet(f"color: white; background: {theme.WARN}; padding: 2px 6px; border-radius: 3px;")
         self.lbl_route.hide()
         top.addWidget(self.lbl_route)
+        from .addondialog import make_badge
+
+        self.btn_addon = make_badge()  # an add-on for this printer (addons.py): route, settings
+        top.addWidget(self.btn_addon)
         top.addStretch(1)
         self.lbl_rolls = MsgBox(3, theme.MUTED)
         self.btn_reload = QPushButton(tr("Rollen neu lesen"))

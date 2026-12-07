@@ -128,7 +128,6 @@ class Report:
     forms: dict = field(default_factory=dict)  # {fields, widgets: [(page, rect, prints)], need_ap}
     blank: list = field(default_factory=list)  # blank pages (1-based)
     edge_ink: dict = field(default_factory=dict)  # page -> {side of the box: bleed mm} – content up to the edge
-    quick: bool = False  # plan check: without the file size analysis
     near_edge: dict = field(default_factory=dict)  # page -> [box] – text/logo closer than SAFETY_MM to the trim
     overprint: dict = field(default_factory=dict)  # overprint.scan(): {"white": {page: [box]}, "black_text": …}
     profile: object = None  # checkprofile.Profile the check ran with (None: "standard")
@@ -325,8 +324,8 @@ def _sub_reports(pdf, data: bytes, rep: Report):
         except Exception:
             log.warning("Prüfung: RGB-Details nicht geprüft", exc_info=True)
             rep.rgbcare = None
-    if rep.quick or sev("file_size") == "off":
-        rep.size = None  # plan check / switched off: the size analysis reads every stream once more
+    if sev("file_size") == "off":
+        rep.size = None  # switched off: the size analysis reads every stream once more
         return
     try:
         from . import shrink
@@ -362,19 +361,15 @@ class _Skip(Exception):
     """A part of the check the profile switched off entirely."""
 
 
-def analyze(
-    data: bytes, deep_layers: bool = True, pdfium_parts: bool = True, profile=None, quick: bool = False
-) -> Report:
+def analyze(data: bytes, deep_layers: bool = True, pdfium_parts: bool = True, profile=None) -> Report:
     """Check the document. pdfium_parts=False: only the parts without pdfium (for background threads – pdfium is not
     thread-safe); complete the rest afterwards in the main thread with finish(). profile: check profile (name, file,
-    dict or checkprofile.Profile; None = "standard"). quick: plan check – without the file size analysis (it reads
-    every stream once more; CAD plans: seconds) and without the parts the profile switched off.
+    dict or checkprofile.Profile; None = "standard"). Parts the profile switched off are skipped.
     """
     import pikepdf
 
     rep = Report()
     rep.profile = _profile(profile)
-    rep.quick = bool(quick)
     pdf = pikepdf.open(io.BytesIO(data))
     try:
         rep.pages = len(pdf.pages)

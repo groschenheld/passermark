@@ -15,12 +15,16 @@ binaries = collect_dynamic_libs("pypdfium2_raw") + collect_dynamic_libs("pikepdf
 RL = collect_submodules("reportlab.graphics.barcode") + ["reportlab.graphics.renderPDF"]  # Barcodes (loaded dynamically)
 LANGS = ["pdfdruck.lang.en", "pdfdruck.lang.hu", "pdfdruck.lang.es", "pdfdruck.lang.fr"]
 
+# add-ons (pdfdruck/addons.py) are not part of the build: the standard library modules they may use must be in it
+ADDON_STDLIB = ["http.client", "ssl", "socket", "struct", "itertools", "getpass", "tempfile", "urllib.parse",
+                "urllib.request", "json", "zipfile", "hashlib", "fnmatch", "csv", "datetime", "math", "statistics",
+                "xml.etree.ElementTree", "concurrent.futures", "selectors", "base64", "binascii", "uuid"]
 HIDDEN = ["win32print", "win32gui", "win32con", "win32event", "win32process", "pywintypes",
           "win32com", "win32com.client", "win32com.shell", "pythoncom", "winreg",
           "PySide6.QtSvg", "PySide6.QtNetwork", "pillow_heif", "img2pdf", "pikepdf", "numpy", "scipy", "contourpy", *RL, *LANGS,
           "pdfdruck.renderproc", "pdfdruck.gui.renderclient", "pdfdruck.editops", "pdfdruck.pagegeom",
           "pdfdruck.gui.stallwatch", "pdfdruck.fastipc", "pdfdruck.workflow", "pdfdruck.docinfo",
-          "pdfdruck.printcli", "pdfdruck.session", "pdfdruck.watch", "pdfdruck.conditions", "pdfdruck.printlog", "pdfdruck.papersizes", "pdfdruck.colorlab", "pdfdruck.gui.softproofdialog", "pdfdruck.gui.measuredialog", "pdfdruck.gui.materialtab", "pdfdruck.usercolor", "pdfdruck.colorcheck", "pdfdruck.pressexport", "pdfdruck.gui.colorpanel", "pdfdruck.gui.pressdialog", "pdfdruck.gui.materialsdialog", "pdfdruck.fontlib", "pdfdruck.pdflayers", "pdfdruck.pdfutil", "pdfdruck.updates"]   # Render-/Analyse-Prozess (passermark-cli render-server), Ruckler-Protokoll
+          "pdfdruck.printcli", "pdfdruck.session", "pdfdruck.watch", "pdfdruck.conditions", "pdfdruck.printlog", "pdfdruck.papersizes", "pdfdruck.colorlab", "pdfdruck.gui.softproofdialog", "pdfdruck.gui.measuredialog", "pdfdruck.gui.materialtab", "pdfdruck.usercolor", "pdfdruck.colorcheck", "pdfdruck.pressexport", "pdfdruck.gui.colorpanel", "pdfdruck.gui.pressdialog", "pdfdruck.gui.materialsdialog", "pdfdruck.fontlib", "pdfdruck.pdflayers", "pdfdruck.pdfutil", "pdfdruck.updates", "pdfdruck.addons", "pdfdruck.gui.addondialog", "pdfdruck.pwgraster", *ADDON_STDLIB]   # Render-/Analyse-Prozess (passermark-cli render-server), Ruckler-Protokoll
 a = Analysis([os.path.join(SPECPATH, "launcher.py")], pathex=[root], binaries=binaries, datas=datas,
              hiddenimports=HIDDEN, excludes=["cups", "tkinter"], noarchive=False)
 pyz = PYZ(a.pure)

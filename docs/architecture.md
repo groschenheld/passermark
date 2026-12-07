@@ -242,6 +242,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | Module | Purpose |
 |---|---|
 | `pdfdruck/__main__.py` | passermark [--print] [--open] [FILES …] |
+| `pdfdruck/addons.py` | Add-ons ("Addons" in the interface): device solutions that are installed only where they are needed – API 1. |
 | `pdfdruck/app.py` | Program-wide state + single instance. |
 | `pdfdruck/autofix.py` | Repair everything that can be repaired automatically (1.20.2) – job ``autofix``. |
 | `pdfdruck/bleedgen.py` | Create bleed for customer files without it |
@@ -332,6 +333,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 
 | Module | Purpose |
 |---|---|
+| `pdfdruck/gui/addondialog.py` | Add-ons in the interface: the window *Addons …* (installed, available from GitHub, install, update, switch, settings, remove), the settings window built from an add-on's description, the badge in the plan/poster window and the note about add-on updates after the update check. |
 | `pdfdruck/gui/admindialog.py` | Management of the defaults – saved via pkexec + helper (a single password prompt). |
 | `pdfdruck/gui/autofixdialog.py` | Dialog "Alles reparieren" (1.20.2): the planned repairs for the findings of the check profile – each can be switched off –, the printing condition for RGB -> CMYK and PDF/X, and what stays to be done by hand. |
 | `pdfdruck/gui/bleeddialog.py` | Dialog "Anschnitt erzeugen": bleed for customer files without it – mirror or stretch the edges (bleedgen.py). |

@@ -46,6 +46,7 @@ class UpdateController(QObject):
 
     stateChanged = Signal(str)
     _done = Signal(object, str)  # (release or None, error text) – from the worker thread
+    _addons = Signal(object)  # result of addons.check_updates – from the worker thread
 
     _instance = None
 
@@ -64,6 +65,7 @@ class UpdateController(QObject):
         self._manual = False
         # queued: the result comes from the worker thread, the windows are updated in the main thread
         self._done.connect(self._finished, Qt.ConnectionType.QueuedConnection)
+        self._addons.connect(self._addons_checked, Qt.ConnectionType.QueuedConnection)
         self._restore()
 
     def _restore(self):
@@ -98,6 +100,13 @@ class UpdateController(QObject):
                 self._done.emit(rel, "")
             except (OSError, ValueError) as e:
                 self._done.emit(None, str(e) or type(e).__name__)
+                return
+            try:  # add-ons: same rhythm, same switch (addons.py)
+                from .. import addons
+
+                self._addons.emit(addons.check_updates())
+            except Exception:  # noqa: BLE001 – the program update must not suffer from add-on trouble
+                pass
 
         threading.Thread(target=work, daemon=True, name="update-check").start()
 
@@ -118,6 +127,12 @@ class UpdateController(QObject):
                 QTimer.singleShot(0, self.show_dialog)
             else:
                 QTimer.singleShot(0, lambda: _info(tr("Passermark {0} ist aktuell.").format(__version__)))
+
+    def _addons_checked(self, res):
+        if res and (res.get("installed") or res.get("available")):
+            from .addondialog import report_updates
+
+            QTimer.singleShot(0, lambda: report_updates(res))
 
     def _set(self, state: str):
         self.state = state

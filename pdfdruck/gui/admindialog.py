@@ -1282,7 +1282,6 @@ class AdminDialog(QDialog):
             or v.get("presets")
             or v.get("trays")
             or v.get("route")
-            or v.get("preraster")
         }
         qopts = [[q, k, v] for (q, k), v in self.queue_changes.items()]
         n_sys = 0

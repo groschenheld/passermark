@@ -2,6 +2,18 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.0
+
+- Add-ons: solutions for single devices, for example a dedicated print route, rolls straight from the device or a calibration per paper; they are not part of the installation and are only installed where they are needed. New "Add-ons" tab on the right after "Poster", also reachable through the plan & poster menu and the tools panel.
+- Install with one click: available add-ons come from the Passermark repository on GitHub, every file is checked against its checksum, no token or account needed. Updates are checked together with the program update check, asked about once per new version and, on request, applied per add-on automatically; the settings are kept.
+- More sources under Add-ons -> "Sources ...": GitHub repositories of other vendors, with a warning that add-ons contain program code; every add-on is updated only from the source it comes from. Install from file: any ZIP with an add-on folder containing addon.json, several add-ons in one ZIP too; if no checksum file sits next to it, a notice comes first.
+- Removing is complete: files, settings, print route choice and log; the settings can be kept on request. Per add-on there are on/off, settings and its own log (addon-<id>.log); a faulty add-on is switched off for the session, Passermark keeps running.
+- Plan & poster: with an add-on installed for the chosen printer, the window shows a badge next to the printer; there you choose the print route (the add-on's or "as configured") and open the add-on settings. An add-on can supply rolls from the device and set defaults, for example the orientation; what you saved as your own default wins. Without an add-on everything behaves as in 1.20.3.
+- Direct printing: when the device rejects the roll, the paper type or the greyscale mode, Passermark aborts with a message; before, the job was sent anyway and hung at the device or came out in colour.
+- Tools: new group "plan and poster" with "printer rolls" and "add-ons".
+- Administration: new configuration key addons; enabled turns add-ons off completely, online only the GitHub query, user_sources decides whether users may add their own sources, sources prescribes sources for all users; add-ons for all users go into the administration folder under addons/.
+- Smaller: the RGB tool is uniformly called "Tidy up RGB" in English everywhere.
+- For developers: docs/addons.md (structure, addon.json, interface API 1), docs/addon.schema.json (JSON schema for editors), tools/build_addon.py (packs an add-on as a ZIP with .sha256) and tools/run_tests.sh (also runs the add-on tests); the setup and the AppImage now ship the standard modules that add-ons may use.
 ## 1.20.3
 
 - Report a bug: reachable through the bug icon next to "Help"; anonymously (logs cleaned, editable preview) to issue.passwright.eu or through the pre-filled GitHub form; can be turned off in the administration.

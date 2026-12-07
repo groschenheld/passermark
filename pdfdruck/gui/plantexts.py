@@ -47,6 +47,7 @@ PREVIEW_MAX = 24  # at most this many print pages in the preview
 ORIGIN_TEXT = {
     "ipp": "vom Gerät (IPP)",
     "snmp": "vom Gerät (SNMP)",
+    "addon": "vom Gerät (Addon)",
     "manual": "von Hand eingetragen",
     "settings": "aus den Einstellungen",
     "roland": "vom Gerät (Roland)",

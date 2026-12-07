@@ -5,6 +5,18 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.21.0
+
+- Extensions : des solutions pour un appareil précis, par exemple un chemin d'impression propre, des rouleaux venus directement de l'appareil ou un calibrage par papier ; elles ne font pas partie de l'installation et se posent seulement là où on en a besoin. Nouvel onglet « Extensions » à droite après « Poster », aussi via le menu plan et poster et le panneau d'outils.
+- Installation en un clic : les extensions disponibles viennent du dépôt Passermark sur GitHub, chaque fichier est vérifié contre sa somme de contrôle, sans jeton ni compte. Les mises à jour sont cherchées en même temps que celle du programme, demandées une fois par nouvelle version et, sur demande, appliquées par extension automatiquement ; les réglages sont conservés.
+- D'autres sources sous Extensions -> « Sources ... » : des dépôts GitHub d'autres fournisseurs, avec un avertissement que les extensions contiennent du code ; chaque extension ne se met à jour que depuis sa source d'origine. Installation depuis un fichier : tout ZIP avec un dossier d'extension et son addon.json, plusieurs extensions dans un ZIP aussi ; sans fichier de sommes de contrôle à côté, un avis s'affiche d'abord.
+- La suppression est complète : fichiers, réglages, choix du chemin d'impression et journal ; les réglages peuvent être conservés sur demande. Par extension il y a marche/arrêt, réglages et son propre journal (addon-<id>.log) ; une extension défaillante est désactivée pour la session, Passermark continue de tourner.
+- Plan et poster : avec une extension installée pour l'imprimante choisie, la fenêtre montre un badge à côté de l'imprimante ; là, vous choisissez le chemin d'impression (celui de l'extension ou « comme réglé ») et ouvrez ses réglages. Une extension peut fournir les rouleaux de l'appareil et poser des valeurs par défaut, par exemple l'orientation ; ce que vous avez enregistré comme réglage par défaut prime. Sans extension, tout se comporte comme en 1.20.3.
+- Impression directe : si l'appareil refuse le rouleau, le type de papier ou le mode niveaux de gris, Passermark s'interrompt avec un message ; avant, le travail partait quand même et restait bloqué à l'appareil ou sortait en couleur.
+- Outils : nouveau groupe « plan et poster » avec « rouleaux des imprimantes » et « extensions ».
+- Administration : nouvelle clé de configuration addons ; enabled coupe les extensions complètement, online seulement la requête GitHub, user_sources décide si les utilisateurs peuvent ajouter leurs propres sources, sources prescrit des sources pour tous ; les extensions pour tous les utilisateurs vont dans le dossier d'administration sous addons/.
+- Divers : l'outil RVB s'appelle partout « Tidy up RGB » en anglais.
+- Pour les développeurs : docs/addons.md (structure, addon.json, interface API 1), docs/addon.schema.json (schéma JSON pour les éditeurs), tools/build_addon.py (emballe une extension en ZIP avec .sha256) et tools/run_tests.sh (passe aussi par les tests des extensions) ; le setup et l'AppImage embarquent désormais les modules standard que les extensions peuvent utiliser.
 ## 1.20.3
 
 - Signaler une erreur : accessible par l'icône insecte à côté de « Aide » ; anonymement (journaux nettoyés, aperçu modifiable) vers issue.passwright.eu ou via le formulaire GitHub prérempli ; désactivable dans l'administration.

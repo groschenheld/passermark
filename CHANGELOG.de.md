@@ -2,6 +2,18 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.0
+
+- Addons: Lösungen für einzelne Geräte, z. B. ein eigener Druckweg, Rollen direkt vom Gerät oder eine Kalibrierung je Papier; sie sind nicht Teil der Installation und werden nur dort installiert, wo man sie braucht. Neuer Reiter "Addons" am rechten Rand nach "Poster", auch über das Menü Plan & Poster und im Werkzeuge-Panel erreichbar.
+- Installation mit einem Klick: verfügbare Addons kommen aus dem Passermark-Repository auf GitHub, jede Datei wird gegen ihre Prüfsumme geprüft, ein Token oder Konto braucht es nicht. Updates prüft Passermark zusammen mit der Programm-Update-Prüfung, fragt einmal je neuer Version nach und aktualisiert auf Wunsch pro Addon automatisch; die Einstellungen bleiben dabei erhalten.
+- Weitere Quellen unter Addons -> "Quellen ...": GitHub-Repositories anderer Anbieter, mit einer Warnung, dass Addons Programmcode enthalten; jedes Addon wird nur aus der Quelle aktualisiert, aus der es kommt. Aus Datei installieren: jedes ZIP mit einem Addon-Ordner samt addon.json, auch mehrere Addons in einem ZIP; liegt keine Prüfsummen-Datei daneben, kommt zuerst ein Hinweis.
+- Entfernen ist restlos: Dateien, Einstellungen, Druckweg-Wahl und Protokoll; die Einstellungen lassen sich auf Wunsch behalten. Pro Addon gibt es Ein/Aus, Einstellungen und ein eigenes Protokoll (addon-<id>.log); ein fehlerhaftes Addon wird für die Sitzung abgeschaltet, Passermark läuft weiter.
+- Plan & Poster: ist für den gewählten Drucker ein Addon installiert, zeigt das Fenster eine Plakette neben dem Drucker; darüber wählst du den Druckweg (der des Addons oder "Wie eingestellt") und öffnest die Addon-Einstellungen. Ein Addon kann Rollen vom Gerät liefern und Vorgaben setzen, etwa die Lage; was du als eigenen Standard gespeichert hast, geht vor. Ohne Addon verhält sich alles wie in 1.20.3.
+- Direktdruck: Lehnt das Gerät die Rolle, die Papiersorte oder den Graustufen-Modus ab, bricht Passermark mit Meldung ab; vorher wurde der Auftrag trotzdem gesendet und blieb am Gerät hängen oder kam in Farbe.
+- Werkzeuge: neue Gruppe "Plan und Poster" mit "Rollen der Drucker" und "Addons".
+- Verwaltung: neuer Konfigurationsschlüssel addons; enabled schaltet Addons ganz ab, online nur die Abfrage bei GitHub, user_sources legt fest, ob Benutzer eigene Quellen eintragen dürfen, sources gibt Quellen für alle Benutzer vor; Addons für alle Benutzer gehören in den Verwaltungsordner unter addons/.
+- Kleineres: das RGB-Werkzeug heißt im Englischen überall einheitlich "Tidy up RGB".
+- Für Entwickler: docs/addons.md (Aufbau, addon.json, Schnittstelle API 1), docs/addon.schema.json (JSON-Schema für Editoren), tools/build_addon.py (packt ein Addon als ZIP mit .sha256) und tools/run_tests.sh (läuft auch über die Tests der Addons); Setup.exe und AppImage enthalten jetzt die Standardmodule, die Addons nutzen dürfen.
 ## 1.20.3
 
 - Fehler melden: über das Käfer-Symbol neben "Hilfe" erreichbar; anonym (Protokolle bereinigt, Vorschau editierbar) an issue.passwright.eu oder über das vorausgefüllte GitHub-Formular; in der Verwaltung abschaltbar.

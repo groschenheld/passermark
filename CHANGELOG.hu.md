@@ -5,6 +5,18 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.0
+
+- Bővítmények: egy-egy eszközre szabott megoldások, például saját nyomtatási út, tekercsek közvetlenül az eszköztől vagy papíronkénti kalibráció; nem részei a telepítésnek, csak ott települnek, ahol szükség van rájuk. Új "Bővítmények" fül jobbra a "Plakát" után, a terv és plakát menüből és az eszközök panelből is elérhető.
+- Telepítés egy kattintással: az elérhető bővítmények a Passermark GitHub-tárházából jönnek, minden fájl az ellenőrzőösszegével kerül ellenőrzésre, token vagy fiók nem kell. A frissítések a program frissítéskeresésével együtt néződnek, új verziónként egyszer rákérdezve, kérésre bővítményenként automatikusan frissülnek; a beállítások megmaradnak.
+- További források a Bővítmények -> "Források ..." alatt: más szállítók GitHub-tárházai, figyelmeztetéssel, hogy a bővítmények programkódot tartalmaznak; minden bővítmény csak abból a forrásból frissül, amelyből származik. Telepítés fájlból: bármilyen ZIP bővítménymappával és addon.jsonnal, egy ZIP-ben több bővítmény is; ha nincs mellette ellenőrzőösszeg-fájl, először egy figyelmeztetés jön.
+- Az eltávolítás teljes: fájlok, beállítások, nyomtatási út választása és napló; a beállítások kérésre megőrizhetők. Bővítményenként van be/ki, beállítások és saját napló (addon-<id>.log); a hibás bővítmény a munkamenetre kikapcsol, a Passermark tovább fut.
+- Terv és plakát: ha a választott nyomtatóhoz van bővítmény telepítve, az ablak jelvényt mutat a nyomtató mellett; ott választod a nyomtatási utat (a bővítményét vagy "ahogy beállítottad") és nyitod meg a bővítmény beállításait. Egy bővítmény adhatja az eszköz tekercseit és alapértékeket, például fektetést; a saját alapérteléked élvez elsőbbséget. Bővítmény nélkül minden úgy viselkedik, mint az 1.20.3-ban.
+- Közvetlen nyomtatás: ha az eszköz elutasítja a tekercset, a papírtípust vagy a szürkeárnyalatos módot, a Passermark üzenettel megszakít; korábban a feladat így is elment, és elakadt az eszközön vagy színesen jött ki.
+- Eszközök: új "terv és plakát" csoport a "nyomtatók tekercsei" és a "bővítmények" tétellel.
+- Adminisztráció: új konfigurációs kulcs addons; enabled teljesen kikapcsolja a bővítményeket, online csak a GitHub-lekérdezést, user_sources szabja meg, hogy a felhasználók adhatnak-e meg saját forrást, sources minden felhasználónak előír forrásokat; az összes felhasználó bővítményei az adminisztrációs mappába, az addons/ alá tartoznak.
+- Kisebb: az RGB-eszköz angolul mindenhol egységesen "Tidy up RGB".
+- Fejlesztőknek: docs/addons.md (felépítés, addon.json, API 1 csatoló), docs/addon.schema.json (JSON-séma a szerkesztőknek), tools/build_addon.py (bővítmény ZIP-ként .sha256-tel) és tools/run_tests.sh (a bővítmények tesztjein is végigmegy); a telepítő és az AppImage mostantól a szabványos modulokat is tartalmazza, amelyeket a bővítmények használhatnak.
 ## 1.20.3
 
 - Hiba bejelentése: a "Súgó" melletti bogár ikonon érhető el; névtelenül (naplók tisztítva, szerkeszthető előnézet) az issue.passwright.eu címre vagy az előre kitöltött GitHub-űrlapon; az adminisztrációban kikapcsolható.

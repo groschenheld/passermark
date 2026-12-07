@@ -199,6 +199,22 @@ def _check_updates(cfg: dict):
         raise ValueError("updates.channel muss stable oder test sein")
 
 
+def _check_addons(cfg: dict):
+    """Add-ons: {"enabled", "online", "user_sources": bool, "sources": [{"repo", "ref", "path"}]} (addons.py)."""
+    a = cfg.get("addons", {})
+    if not isinstance(a, dict) or set(a) - {"enabled", "online", "user_sources", "sources"}:
+        raise ValueError("addons ungültig")
+    for k in ("enabled", "online", "user_sources"):
+        if not isinstance(a.get(k, True), bool):
+            raise ValueError(f"addons.{k} muss bool sein")
+    srcs = a.get("sources", [])
+    if not isinstance(srcs, list) or len(srcs) > 20:
+        raise ValueError("addons.sources muss eine Liste sein")
+    for d in srcs:
+        if not isinstance(d, dict) or set(d) - {"repo", "ref", "path"} or not isinstance(d.get("repo"), str):
+            raise ValueError("addons.sources: Einträge {repo, ref, path}")
+
+
 def _check_bug_reports(cfg: dict):
     """Anonymous bug reports: {"enabled": bool, "url": "https://…"} (pdfdruck/bugreport.py)."""
     b = cfg.get("bug_reports", {})
@@ -396,6 +412,7 @@ def _validate(cfg, icc_dir: str, windows: bool):
         "materials",
         "updates",
         "bug_reports",
+        "addons",
     }
     extra = set(cfg) - allowed
     if extra:
@@ -404,6 +421,7 @@ def _validate(cfg, icc_dir: str, windows: bool):
     _check_print_log(cfg, windows)
     _check_updates(cfg)
     _check_bug_reports(cfg)
+    _check_addons(cfg)
     dp = cfg.get("default_printer", "")
     if dp and not _queue_ok(dp, windows):
         raise ValueError("default_printer ungültig")

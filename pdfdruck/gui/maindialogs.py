@@ -539,6 +539,12 @@ class MainDialogsMixin:
             planhistory.clear()
             self.statusBar().showMessage(tr("Verlauf aufgeräumt."), 5000)
 
+    def addons_dialog(self):
+        """Open the window *Addons* (add-ons for single devices)."""
+        from .addondialog import AddonsDialog
+
+        AddonsDialog(self).exec()
+
     def rolls_dialog(self):
         """Open the dialog with the rolls of the printers."""
         from .. import printers as _pr
