@@ -24,16 +24,17 @@ ROUTE_KEY = "epson-ipp"
 def rolls_for(api, printer: str):
     """Hook on_rolls: the rolls loaded in the Epson (None if the device cannot be asked – the core goes on)."""
     try:
-        uri = device.uri_for(api.device_uri(printer))
+        dev = api.device_uri(printer)
     except Exception as e:  # noqa: BLE001 – no address: the core's own roll detection takes over
         api.log("rolls: no address", printer=printer, error=repr(e))
         return None
-    if not uri:
-        return None
     try:
-        attrs = device.attributes(uri, force=True)
+        uri, attrs = device.reach(dev, force=True)
     except ipp.IppError as e:
-        api.log("rolls: device not reachable", uri=uri, error=str(e))
+        api.log("rolls: device not reachable", device=dev, error=str(e))
+        return None
+    if not uri:
+        api.log("rolls: no address", printer=printer, device=dev)
         return None
     found = device.rolls(attrs)
     device.remember(printer, found)
@@ -41,8 +42,9 @@ def rolls_for(api, printer: str):
         "rolls",
         uri=uri,
         model=str((attrs.get("printer-make-and-model") or [""])[0]),
-        rolls=[{k: r[k] for k in ("source", "width_mm", "media_type", "margins")} for r in found],
+        rolls=[{k: r[k] for k in ("source", "width_mm", "media_type", "margins", "margins_tb")} for r in found],
     )
+    remember_media(api, found)
     if not found:
         return None
     out = []
@@ -59,6 +61,26 @@ def rolls_for(api, printer: str):
             )
         )
     return out
+
+
+def remember_media(api, found: list) -> None:
+    """Keep every paper read on a roll as a (neutral) row of the calibration table, so the settings show it
+    after a restart too – the core only knows the papers of the rolls read in the running session."""
+    names = [r["media"] for r in found if r.get("media")]
+    try:
+        st = api.settings() or {}
+        table = st.get("table") if isinstance(st.get("table"), dict) else {}
+        new = [n for n in dict.fromkeys(names) if n not in table]
+        if not new:
+            return
+        table = dict(table)
+        for n in new:
+            table[n] = {}  # empty = all values at their default (0, unchanged)
+        st["table"] = table
+        api.save_settings(st)
+        api.log("papers remembered", media=new)
+    except Exception as e:  # noqa: BLE001 – remembering is a convenience; printing never depends on it
+        api.log("papers not remembered", error=repr(e))
 
 
 def plan_defaults(api, printer: str, kind: str):

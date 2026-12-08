@@ -8,6 +8,7 @@
  "Der Drucker ist gerade beschäftigt – der Auftrag wartet.": "The printer is busy – the job is waiting.",
  "Der Drucker lehnt Graustufen auf diesem Papier ab – nicht gedruckt.": "The printer refuses greyscale on this paper – not printed.",
  "Der Drucker lehnt die Einstellungen ab ({0}) – Rolle und Papiersorte am Gerät prüfen.": "The printer rejects the settings ({0}) – check roll and paper type at the device.",
+ "Der Drucker meldet für {0} oben/unten {1} mm Rand – dieser Streifen bleibt unbedruckt. Am Gerät unter Papiereinstellung „Ränder oben/unten“ 3 mm wählen.": "The printer reports a top/bottom margin of {1} mm for {0} – that strip stays blank. On the device, choose 3 mm under Paper Setting “Top/Bottom Margins”.",
  "Der Drucker war 30 Minuten lang beschäftigt – nicht gedruckt.": "The printer was busy for 30 minutes – not printed.",
  "Epson IPP (Zusatz)": "Epson IPP (add-on)",
  "Epson unter {0} nicht erreichbar: {1}": "Epson at {0} not reachable: {1}",

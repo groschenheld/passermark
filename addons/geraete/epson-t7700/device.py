@@ -22,6 +22,7 @@ import urllib.parse
 from . import ippclient as ipp
 
 PORT = 631
+PORT_ALT = 443  # the core's own roll query also tries ipps on 443 – some firmware answers only there
 PATH = "/ipp/print"
 USER_PAPER = "com.epson-usersetting"
 PWG_MIME = "image/pwg-raster"
@@ -45,6 +46,7 @@ JOB_STATES = {3: "pending", 4: "pending-held", 5: "processing", 6: "processing-s
 JOB_STATES.update({8: "aborted", 9: "completed"})
 
 _cache: dict = {}  # uri -> (time, attrs)
+_working: dict = {}  # first candidate uri -> the uri that answered last time
 _media_types: dict = {}  # (printer, source) -> media-type keyword (from the last roll query)
 
 
@@ -74,6 +76,39 @@ def uri_for(device: str) -> str:
         return d
     host = host_of(d)
     return f"ipps://{host}:{PORT}{PATH}" if host else ""
+
+
+def candidates(device: str) -> list:
+    """IPP addresses to try for a device address from the core: ipps on 631, then on 443. An ipp:// or ipps://
+    URI with a path is kept as it is (only that one)."""
+    first = uri_for(device)
+    if not first:
+        return []
+    d = (device or "").strip()
+    if re.match(r"^ipps?://", d, re.I) and urllib.parse.urlsplit(d).path not in ("", "/"):
+        return [first]
+    return [first, f"ipps://{host_of(d)}:{PORT_ALT}{PATH}"]
+
+
+def reach(device: str, force: bool = False) -> tuple:
+    """(uri, attributes) of the first candidate that answers; the one that worked is tried first next time.
+    Raises ipp.IppError with the errors of all candidates; ("", {}) if there is no address at all."""
+    cands = candidates(device)
+    if not cands:
+        return "", {}
+    known = _working.get(cands[0])
+    if known in cands:
+        cands = [known] + [c for c in cands if c != known]
+    errors = []
+    for uri in cands:
+        try:
+            attrs = attributes(uri, force=force)
+        except ipp.IppError as e:
+            errors.append(f"{uri}: {e}")
+            continue
+        _working[candidates(device)[0]] = uri
+        return uri, attrs
+    raise ipp.IppError("; ".join(errors))
 
 
 def attributes(uri: str, force: bool = False, timeout: float = 8.0) -> dict:
@@ -108,8 +143,9 @@ def paper_name(media_type: str, info: str = "") -> str:
 
 
 def rolls(attrs: dict) -> list:
-    """Loaded rolls from media-col-ready: [{"source", "width_mm", "media_type", "media", "margins", "weight"}],
-    sorted by source. Borderless duplicates are dropped; a roll that exists only borderless is kept."""
+    """Loaded rolls from media-col-ready: [{"source", "width_mm", "media_type", "media", "margins", "margins_tb",
+    "weight"}], sorted by source. ``margins`` is left/right, ``margins_tb`` top/bottom, in 1/100 mm.
+    Borderless duplicates are dropped; a roll that exists only borderless is kept."""
     by_src: dict = {}
     for col in attrs.get("media-col-ready", []) or []:
         if not isinstance(col, dict):
@@ -128,6 +164,7 @@ def rolls(attrs: dict) -> list:
             "media_type": str(_one(col, "media-type", "") or ""),
             "media": paper_name(str(_one(col, "media-type", "") or ""), str(_one(col, "media-info", "") or "")),
             "margins": margins,
+            "margins_tb": [int(_one(col, k, 0) or 0) for k in ("media-top-margin", "media-bottom-margin")],
             "weight": int(_one(col, "media-weight-metric", 0) or 0),
         }
         old = by_src.get(src)
