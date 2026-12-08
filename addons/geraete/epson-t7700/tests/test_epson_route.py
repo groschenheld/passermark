@@ -86,6 +86,62 @@ def test_rolls_from_device():
         fake.stop()
 
 
+def test_papers_are_remembered_for_the_settings():
+    """Papers read on the rolls become rows of the calibration table (kept after a restart); a row with values
+    is never touched, and nothing is saved again when nothing is new."""
+    fake = FakeEpson(
+        rolls=[media_col("roll-1", 914.0, "stationery"), media_col("roll-2", 914.0, "com.epson-premium-glossy")]
+    )
+    try:
+        api = _setup(fake, settings={"quality": "4", "table": {"Plain Paper": {"brightness": 12}}})
+        api.hooks["rolls"]("EPSON SC-T7700DPS Series")
+        st = api.settings()
+        assert st["quality"] == "4"
+        assert st["table"] == {"Plain Paper": {"brightness": 12}, "Premium Glossy": {}}, st
+        saves = [m for m, _d in api.logs if m == "papers remembered"]
+        api.hooks["rolls"]("EPSON SC-T7700DPS Series")
+        assert [m for m, _d in api.logs if m == "papers remembered"] == saves
+        assert route.calibration_of(api.settings(), "Premium Glossy")["brightness"] == 0
+    finally:
+        fake.stop()
+
+
+def test_second_port_when_631_does_not_answer():
+    """Address from the core: ipps on 631 first, then 443 (as the core's own query); the one that answered is
+    tried first next time. A full URI is used as it is."""
+    assert device.candidates("socket://10.1.2.3:9100") == [
+        "ipps://10.1.2.3:631/ipp/print",
+        "ipps://10.1.2.3:443/ipp/print",
+    ]
+    assert device.candidates("ipps://10.1.2.3:631/ipp/print") == ["ipps://10.1.2.3:631/ipp/print"]
+    assert device.candidates("") == []
+    asked = []
+
+    def fake_attributes(uri, force=False, timeout=8.0):
+        asked.append(uri)
+        if ":631/" in uri:
+            raise ipp.IppError("ConnectionRefusedError")
+        return {"printer-make-and-model": ["EPSON SC-T7700D Series"]}
+
+    real = device.attributes
+    device.attributes = fake_attributes
+    device._working.clear()
+    try:
+        uri, attrs = device.reach("10.1.2.3", force=True)
+        assert uri == "ipps://10.1.2.3:443/ipp/print" and attrs and len(asked) == 2
+        asked.clear()
+        assert device.reach("10.1.2.3")[0] == uri and asked == [uri]
+        device.attributes = lambda uri, force=False, timeout=8.0: (_ for _ in ()).throw(ipp.IppError("down"))
+        try:
+            device.reach("10.1.2.3")
+            raise AssertionError("no error")
+        except ipp.IppError as e:
+            assert ":631/" in str(e) and ":443/" in str(e)
+    finally:
+        device.attributes = real
+        device._working.clear()
+
+
 def test_rolls_unreachable_lets_core_go_on():
     """No device answers -> None (the core's own roll detection takes over)."""
     api = Api(device_uri="ipp://127.0.0.1:9/ipp/print")
@@ -186,6 +242,30 @@ def test_roll_not_loaded_or_changed():
         res = api.routes["epson-ipp"]["send"](_job(api, width=1117.6))
         assert not res["ok"] and "neu lesen" in res["message"]
         assert ipp.OP_PRINT_JOB not in fake.ops()
+    finally:
+        fake.stop()
+
+
+def test_wide_top_bottom_margin_warns():
+    """Device reports 15 mm top/bottom (menu „Ränder oben/unten“) -> warning, still printed; 3 mm -> no warning."""
+    col = media_col("roll-1", 914.0, "stationery")
+    col["media-top-margin"] = col["media-bottom-margin"] = 1500
+    fake = FakeEpson(rolls=[col])
+    try:
+        api = _setup(fake)
+        notes = api.routes["epson-ipp"]["check"](_job(api))
+        warn = [n for n in notes if n["level"] == "warning"]
+        assert warn and "15 mm" in warn[0]["text"] and "roll-1" in warn[0]["text"], notes
+        res = api.routes["epson-ipp"]["send"](_job(api))
+        assert res["ok"] and "15 mm" in res["message"], res
+        assert [d["margins_tb_mm"] for m, d in api.logs if m == "send"] == [15.0]
+    finally:
+        fake.stop()
+    fake = FakeEpson()
+    try:
+        api = _setup(fake)
+        notes = api.routes["epson-ipp"]["check"](_job(api))
+        assert not [n for n in notes if n["level"] == "warning"], notes
     finally:
         fake.stop()
 

@@ -13,4 +13,8 @@ Erste Version, braucht Passermark 1.21.0 (Zusatz-API 1). Am Gerät noch nicht be
 - Graustufen auf Papier ohne reines Schwarz: Druck mit allen Tinten (process-monochrome), mit Hinweis. Graustufen werden nie zum Farbdruck.
 - Drucker belegt: Der Auftrag wartet und wird alle 15 s neu gesendet, höchstens 30 Minuten lang.
 - Kalibrierung je Material: Helligkeit, Kontrast und Farbtemperatur je an einer Rolle gelesenem Papier, ab Werk neutral; Papierweiß und Schwarz bleiben; bei Graustufen keine Farbtemperatur; nur auf dem Druckweg des Zusatzes.
-- Jeder Schritt landet im Zusatz-Protokoll `zusatz-epson-t7700.log` (wenn Fehlerprotokolle an sind): Rollen, gesendete Attribute, Antworten des Druckers, Auftragszustand.
+- Jeder Schritt landet im Zusatz-Protokoll `addon-epson-t7700.log` (wenn Fehlerprotokolle an sind): Rollen, gesendete Attribute, Antworten des Druckers, Auftragszustand.
+- Rand oben/unten: Meldet das Gerät für die Rolle mehr als 5 mm (Menü „Ränder oben/unten“), warnt der Zusatz vor dem Druck. Laut Epson-Handbuch bleibt dieser Streifen sonst weiß. Der Wert steht bei jeder Rolle im Protokoll.
+- README: Geräteeinstellungen aus dem Epson-Handbuch (Ränder, Papiergröße Prüfen, Rollenwechsel, Fehlerhinweise, Längengenauigkeit, Autom. Drehen, Ziel wählen) und Ergänzungen der Testliste.
+- Kalibrierung: Jedes an einer Rolle gelesene Papier bleibt als Zeile in den Einstellungen, auch nach einem Neustart. Vorher kannte das Fenster nur die Papiere aus der laufenden Sitzung und blieb sonst leer.
+- Adresse: Antwortet das Gerät auf Port 631 nicht, versucht der Zusatz Port 443 (wie der Kern). Der Port, der geantwortet hat, kommt beim nächsten Mal zuerst. Fehlt die Adresse ganz, steht das jetzt im Protokoll.

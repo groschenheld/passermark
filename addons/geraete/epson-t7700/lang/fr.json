@@ -8,6 +8,7 @@
  "Der Drucker ist gerade beschäftigt – der Auftrag wartet.": "L'imprimante est occupée – le travail attend.",
  "Der Drucker lehnt Graustufen auf diesem Papier ab – nicht gedruckt.": "L'imprimante refuse les niveaux de gris sur ce papier – non imprimé.",
  "Der Drucker lehnt die Einstellungen ab ({0}) – Rolle und Papiersorte am Gerät prüfen.": "L'imprimante refuse les réglages ({0}) – vérifier le rouleau et le type de papier sur l'appareil.",
+ "Der Drucker meldet für {0} oben/unten {1} mm Rand – dieser Streifen bleibt unbedruckt. Am Gerät unter Papiereinstellung „Ränder oben/unten“ 3 mm wählen.": "L'imprimante indique une marge haut/bas de {1} mm pour {0} – cette bande reste blanche. Sur l'appareil, choisir 3 mm sous Réglage papier « Marges haut/bas ».",
  "Der Drucker war 30 Minuten lang beschäftigt – nicht gedruckt.": "L'imprimante a été occupée pendant 30 minutes – non imprimé.",
  "Epson IPP (Zusatz)": "Epson IPP (module)",
  "Epson unter {0} nicht erreichbar: {1}": "Epson à {0} injoignable : {1}",

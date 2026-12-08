@@ -29,6 +29,7 @@ from . import calib, device, pwgjob
 from . import ippclient as ipp
 
 MARGIN = 300  # 1/100 mm = 3 mm, all four sides
+PLAN_EDGE = 500  # 1/100 mm: plans carry 5 mm of white edge; a wider device margin cuts into the drawing
 BUSY_EVERY_S = 15
 BUSY_MAX_S = 30 * 60
 WATCH_S = 40
@@ -91,18 +92,18 @@ class Plan:
         except Exception as e:  # noqa: BLE001 – the core could not find the address: message below
             api.log("device_uri failed", printer=self.printer, error=repr(e))
             dev = ""
-        self.uri = device.uri_for(dev)
+        try:
+            self.uri, self.attrs = device.reach(dev, force=True)
+        except ipp.IppError as e:
+            first = device.uri_for(dev)
+            api.log("printer attributes failed", uri=first, error=str(e))
+            raise RouteFailed(tr("Epson unter {0} nicht erreichbar: {1}").format(first, e)) from e
         if not self.uri:
             raise RouteFailed(
                 tr("Keine Geräteadresse für „{0}“ gefunden – Adresse unter „Druckweg …“ eintragen.").format(
                     self.printer
                 )
             )
-        try:
-            self.attrs = device.attributes(self.uri, force=True)
-        except ipp.IppError as e:
-            api.log("printer attributes failed", uri=self.uri, error=str(e))
-            raise RouteFailed(tr("Epson unter {0} nicht erreichbar: {1}").format(self.uri, e)) from e
         if not device.takes_pwg(self.attrs):
             raise RouteFailed(tr("Das Gerät nimmt kein PWG-Raster an – dieser Druckweg geht hier nicht."))
         roll = _get(job, "roll")
@@ -122,6 +123,7 @@ class Plan:
                 )
             )
         self.media_type = r["media_type"]
+        self.edge_tb = max(r.get("margins_tb") or [0])
         self.media = str(_roll_value(roll, "media", "") or r["media"])
         self.gray = str(_get(job, "color", "color")) != "color"
         self.color_mode = "monochrome" if self.gray else "color"
@@ -167,6 +169,17 @@ class Plan:
         """Validate-Job (with the grey fallback). -> notices [(level, text)]; raises RouteFailed on a stop."""
         tr = self.api.tr
         out = []
+        if self.edge_tb > PLAN_EDGE:
+            # Epson manual (Druckbereich): the menu margins top/bottom win over the job and that strip stays white.
+            out.append(
+                (
+                    "warning",
+                    tr(
+                        "Der Drucker meldet für {0} oben/unten {1} mm Rand – dieser Streifen bleibt unbedruckt. "
+                        "Am Gerät unter Papiereinstellung „Ränder oben/unten“ 3 mm wählen."
+                    ).format(self.source, round(self.edge_tb / 100)),
+                )
+            )
         a = self._validate_once()
         bad = a.unsupported()
         if self.gray and "print-color-mode" in bad:
@@ -218,6 +231,7 @@ class Plan:
             "width_mm": self.width_mm,
             "media_type": self.media_type,
             "media": self.media,
+            "margins_tb_mm": self.edge_tb / 100,
             "color_mode": self.color_mode,
             "quality": self.quality,
             "dpi": self.dpi,
