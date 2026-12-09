@@ -13,4 +13,8 @@ First version, needs Passermark 1.21.0 (add-on API 1). Not yet confirmed at the 
 - Greyscale on paper without pure black: printed with all inks (process-monochrome), with a note. Greyscale never becomes a colour print.
 - Busy printer: the job waits and is sent again every 15 s, for at most 30 minutes.
 - Calibration per material: brightness, contrast and colour temperature per paper read on a roll, neutral out of the box; paper white and black stay; no colour temperature for greyscale; only on the add-on's print route.
-- Every step goes into the add-on log `zusatz-epson-t7700.log` (when error logs are on): rolls, attributes sent, answers of the printer, job state.
+- Every step goes into the add-on log `addon-epson-t7700.log` (when error logs are on): rolls, attributes sent, answers of the printer, job state.
+- Top/bottom margin: if the device reports more than 5 mm for the roll (menu "Ränder oben/unten"), the add-on warns before printing. According to the Epson manual that strip stays white otherwise. The value is logged for every roll.
+- README: device settings from the Epson manual (margins, paper size check, roll switching, error notices, length accuracy, auto rotate, select target) and additions to the test list.
+- Calibration: every paper read on a roll stays as a row in the settings, also after a restart. Before, the window only knew the papers of the running session and stayed empty otherwise.
+- Address: if the device does not answer on port 631, the add-on tries port 443 (as the core does). The port that answered is tried first next time. A missing address is now logged.

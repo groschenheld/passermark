@@ -8,6 +8,7 @@
  "Der Drucker ist gerade beschäftigt – der Auftrag wartet.": "A nyomtató éppen foglalt – a feladat vár.",
  "Der Drucker lehnt Graustufen auf diesem Papier ab – nicht gedruckt.": "A nyomtató ezen a papíron elutasítja a szürkeárnyalatot – nem nyomtatva.",
  "Der Drucker lehnt die Einstellungen ab ({0}) – Rolle und Papiersorte am Gerät prüfen.": "A nyomtató elutasítja a beállításokat ({0}) – ellenőrizd a tekercset és a papírtípust az eszközön.",
+ "Der Drucker meldet für {0} oben/unten {1} mm Rand – dieser Streifen bleibt unbedruckt. Am Gerät unter Papiereinstellung „Ränder oben/unten“ 3 mm wählen.": "A nyomtató {1} mm felső/alsó margót jelez ehhez: {0} – ez a sáv üres marad. A készüléken a Papírbeállításnál a „Felső/alsó margó” értékét állítsd 3 mm-re.",
  "Der Drucker war 30 Minuten lang beschäftigt – nicht gedruckt.": "A nyomtató 30 percig foglalt volt – nem nyomtatva.",
  "Epson IPP (Zusatz)": "Epson IPP (kiegészítő)",
  "Epson unter {0} nicht erreichbar: {1}": "Az Epson nem érhető el itt: {0}: {1}",

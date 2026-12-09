@@ -32,10 +32,11 @@ def core(name: str):
     if ROOT not in sys.path:
         sys.path.insert(0, ROOT)
     os.environ.setdefault("PASSERMARK_LANG", "de")
-    if "XDG_CONFIG_HOME" not in os.environ:
-        import tempfile
+    import tempfile
 
-        os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="pm-addon-cfg-")
+    for var in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "PDFDRUCK_CONFIG_DIR"):  # never the real settings
+        if var not in os.environ:
+            os.environ[var] = tempfile.mkdtemp(prefix="pm-addon-")
     return importlib.import_module("pdfdruck." + name)
 
 
