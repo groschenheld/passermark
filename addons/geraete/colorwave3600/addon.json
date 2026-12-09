@@ -1,0 +1,15 @@
+{
+  "format": "passermark-addon",
+  "api": 1,
+  "id": "colorwave3600",
+  "name": "Canon/Océ ColorWave 3600",
+  "version": "0.1.0",
+  "requires": "1.21.0",
+  "kind": "device",
+  "description": "Rollen per SNMP vom Gerät mit Grammatur – Pläne auf die 80-g-Rolle statt auf 160 g",
+  "match": {
+    "printer": ["*colorwave 3600*", "*colorwave3600*", "*cw3600*"],
+    "ipp_model": ["*colorwave 3600*", "*colorwave3600*"]
+  },
+  "entry": "addon.py"
+}

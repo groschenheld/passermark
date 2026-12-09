@@ -1,0 +1,17 @@
+# Changes – add-on Canon/Océ ColorWave 3600
+
+**English** · [Deutsch](CHANGELOG.de.md)
+
+## 0.1.0
+
+First version, needs Passermark 1.21.0 (add-on API 1). Not confirmed at the device yet, only tested against a
+simulated device.
+
+- Rolls are read from the device over SNMP (Printer MIB, input table per RFC 3805): width, remaining length, paper,
+  grammage. SNMP v2c, otherwise v1. If the device does not answer, Passermark reads the rolls as before.
+- Grammage in this order: from the device, from the table “Grammage per paper”, from the paper name
+  (“80 g”, “160 g/m²”). With it, plans go to 80 g instead of 160 g when two 914 mm rolls are loaded.
+- Settings: SNMP community and grammage per paper. Every paper read stays as a row, also after a restart.
+- Log `addon-colorwave3600.log`: raw rows of the device, rolls read with the origin of the grammage, same widths
+  without grammage.
+- Printing, colour and quality stay with the core.
