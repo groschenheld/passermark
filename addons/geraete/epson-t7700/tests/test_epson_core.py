@@ -92,6 +92,23 @@ def test_rolls_through_the_core():
         fake.stop()
 
 
+def test_plan_dialog_query_asks_the_add_on():
+    """The plan dialog's background query (rolls.query_device, once the core has it) gets the add-on rolls, so the
+    calibration knows the papers. Without query_device (core 1.21.0) the dialog bypasses add-ons: skipped here."""
+    rolls = core("rolls")
+    if not hasattr(rolls, "query_device"):
+        print("skipped: core without rolls.query_device")
+        return
+    fake = FakeEpson(rolls=[media_col("roll-1", 914.0, "com.epson-premium-glossy")])
+    try:
+        _m, lo = _loaded(fake.start())
+        st = rolls.query_device(PRINTER, "127.0.0.1", force=True)
+        assert st.origin == "addon" and [r.media for r in st.rolls] == ["Premium Glossy"], st
+        assert "Premium Glossy" in lo.media
+    finally:
+        fake.stop()
+
+
 def test_print_route_through_the_core():
     """run_route: check (Validate-Job), then send – printed, job number of the device."""
     fake = FakeEpson()

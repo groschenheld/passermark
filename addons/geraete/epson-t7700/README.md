@@ -10,7 +10,7 @@ This add-on prints plans and posters straight to the Epson over IPP, without a p
 
 | Hook | Effect |
 |---|---|
-| `on_rolls` | Rolls read from the device over IPP (`ipps://<address>:631/ipp/print`; if nothing answers there, port 443 as in the core): width, paper, grammage. Every paper read is kept as a row of the calibration, also across a restart. If the device does not answer, Passermark reads the rolls as before. |
+| `on_rolls` | Rolls read from the device over IPP: first an IPP port named in the address itself (machine fleet in ports mode, 6310 …), then `ipps` on 631 and 443 as in the core, last plain `ipp` on 631 (machine fleet with its own IP). Ports of socket and LPD queues (9100, 515) are never asked. Read are width, paper, grammage. Every paper read is kept as a row of the calibration, also across a restart. If the device does not answer, Passermark reads the rolls as before. |
 | `on_plan_defaults` | Plans: short side across the roll (`rotate: short`). If the plan does not fit that way, the core rotates it as usual. This is only a default: the "Lage" (orientation) setting in the dialog still applies, and a saved setting takes precedence. |
 | `add_route` "Epson IPP (add-on)" | Own print route next to driver, IPP, LPR and 9100. Chosen under "Print route …". |
 | `add_settings` | Quality (high/normal) and calibration per material. |
@@ -59,7 +59,11 @@ Every material read on a roll gets a row with brightness, contrast and colour te
 - Greyscale jobs only get brightness and contrast. Colour temperature would tint the grey and is not applied there.
 - The calibration only works on the "Epson IPP (add-on)" route. Over the Windows driver, LPR and 9100, Passermark prints unchanged as before.
 
-The rows appear once the rolls have been read through the add-on (plan dialog → "Read rolls again"). If the list stays empty, the add-on did not reach the device: Addons → Epson → "Protokoll" (the log; the core has no English label for it yet) shows why (`rolls: device not reachable` with address and error).
+The rows appear once the add-on has seen a paper: when reading the rolls, or at the latest on the first print over "Epson IPP (add-on)" ("Check" is enough).
+- "Read rolls again" in the plan dialog only asks the add-on from Passermark 1.21.1 on. With 1.21.0 the list only fills on printing.
+- If the rolls show "(IPP)" instead of "vom Gerät (Addon)" (from the device, add-on), the core read them itself because the add-on did not reach the device.
+- The calibration always applies anyway: on printing, the add-on takes the paper name from the device. When the core reads the rolls itself, the paper is called "stationery" there instead of "Plain Paper".
+- If the list stays empty even after a print, the add-on did not reach the device. Addons → Epson → "Protokoll" (the log; the core has no English label for it yet) shows why (`rolls: device not reachable` with address and error).
 
 The material name comes from the device, e.g. "Plain Paper", "Premium Glossy" or the name of a user paper. It is deliberately not translated, because it is also the key of the calibration row.
 

@@ -44,7 +44,7 @@ def rolls_for(api, printer: str):
         model=str((attrs.get("printer-make-and-model") or [""])[0]),
         rolls=[{k: r[k] for k in ("source", "width_mm", "media_type", "margins", "margins_tb")} for r in found],
     )
-    remember_media(api, found)
+    device.remember_media(api, [r["media"] for r in found])
     if not found:
         return None
     out = []
@@ -61,26 +61,6 @@ def rolls_for(api, printer: str):
             )
         )
     return out
-
-
-def remember_media(api, found: list) -> None:
-    """Keep every paper read on a roll as a (neutral) row of the calibration table, so the settings show it
-    after a restart too – the core only knows the papers of the rolls read in the running session."""
-    names = [r["media"] for r in found if r.get("media")]
-    try:
-        st = api.settings() or {}
-        table = st.get("table") if isinstance(st.get("table"), dict) else {}
-        new = [n for n in dict.fromkeys(names) if n not in table]
-        if not new:
-            return
-        table = dict(table)
-        for n in new:
-            table[n] = {}  # empty = all values at their default (0, unchanged)
-        st["table"] = table
-        api.save_settings(st)
-        api.log("papers remembered", media=new)
-    except Exception as e:  # noqa: BLE001 – remembering is a convenience; printing never depends on it
-        api.log("papers not remembered", error=repr(e))
 
 
 def plan_defaults(api, printer: str, kind: str):
