@@ -10,7 +10,7 @@ Dieser Zusatz druckt Pläne und Poster direkt per IPP auf den Epson, ohne Drucke
 
 | Haken | Wirkung |
 |---|---|
-| `on_rolls` | Rollen per IPP vom Gerät (`ipps://<Adresse>:631/ipp/print`, antwortet dort nichts, auf Port 443 wie beim Kern): Breite, Papier, Grammatur. Jedes gelesene Papier merkt sich der Zusatz als Zeile der Kalibrierung, auch über einen Neustart. Antwortet das Gerät nicht, liest Passermark die Rollen wie bisher. |
+| `on_rolls` | Rollen per IPP vom Gerät: zuerst ein IPP-Port aus der Adresse selbst (Maschinen-Flotte im Ports-Modus, 6310 …), dann `ipps` auf 631 und 443 wie beim Kern, zuletzt unverschlüsseltes `ipp` auf 631 (Maschinen-Flotte mit eigener IP). Ports von Socket- und LPD-Warteschlangen (9100, 515) werden nie gefragt. Gelesen werden Breite, Papier, Grammatur. Jedes gelesene Papier merkt sich der Zusatz als Zeile der Kalibrierung, auch über einen Neustart. Antwortet das Gerät nicht, liest Passermark die Rollen wie bisher. |
 | `on_plan_defaults` | Pläne: kurze Kante quer zur Rolle (`rotate: short`). Passt der Plan so nicht, dreht der Kern wie gewohnt. Das ist nur eine Vorgabe: Die Einstellung „Lage“ im Dialog gilt weiter, eine gespeicherte Einstellung geht vor. |
 | `add_route` „Epson IPP (Zusatz)“ | Eigener Druckweg neben Treiber, IPP, LPR und 9100. Wählen unter „Druckweg …“. |
 | `add_settings` | Qualität (Hoch/Normal) und Kalibrierung je Material. |
@@ -59,7 +59,11 @@ Für jedes Material, das an einer Rolle gelesen wurde, gibt es eine Zeile mit He
 - Bei Graustufen wirken nur Helligkeit und Kontrast. Die Farbtemperatur würde Grau einfärben und wird dort nicht angewandt.
 - Die Kalibrierung wirkt nur auf dem Druckweg „Epson IPP (Zusatz)“. Über den Windows-Treiber, LPR und 9100 druckt Passermark unverändert wie bisher.
 
-Die Zeilen erscheinen, sobald die Rollen einmal über den Zusatz gelesen wurden (Plandialog → „Rollen neu lesen“). Bleibt die Liste leer, hat der Zusatz das Gerät nicht erreicht: Addons → Epson → „Protokoll“ zeigt, warum (`rolls: device not reachable` mit Adresse und Fehler).
+Die Zeilen erscheinen, sobald der Zusatz ein Papier gesehen hat: beim Lesen der Rollen oder spätestens beim ersten Druck über „Epson IPP (Zusatz)“ (auch „Prüfen“ reicht).
+- „Rollen neu lesen“ im Plandialog fragt den Zusatz erst ab Passermark 1.21.1. Mit 1.21.0 füllt sich die Liste erst beim Druck.
+- Steht bei den Rollen „(IPP)“ statt „vom Gerät (Addon)“, hat der Kern selbst gelesen, weil der Zusatz das Gerät nicht erreicht hat.
+- Die Kalibrierung greift trotzdem immer: Der Zusatz nimmt den Papiernamen beim Druck vom Gerät. Liest der Kern selbst, heißt das Papier dort sonst „stationery“ statt „Plain Paper“.
+- Bleibt die Liste auch nach einem Druck leer, hat der Zusatz das Gerät nicht erreicht. Addons → Epson → „Protokoll“ zeigt, warum (`rolls: device not reachable` mit Adresse und Fehler).
 
 Der Materialname kommt vom Gerät, zum Beispiel „Plain Paper“, „Premium Glossy“ oder der Name eines Benutzerpapiers. Er wird absichtlich nicht übersetzt, weil er auch der Schlüssel der Kalibrierzeile ist.
 

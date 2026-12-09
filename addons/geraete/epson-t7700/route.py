@@ -124,7 +124,11 @@ class Plan:
             )
         self.media_type = r["media_type"]
         self.edge_tb = max(r.get("margins_tb") or [0])
-        self.media = str(_roll_value(roll, "media", "") or r["media"])
+        # The calibration key is always the device's paper name as the add-on reads it: rolls read by the core
+        # itself carry the raw media-type ("stationery") instead of "Plain Paper".
+        self.media = r["media"]
+        self.roll_media = str(_roll_value(roll, "media", "") or "")
+        device.remember_media(api, [self.media])
         self.gray = str(_get(job, "color", "color")) != "color"
         self.color_mode = "monochrome" if self.gray else "color"
         self.kind = str(_get(job, "kind", "plan") or "plan")
@@ -231,6 +235,7 @@ class Plan:
             "width_mm": self.width_mm,
             "media_type": self.media_type,
             "media": self.media,
+            "roll_media": self.roll_media,
             "margins_tb_mm": self.edge_tb / 100,
             "color_mode": self.color_mode,
             "quality": self.quality,

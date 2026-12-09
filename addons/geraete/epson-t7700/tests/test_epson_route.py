@@ -107,12 +107,12 @@ def test_papers_are_remembered_for_the_settings():
 
 
 def test_second_port_when_631_does_not_answer():
-    """Address from the core: ipps on 631 first, then 443 (as the core's own query); the one that answered is
-    tried first next time. A full URI is used as it is."""
-    assert device.candidates("socket://10.1.2.3:9100") == [
-        "ipps://10.1.2.3:631/ipp/print",
-        "ipps://10.1.2.3:443/ipp/print",
-    ]
+    """Address from the core: ipps on 631 first, then 443 (as the core's own query), then plain ipp on 631; the
+    one that answered is tried first next time. A full URI is used as it is."""
+    base = ["ipps://10.1.2.3:631/ipp/print", "ipps://10.1.2.3:443/ipp/print", "ipp://10.1.2.3:631/ipp/print"]
+    assert device.candidates("socket://10.1.2.3:9100") == base
+    assert device.candidates("lpd://10.1.2.3/queue") == base
+    assert device.candidates("10.1.2.3") == base
     assert device.candidates("ipps://10.1.2.3:631/ipp/print") == ["ipps://10.1.2.3:631/ipp/print"]
     assert device.candidates("") == []
     asked = []
@@ -140,6 +140,48 @@ def test_second_port_when_631_does_not_answer():
     finally:
         device.attributes = real
         device._working.clear()
+
+
+def test_port_named_in_the_address_comes_first_raw_ports_never():
+    """Machine fleet in ports mode: the IPP port in the address (6310 …) is tried first, as plain ipp unless the
+    address says ipps. Ports of socket/LPD queues and the raw ports are never asked (IPP there prints as text)."""
+    assert device.candidates("10.1.2.3:6310")[0] == "ipp://10.1.2.3:6310/ipp/print"
+    assert device.candidates("ipp://10.1.2.3:6311")[0] == "ipp://10.1.2.3:6311/ipp/print"
+    assert device.candidates("ipps://10.1.2.3:8443")[0] == "ipps://10.1.2.3:8443/ipp/print"
+    assert len(device.candidates("10.1.2.3:631")) == 3  # no double entry
+    for raw in ("10.1.2.3:9100", "socket://10.1.2.3:9100", "lpd://10.1.2.3:515/q", "10.1.2.3:515", "socket://h:6310"):
+        cands = device.candidates(raw)
+        assert len(cands) == 3 and not any(":9100" in c or ":515" in c or ":6310" in c for c in cands), cands
+
+
+def test_fleet_plain_ipp_behind_a_socket_queue():
+    """The queue is set up as socket:// (or LPD), the device speaks only plain ipp (machine fleet): the rolls are
+    read over the ipp fallback, the papers are remembered, and the print goes the same way. The log names every
+    address tried when nothing answers."""
+    fake = FakeEpson(rolls=[media_col("roll-1", 914.0, "com.epson-premium-glossy")])
+    old = device.PORT, device.PORT_ALT, device.REACH_TIMEOUT_S
+    try:
+        port = int(fake.start().split(":")[2].split("/")[0])
+        device.PORT, device.PORT_ALT, device.REACH_TIMEOUT_S = port, 9, 2.0  # 9: nothing listens there
+        api = Api(device_uri="socket://127.0.0.1:9100")
+        addon.register(api)
+        device._cache.clear()
+        device._working.clear()
+        rolls = api.hooks["rolls"]("EPSON SC-T7700DPS Series")
+        assert [(r.device, r.media) for r in rolls] == [("roll-1", "Premium Glossy")]
+        assert [d["media"] for m, d in api.logs if m == "papers remembered"] == [["Premium Glossy"]]
+        res = api.routes["epson-ipp"]["send"](_job(api, media="com.epson-premium-glossy"))
+        assert res["ok"], res
+        assert [d["uri"] for m, d in api.logs if m == "send"] == [f"ipp://127.0.0.1:{port}/ipp/print"]
+        fake.stop()
+        device._cache.clear()
+        assert api.hooks["rolls"]("EPSON SC-T7700DPS Series") is None
+        err = [d["error"] for m, d in api.logs if m == "rolls: device not reachable"][-1]
+        assert f"ipps://127.0.0.1:{port}/" in err and ":9/" in err and f"ipp://127.0.0.1:{port}/" in err, err
+    finally:
+        device.PORT, device.PORT_ALT, device.REACH_TIMEOUT_S = old
+        device._working.clear()
+        fake.stop()
 
 
 def test_rolls_unreachable_lets_core_go_on():
@@ -313,6 +355,26 @@ def test_calibration_per_material_and_quality():
         assert (img[int(250 / 25.4 * 600)] == 255).all()
         logged = [d for m, d in api.logs if m == "send"]
         assert logged and logged[0]["calibration"]["brightness"] == 40
+    finally:
+        fake.stop()
+
+
+def test_calibration_key_is_the_device_paper_name():
+    """Rolls read by the core itself carry the raw media type ("stationery"): the calibration row "Plain Paper"
+    still applies, and the paper is remembered as a row before the print."""
+    st = {"table": {"Plain Paper": {"brightness": 40}}}
+    fake = FakeEpson(
+        rolls=[media_col("roll-1", 914.0, "stationery"), media_col("roll-2", 914.0, "com.epson-premium-glossy")]
+    )
+    try:
+        api = _setup(fake, settings=st)
+        res = api.routes["epson-ipp"]["send"](_job(api, color="color", media="stationery"))
+        assert res["ok"], res
+        logged = [d for m, d in api.logs if m == "send"]
+        assert logged[0]["media"] == "Plain Paper" and logged[0]["roll_media"] == "stationery"
+        assert logged[0]["calibration"]["brightness"] == 40
+        api.routes["epson-ipp"]["check"](_job(api, source="roll-2", media="com.epson-premium-glossy"))
+        assert set(api.settings()["table"]) == {"Plain Paper", "Premium Glossy"}
     finally:
         fake.stop()
 

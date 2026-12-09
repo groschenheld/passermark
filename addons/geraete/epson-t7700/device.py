@@ -6,7 +6,8 @@
 """The Epson on the network: its IPP address, what it reports (rolls, formats, state) and job states.
 
 Facts found at the device (Epson print program, Nov./Dec. 2026):
-  * IPP 2.0 over TLS: ipps://<address>:631/ipp/print, self-signed certificate.
+  * IPP 2.0 over TLS: ipps://<address>:631/ipp/print, self-signed certificate. The machine fleet (virtual
+    printers for tests) speaks plain ipp only: on 631 with its own IP, on 6310 and up in ports mode.
   * Rolls are media-source roll-1, roll-2 …; media-col-ready lists a roll once with margins and possibly once
     more without (borderless) – the entry with margins counts.
   * Media types are Epson keywords (com.epson-…, stationery). The user paper com.epson-usersetting must never be
@@ -23,6 +24,8 @@ from . import ippclient as ipp
 
 PORT = 631
 PORT_ALT = 443  # the core's own roll query also tries ipps on 443 – some firmware answers only there
+RAW_PORTS = (515, 9100, 9101, 9102, 9103)  # LPD and raw printing: never send IPP there (it prints as text)
+REACH_TIMEOUT_S = 5.0  # per address tried
 PATH = "/ipp/print"
 USER_PAPER = "com.epson-usersetting"
 PWG_MIME = "image/pwg-raster"
@@ -78,21 +81,48 @@ def uri_for(device: str) -> str:
     return f"ipps://{host}:{PORT}{PATH}" if host else ""
 
 
+def _given_port(device: str) -> tuple:
+    """(scheme, port) of an address that names an IPP port itself ("h:6310", "ipp://h:6310", "ipps://h:8443"),
+    else ("", 0). Ports of socket:// and lpd:// queues and the raw/LPD ports never count: an IPP request sent
+    there would be printed as text."""
+    d = (device or "").strip()
+    scheme = d.split("://", 1)[0].lower() if "://" in d else ""
+    if scheme not in ("", "ipp", "ipps", "http", "https"):
+        return "", 0
+    try:
+        port = urllib.parse.urlsplit(d if scheme else "x://" + d).port
+    except ValueError:
+        return "", 0
+    if not port or port in RAW_PORTS:
+        return "", 0
+    return ("ipps" if scheme in ("ipps", "https") else "ipp"), port
+
+
 def candidates(device: str) -> list:
-    """IPP addresses to try for a device address from the core: ipps on 631, then on 443. An ipp:// or ipps://
-    URI with a path is kept as it is (only that one)."""
+    """IPP addresses to try for a device address from the core, in this order:
+      1. an IPP port named in the address itself (machine fleet in ports mode: 6310 and up);
+      2. ipps on 631, then on 443 (real Epson, as the core's own query);
+      3. plain ipp on 631 (machine fleet with its own IP – it offers no TLS; a real Epson answers there too).
+    An ipp:// or ipps:// URI with a path is kept as it is (only that one)."""
     first = uri_for(device)
     if not first:
         return []
     d = (device or "").strip()
     if re.match(r"^ipps?://", d, re.I) and urllib.parse.urlsplit(d).path not in ("", "/"):
         return [first]
-    return [first, f"ipps://{host_of(d)}:{PORT_ALT}{PATH}"]
+    host = host_of(d)
+    out = []
+    scheme, port = _given_port(d)
+    if port:
+        out.append(f"{scheme}://{host}:{port}{PATH}")
+    out += [first, f"ipps://{host}:{PORT_ALT}{PATH}", f"ipp://{host}:{PORT}{PATH}"]
+    return list(dict.fromkeys(out))
 
 
 def reach(device: str, force: bool = False) -> tuple:
     """(uri, attributes) of the first candidate that answers; the one that worked is tried first next time.
-    Raises ipp.IppError with the errors of all candidates; ("", {}) if there is no address at all."""
+    Raises ipp.IppError with the errors of all candidates (the log shows every address tried); ("", {}) if
+    there is no address at all."""
     cands = candidates(device)
     if not cands:
         return "", {}
@@ -102,7 +132,7 @@ def reach(device: str, force: bool = False) -> tuple:
     errors = []
     for uri in cands:
         try:
-            attrs = attributes(uri, force=force)
+            attrs = attributes(uri, force=force, timeout=REACH_TIMEOUT_S)
         except ipp.IppError as e:
             errors.append(f"{uri}: {e}")
             continue
@@ -237,3 +267,24 @@ def job_state(uri: str, job_id: int, timeout: float = 8.0) -> dict:
             a.first("job", "job-state-message", "") or a.first("job", "job-printer-state-message", "") or ""
         ),
     }
+
+
+def remember_media(api, names: list) -> None:
+    """Keep every paper read on a roll as a (neutral) row of the calibration table, so the settings show it
+    after a restart too – the core only knows the papers of the rolls read in the running session, and its plan
+    dialog (1.21) reads the rolls without asking the add-ons. Called from on_rolls and before every print."""
+    names = [n for n in names if n]
+    try:
+        st = api.settings() or {}
+        table = st.get("table") if isinstance(st.get("table"), dict) else {}
+        new = [n for n in dict.fromkeys(names) if n not in table]
+        if not new:
+            return
+        table = dict(table)
+        for n in new:
+            table[n] = {}  # empty = all values at their default (0, unchanged)
+        st["table"] = table
+        api.save_settings(st)
+        api.log("papers remembered", media=new)
+    except Exception as e:  # noqa: BLE001 – remembering is a convenience; printing never depends on it
+        api.log("papers not remembered", error=repr(e))
