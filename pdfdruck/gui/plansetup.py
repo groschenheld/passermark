@@ -226,10 +226,8 @@ class RollsDialog(QDialog):
             return
         self.btn_query.setEnabled(False)
         self.lbl_dev.setText(tr("Frage {0} ab …").format(host))
-        from .. import roland
-
-        fn = rl.query_roland if roland.is_roland(self.printer, rl.model_of(self.printer)) else None
-        self._q = start_query(host, self._queried, "", fn)
+        printer = self.printer
+        self._q = start_query(host, self._queried, "", lambda h: rl.live(printer, h))
 
     def _probe(self):
         host = self._save_host()
