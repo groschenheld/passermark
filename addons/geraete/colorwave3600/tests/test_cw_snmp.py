@@ -47,14 +47,14 @@ def test_rolls_with_weight_from_the_name():
         assert e["host"] == "127.0.0.1" and e["device"] == "Oce ColorWave 3600"
         assert len(e["raw"]) == 4 and e["raw"][0]["media_name"] == "Papier 160 g" and e["raw"][0]["weight"] == -2
         assert [r["weight_from"] for r in e["rolls"]] == ["name"] * 4
-        assert "rolls: same width without grammage – the core takes the first roll" not in api.messages()
+        assert "rolls: same width, grammage missing or equal – the core takes the first roll" not in api.messages()
         assert all(n.startswith(("1.3.6.1.2.1.1.1.0", "1.3.6.1.2.1.43.8.2.1")) for _v, _p, n in fake.requests)
     finally:
         fake.stop()
 
 
 def test_weight_from_the_device_and_from_the_table():
-    """Column 20 when the device reports it; otherwise the user's table per paper."""
+    """Column 20 when the device reports it and the user entered nothing; the user's table per paper first."""
     rows = [roll_row(1, 914, "Heavy", weight=160), roll_row(2, 914, "Standard"), roll_row(3, 841, "Standard")]
     fake = FakeColorWave(table(rows))
     try:
@@ -62,6 +62,26 @@ def test_weight_from_the_device_and_from_the_table():
         rolls = api.hooks["rolls"]("Colorwave 3600-PS")
         assert [r.weight for r in rolls] == [160, 80, 80]
         assert [r["weight_from"] for r in api.entry("rolls")["rolls"]] == ["device", "setting", "setting"]
+    finally:
+        fake.stop()
+
+
+def test_table_beats_one_value_for_all_papers():
+    """The device reports the same grammage for every paper: the user's entries decide, the plan roll is known."""
+    rows = [roll_row(1, 914, "Papier schwer", weight=80), roll_row(2, 914, "Papier", weight=80)]
+    fake = FakeColorWave(table(rows))
+    try:
+        api = _with(fake)
+        api.hooks["rolls"]("Colorwave 3600-PS")
+        assert api.entry("rolls: same width, grammage missing or equal – the core takes the first roll")["widths"] == [
+            914.0
+        ]
+        api = Api("lpd://127.0.0.1/lp", {"table": {"Papier schwer": {"weight": 160}, "Papier": {"weight": 80}}})
+        addon.register(api)
+        rolls = api.hooks["rolls"]("Colorwave 3600-PS")
+        assert [r.weight for r in rolls] == [160, 80]
+        assert [r["weight_from"] for r in api.entry("rolls")["rolls"]] == ["setting", "setting"]
+        assert "rolls: same width, grammage missing or equal – the core takes the first roll" not in api.messages()
     finally:
         fake.stop()
 
@@ -75,7 +95,9 @@ def test_unknown_twins_are_logged_and_papers_remembered():
         api = _with(fake, {"community": "public"})
         rolls = api.hooks["rolls"]("Colorwave 3600-PS")
         assert [r.weight for r in rolls] == [0, 0, 0]
-        assert api.entry("rolls: same width without grammage – the core takes the first roll")["widths"] == [914.0]
+        assert api.entry("rolls: same width, grammage missing or equal – the core takes the first roll")["widths"] == [
+            914.0
+        ]
         assert api.settings()["table"] == {"Standard": {}, "Bond": {}}
         assert api.settings()["community"] == "public"
         api.hooks["rolls"]("Colorwave 3600-PS")

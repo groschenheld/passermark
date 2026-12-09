@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](README.de.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
 
-Version 0.1.0 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
+Version 0.1.1 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
 
 This add-on reads the rolls of the ColorWave 3600 itself over SNMP and gives every roll its grammage. With two rolls
 of the same width loaded (914 mm 160 g and 914 mm 80 g), a plan then goes to the 80 g roll instead of the first
@@ -22,13 +22,14 @@ Margins, roll choice and rotation stay with the core.
 
 In this order:
 
-1. **From the device**, column 20 of the input table (`prtInputMediaWeight`).
-2. **From the table “Grammage per paper”** in the add-on's settings. Every paper read on a roll once is a row there,
-   also after a restart. 0 means automatic.
+1. **From the table “Grammage per paper”** in the add-on's settings. Every paper read on a roll once is a row there,
+   also after a restart. 0 means automatic. Your entry comes first, because the device may report the same value for
+   every paper.
+2. **From the device**, column 20 of the input table (`prtInputMediaWeight`).
 3. **From the paper name**, if it holds a number with “g”: “Papier 80 g”, “Bond 80gsm”, “160 g/m²”.
 
-If two rolls of the same width have no grammage, the core still takes the first roll. The log says so (“same width
-without grammage”). Remedy: enter the grammage for that paper in the table.
+If two rolls of the same width have no grammage or the same one, the core still takes the first roll. The log says
+so (“same width, grammage missing or equal”). Remedy: enter the grammage for that paper in the table.
 
 The table is keyed by the paper name, not by the roll number. When a paper moves to another roll, the grammage is
 still right.
@@ -54,9 +55,9 @@ elsewhere, for example the device not following the driver's roll choice. The lo
 
 - the device description (`sysDescr`);
 - all raw rows of the input table as the device reports them;
-- the rolls read from them, with `weight_from` (`device`, `setting`, `name` or empty).
+- the rolls read from them, with `weight_from` (`setting`, `device`, `name` or empty).
 
-Also: missing address, no SNMP answer, same widths without grammage.
+Also: missing address, no SNMP answer, same widths with a missing or equal grammage.
 
 ## Which printers the add-on fits
 

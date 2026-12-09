@@ -9,8 +9,10 @@ What is known about the device (settings summary of the device, Dec. 2026):
   * no IPP and no port 9100 – LPR is on, so Passermark can read the rolls only over SNMP (Printer MIB);
   * typical rolls: 914 mm 160 g, 914 mm 80 g, 841 mm 80 g, 594 mm 80 g – they change several times a day.
 Not known yet: whether the device reports the grammage (prtInputMediaWeight, column 20) and how it names its media.
-Therefore the grammage is taken, in this order, from column 20, from the user's table per paper (settings of the
-add-on) or from a number with "g" in the media name ("Papier 80 g", "Bond 80gsm", "160 g/m²").
+Therefore the grammage is taken, in this order, from the user's table per paper (settings of the add-on), from
+column 20 or from a number with "g" in the media name ("Papier 80 g", "Bond 80gsm", "160 g/m²"). The user's entry
+comes first: the device may report one value for every paper (Hias, 09.12.2026: plans over 841 mm still on 160 g,
+cause not known yet).
 """
 
 from __future__ import annotations
@@ -84,7 +86,7 @@ def roll_of(raw: dict, table: dict | None = None) -> dict | None:
     """One row of the input table -> roll dict (None if it is no roll or has no width).
 
     Keys: source (name of the source at the device, for the driver slot), label, width_mm, media, weight,
-    weight_from ("device" | "setting" | "name" | ""), remaining_m, empty.
+    weight_from ("setting" | "device" | "name" | ""), remaining_m, empty.
     ``table``: the user's grammage per paper, {media: {"weight": g}}.
     """
     f = DIM_MM.get(raw.get("dimunit"))
@@ -99,10 +101,7 @@ def roll_of(raw: dict, table: dict | None = None) -> dict | None:
     media = media_name or media_type
     idx = str(raw.get("index", "")).split(".")[-1]
     weight, source = 0, ""
-    w = _int(raw.get("weight"))
-    if w and WEIGHT_MIN <= w <= WEIGHT_MAX:
-        weight, source = w, "device"
-    if not weight and media and isinstance(table, dict):
+    if media and isinstance(table, dict):  # the user's entry wins: the device may report one value for all papers
         entry = table.get(media)
         try:
             w = int((entry or {}).get("weight") or 0) if isinstance(entry, dict) else 0
@@ -110,6 +109,9 @@ def roll_of(raw: dict, table: dict | None = None) -> dict | None:
             w = 0
         if WEIGHT_MIN <= w <= WEIGHT_MAX:
             weight, source = w, "setting"
+    w = _int(raw.get("weight"))
+    if not weight and w and WEIGHT_MIN <= w <= WEIGHT_MAX:
+        weight, source = w, "device"
     if not weight:
         for t in (media_name, media_type, descr):
             w = weight_in(t)
@@ -149,9 +151,14 @@ def rolls(raw_rows: list, table: dict | None = None) -> list:
 
 
 def twins_without_weight(found: list) -> list:
-    """Widths that occur on more than one roll while at least one of them has no grammage – there the core
-    cannot tell plan paper from heavy paper and takes the first roll."""
+    """Widths that occur on more than one roll whose grammages are missing or equal – there the core cannot tell
+    plan paper from heavy paper and takes the first roll."""
     by_width: dict = {}
     for r in found:
         by_width.setdefault(r["width_mm"], []).append(r)
-    return sorted(w for w, rs in by_width.items() if len(rs) > 1 and any(not r["weight"] for r in rs))
+    out = []
+    for w, rs in by_width.items():
+        ws = [r["weight"] for r in rs]
+        if len(rs) > 1 and (0 in ws or len(set(ws)) < len(ws)):
+            out.append(w)
+    return sorted(out)

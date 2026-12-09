@@ -2,6 +2,12 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 0.1.1
+
+- Grammage: your entry in “Grammage per paper” now comes before the device's value. If the 3600 reports the same
+  value for every paper, the entry had no effect so far. Whether this caused the plans on 160 g is not confirmed yet.
+- Log: a note also when two rolls of the same width have the same grammage, not only when it is missing.
+
 ## 0.1.0
 
 First version, needs Passermark 1.21.0 (add-on API 1). Not confirmed at the device yet, only tested against a
