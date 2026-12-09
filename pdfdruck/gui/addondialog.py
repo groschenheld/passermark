@@ -562,7 +562,7 @@ class AddonSettingsDialog(QDialog):
                 self.grid = QTableWidget(len(self.rows), len(self.cols))
                 self.grid.setHorizontalHeaderLabels([str(c.get("label", c["key"])) for c in self.cols])
                 self.grid.setVerticalHeaderLabels(self.rows)
-                self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+                self.grid.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
                 for r, media in enumerate(self.rows):
                     vals = saved.get(media) if isinstance(saved.get(media), dict) else {}
                     for c, col in enumerate(self.cols):
@@ -571,6 +571,15 @@ class AddonSettingsDialog(QDialog):
                             w.setToolTip(tr("Wirkt nur bei Farbe, nie bei Graustufen"))
                         self.grid.setCellWidget(r, c, w)
                 v.addWidget(self.grid, 1)
+                self.grid.resizeColumnsToContents()
+                widest = max(self.grid.columnWidth(c) for c in range(len(self.cols))) + 8
+                head = self.grid.horizontalHeader()
+                head.setMinimumSectionSize(widest)  # labels and spin boxes never cut
+                head.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)  # equal columns, use the width
+                need = self.grid.verticalHeader().sizeHint().width() + 2 * self.grid.frameWidth() + 4
+                self.grid.setMinimumWidth(need + widest * len(self.cols))  # all columns, no sideways scrolling
+        if self.grid is None:
+            v.addStretch(1)
         row = QHBoxLayout()
         reset = QPushButton(tr("Alles auf neutral"))
         reset.clicked.connect(self._reset)
@@ -581,6 +590,8 @@ class AddonSettingsDialog(QDialog):
         bb.accepted.connect(self._save)
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
+        self.setMinimumWidth(max(420, self.minimumSizeHint().width()))
+        self.resize(max(self.minimumWidth(), 560), self.sizeHint().height() + (120 if self.grid is not None else 0))
 
     def _reset(self):
         for fd, w in self.fields:

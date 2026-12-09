@@ -380,6 +380,35 @@ def host_for(session, printer: str) -> str:
     return ""
 
 
+def _from_addon(printer: str):
+    """Rolls an add-on for this printer reads itself (addons.py), or None."""
+    try:
+        from . import addons
+
+        found, _lo = addons.manager().rolls(printer)
+    except Exception:  # noqa: BLE001 – add-on trouble never stops the roll detection
+        return None
+    if not found:
+        return None
+    return [Roll.from_dict(r.to_dict() if hasattr(r, "to_dict") else vars(r)) for r in found]
+
+
+def live(printer: str, host: str, force: bool = True) -> RollState:
+    """Rolls from the device – the one way for the interface ("Rollen neu lesen", "Rollen …") and for printing:
+    an add-on for the printer first (it also learns the papers for its settings), then IPP/SNMP, Roland: "OH"."""
+    found = _from_addon(printer) if printer else None
+    if found:
+        return RollState(found, "addon", "", host)
+    from . import roland
+
+    if host and roland.is_roland(printer, model_of(printer)):
+        return query_roland(host)  # never send "OH" to a normal printer (it prints text)
+    return query(host, force=force)
+
+
+_live = live  # for_printer has a parameter of the same name
+
+
 def for_printer(session, printer: str, live: bool = True, force: bool = False) -> RollState:
     """Rolls for the printer: live from the device, otherwise those entered by hand. Mapped to the driver source."""
     caps = None
@@ -388,24 +417,8 @@ def for_printer(session, printer: str, live: bool = True, force: bool = False) -
     except Exception:  # noqa: BLE001 – printer not reachable: no driver values
         caps = None
     st = RollState([], "none")
-    found = None
     if live:
-        try:  # an add-on for this printer reads the rolls itself (addons.py) – otherwise as always
-            from . import addons
-
-            found, _lo = addons.manager().rolls(printer)
-        except Exception:  # noqa: BLE001 – add-on trouble never stops the roll detection
-            found = None
-    if found:
-        st = RollState([Roll.from_dict(r.to_dict() if hasattr(r, "to_dict") else vars(r)) for r in found], "addon")
-    elif live:
-        from . import roland
-
-        host = host_for(session, printer)
-        if host and roland.is_roland(printer, model_of(printer)):
-            q = query_roland(host)  # never send "OH" to a normal printer (it prints text)
-        else:
-            q = query(host, force=force)
+        q = _live(printer, host_for(session, printer), force=force)
         st = RollState(
             [Roll.from_dict(r.to_dict()) for r in q.rolls],
             q.origin,

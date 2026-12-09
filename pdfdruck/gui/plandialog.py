@@ -355,10 +355,8 @@ class PlanDialog(PlanBuildMixin, QDialog):
             return
         self.btn_reload.setEnabled(False)
         self.lbl_rolls.setText(self.lbl_rolls.text() + "  " + tr("(frage Gerät ab …)"))
-        from .. import roland
-
-        fn = rl.query_roland if roland.is_roland(self.printer, rl.model_of(self.printer)) else None
-        self._q = start_query(host, self._rolls_read, self.printer, fn)
+        printer = self.printer
+        self._q = start_query(host, self._rolls_read, printer, lambda h: rl.live(printer, h))
 
     def _assign_slots(self, rolls: list):
         for i, r in enumerate(rolls):

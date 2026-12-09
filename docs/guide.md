@@ -1,6 +1,6 @@
 # Passermark – features and code guide
 
-State: version 1.21.0 (December 2026). Written for a reader who wants to understand the program as a whole –
+State: version 1.21.1 (December 2026). Written for a reader who wants to understand the program as a whole –
 what it does for the user and how the code is built – before reviewing or changing it.
 
 How this fits with the other documents:
@@ -191,7 +191,7 @@ the git blob checksum, remembers the source (`.source.json`) and updates it from
 …* takes any ZIP with add-on folders in it (also a delivery with `addons/<kind>/<id>/`; with `.sha256` next to it,
 otherwise only after a warning). *Entfernen* removes folder, settings, route choices and log. An add-on
 is loaded on first use (imported as `passermark_addons.<id>`); an error while loading or in a hook switches it off
-for the session. Hooks (API 1): rolls of the printer (`rolls.for_printer` asks first, origin `addon`), defaults
+for the session. Hooks (API 1): rolls of the printer (`rolls.live` – used by *Rollen neu lesen*, *Rollen …* and printing – asks first, origin `addon`), defaults
 for the plan/poster window (only what the user has not saved as his default), own print routes for plan/poster
 (`planprint.submit_run` hands the print page to `addons.Manager.run_route`: check, then send) and a settings
 description (window built by the core, e.g. calibration per paper). The plan/poster window shows a badge next to the

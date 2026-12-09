@@ -204,9 +204,18 @@ def test_loading_hooks_and_routes():
             raise AssertionError("no error")
         except addons.AddonError as e:
             assert text in str(e)
-    # roll detection of the core asks the add-on first
+    # roll detection of the core asks the add-on first – when printing and in the interface (one way: rolls.live)
     st = rolls.for_printer(None, "TEST PLOTTER 44", live=True)
     assert st.origin == "addon" and st.rolls[0].width_mm == 914.0
+    lo.media = []
+    st = rolls.live("TEST PLOTTER 44", "192.0.2.1")
+    assert st.origin == "addon" and st.host == "192.0.2.1" and lo.media == ["Plain"]
+    # "Rollen neu lesen" (plan window) and "Abfragen" (Rollen …) use that way, not rolls.query directly
+    here = os.path.join(os.path.dirname(__file__), "..", "pdfdruck", "gui")
+    for name in ("plandialog.py", "plansetup.py"):
+        with open(os.path.join(here, name), encoding="utf-8") as f:
+            src = f.read()
+        assert "rl.live(printer, h)" in src and "rl.query_roland if" not in src, name
     clean()
 
 
