@@ -2,6 +2,13 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.1
+
+- Ein Weg für Rollen: „Rollen neu lesen" im Plan-&-Poster-Fenster, „Rollen … → Abfragen" und der Druck laufen jetzt alle über dieselbe Funktion, die zuerst das Addon fragt und dann wie bisher das Gerät. Plandialog und Druck zeigen dieselben Rollen, mit allen Angaben, die das Addon liefert, etwa die Grammatur; nach „Rollen neu lesen" steht bei der Rolle „vom Gerät (Addon)", und die Papiere sind gleich in der Kalibrierung.
+- Behoben: In 1.21.0 gingen die Knöpfe „Rollen neu lesen" und „Rollen … → Abfragen" am Addon vorbei und lasen die Rollen ohne es; der Druckweg fragte das Addon schon.
+- Behoben: Das Einstellungsfenster der Addons war zu schmal, der Inhalt ist jetzt vollständig sichtbar.
+- Neuer Test, der den Weg über die Knöpfe prüft.
+
 ## 1.21.0
 
 - Addons: Lösungen für einzelne Geräte, z. B. ein eigener Druckweg, Rollen direkt vom Gerät oder eine Kalibrierung je Papier; sie sind nicht Teil der Installation und werden nur dort installiert, wo man sie braucht. Neuer Reiter "Addons" am rechten Rand nach "Poster", auch über das Menü Plan & Poster und im Werkzeuge-Panel erreichbar.
@@ -1241,6 +1248,7 @@ Erste Version von Passermark, aufgebaut auf pdfToolkit 1.4.0 (alle Funktionen ü
   - Beschneiden auf Zielformat mit beidseitig gleichem Überstand, Hoch-/Querformat folgt der Seite
 - Eigenständig installierbar neben pdfToolkit (eigene Pfade, Admin-Helfer, Polkit-Regel, Einzelinstanz)
 - Eigenes Icon; alle Texte in Deutsch, Englisch, Ungarisch, Spanisch, Französisch
+
 
 
 

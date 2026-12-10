@@ -5,6 +5,13 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.21.1
+
+- Un único camino para los rollos: leer de nuevo los rollos en la ventana de plan y póster, consultar los rollos y la impresión pasan ahora por la misma función, que pregunta primero al complemento y luego al dispositivo, como hasta ahora. La ventana de plan y la impresión muestran los mismos rollos, con todos los datos que aporta el complemento, por ejemplo el gramaje; después de leer de nuevo los rollos, el rollo indica «del dispositivo (complemento)» y los papeles aparecen enseguida en la calibración.
+- Corregido: en la 1.21.0, los botones para leer de nuevo los rollos y para consultarlos pasaban de largo del complemento y leían los rollos sin él; la impresión ya preguntaba al complemento.
+- Corregido: la ventana de configuración de los complementos era demasiado estrecha; el contenido ahora se ve por completo.
+- Nueva prueba que comprueba el camino a través de los botones.
+
 ## 1.21.0
 
 - Complementos: soluciones para aparatos concretos, por ejemplo un camino de impresión propio, rollos directamente del aparato o una calibración por papel; no forman parte de la instalación y solo se ponen donde se necesitan. Nueva pestaña «Complementos» a la derecha tras «Póster», también por el menú plan y póster y el panel de herramientas.
@@ -822,6 +829,7 @@
   con su propio lector con suma de control
 - Corregido: los datos variables usaban «una copia del documento entero por registro» sin elegir la
   distribución en lugar de «el siguiente registro en cada página»
+
 
 
 

@@ -5,6 +5,13 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.21.1
+
+- Un seul chemin pour les rouleaux : relire les rouleaux dans la fenêtre plan et affiche, interroger les rouleaux et l'impression passent maintenant par la même fonction, qui interroge d'abord l'extension puis l'appareil, comme auparavant. La fenêtre de plan et l'impression montrent les mêmes rouleaux, avec tous les détails fournis par l'extension, par exemple le grammage ; après avoir relu les rouleaux, le rouleau indique « de l'appareil (extension) » et les papiers arrivent aussitôt dans le calibrage.
+- Corrigé : en 1.21.0, les boutons pour relire les rouleaux et pour les interroger contournaient l'extension et lisaient les rouleaux sans elle ; l'impression interrogeait déjà l'extension.
+- Corrigé : la fenêtre de réglages des extensions était trop étroite ; le contenu est maintenant entièrement visible.
+- Nouveau test qui vérifie le chemin par les boutons.
+
 ## 1.21.0
 
 - Extensions : des solutions pour un appareil précis, par exemple un chemin d'impression propre, des rouleaux venus directement de l'appareil ou un calibrage par papier ; elles ne font pas partie de l'installation et se posent seulement là où on en a besoin. Nouvel onglet « Extensions » à droite après « Poster », aussi via le menu plan et poster et le panneau d'outils.
@@ -827,6 +834,7 @@
   avec son propre lecteur avec somme de contrôle
 - Corrigé : les données variables prenaient « une copie du document entier par enregistrement » sans choisir
   la distribution au lieu de « l'enregistrement suivant sur chaque page »
+
 
 
 

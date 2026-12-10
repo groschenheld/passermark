@@ -5,6 +5,13 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.1
+
+- Egy út a tekercsekhez: a tekercsek újraolvasása a terv és plakát ablakban, a tekercsek lekérdezése és a nyomtatás most ugyanazon a függvényen megy át, amely először a bővítményt kérdezi, majd mint korábban magát az eszközt. A tervablak és a nyomtatás ugyanazokat a tekercseket mutatja, a bővítménytől kapott összes adattal, például a négyzetméter-súlyjal; a tekercsek újraolvasása után a tekercsnél „az eszköztől (bővítmény)” áll, és a papírok azonnal a kalibrációban vannak.
+- Javítva: a 1.21.0-ban a tekercsek újraolvasására és lekérdezésére szolgáló gombok megkerülték a bővítményt, és nélküle olvasták a tekercseket; a nyomtatás már megkérdezte a bővítményt.
+- Javítva: a bővítmények beállításablaka túl keskeny volt, a tartalom most teljesen látszik.
+- Új teszt, amely a gombokon át vezető utat vizsgálja.
+
 ## 1.21.0
 
 - Bővítmények: egy-egy eszközre szabott megoldások, például saját nyomtatási út, tekercsek közvetlenül az eszköztől vagy papíronkénti kalibráció; nem részei a telepítésnek, csak ott települnek, ahol szükség van rájuk. Új "Bővítmények" fül jobbra a "Plakát" után, a terv és plakát menüből és az eszközök panelből is elérhető.
@@ -809,6 +816,7 @@
   Code 128 saját olvasóval, ellenőrző összeggel
 - Javítva: a változó adatok az elosztás kiválasztása nélkül „rekordonként a teljes dokumentum másolatát”
   használták a „minden lapon a következő rekord” helyett
+
 
 
 

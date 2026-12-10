@@ -2,6 +2,13 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.1
+
+- One path for rolls: "Reload rolls" in the plan & poster window, "Rolls ... -> Query" and printing now all go through the same function, which asks the add-on first and then the device as before. The plan window and printing show the same rolls, with every detail the add-on supplies, for example the paper weight; after "Reload rolls" the roll shows "from device (add-on)" and the papers are right away in the calibration.
+- Fixed: in 1.21.0 the buttons "Reload rolls" and "Rolls ... -> Query" passed the add-on by and read the rolls without it; printing already asked the add-on.
+- Fixed: the settings window of the add-ons was too narrow; the content is now fully visible.
+- New test that checks the way over the buttons.
+
 ## 1.21.0
 
 - Add-ons: solutions for single devices, for example a dedicated print route, rolls straight from the device or a calibration per paper; they are not part of the installation and are only installed where they are needed. New "Add-ons" tab on the right after "Poster", also reachable through the plan & poster menu and the tools panel.
@@ -1248,6 +1255,7 @@ First version of Passermark, built on pdfToolkit 1.4.0 (all features adopted).
     page
 - Independently installable alongside pdfToolkit (own paths, admin helper, polkit rule, single instance)
 - Own icon; all texts in German, English, Hungarian, Spanish, French
+
 
 
 
