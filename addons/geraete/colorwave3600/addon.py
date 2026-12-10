@@ -73,7 +73,7 @@ def rolls_for(api, printer: str):
     )
     twins = device.twins_without_weight(found)
     if twins:
-        api.log("rolls: same width without grammage – the core takes the first roll", widths=twins)
+        api.log("rolls: same width, grammage missing or equal – the core takes the first roll", widths=twins)
     if not found:
         return None
     remember_media(api, found)

@@ -2,7 +2,7 @@
 
 [English](README.md) · **Deutsch** · Änderungen: [CHANGELOG.de.md](CHANGELOG.de.md)
 
-Version 0.1.0 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
+Version 0.1.1 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
 
 Dieser Zusatz liest die Rollen der ColorWave 3600 selbst per SNMP aus und gibt jeder Rolle ihre Grammatur mit. Liegen
 zwei Rollen gleicher Breite drin (914 mm 160 g und 914 mm 80 g), geht ein Plan damit auf die 80-g-Rolle statt auf
@@ -22,13 +22,14 @@ Ränder, Rollenwahl und Drehung bestimmt der Kern.
 
 In dieser Reihenfolge:
 
-1. **Vom Gerät**, Spalte 20 der Eingabetabelle (`prtInputMediaWeight`).
-2. **Aus der Tabelle „Grammatur je Papier“** in den Einstellungen des Zusatzes. Jedes Papier, das einmal an einer
-   Rolle gelesen wurde, steht dort als Zeile, auch nach einem Neustart. 0 heißt: automatisch.
+1. **Aus der Tabelle „Grammatur je Papier“** in den Einstellungen des Zusatzes. Jedes Papier, das einmal an einer
+   Rolle gelesen wurde, steht dort als Zeile, auch nach einem Neustart. 0 heißt: automatisch. Dein Eintrag geht
+   vor, weil das Gerät womöglich für alle Papiere denselben Wert meldet.
+2. **Vom Gerät**, Spalte 20 der Eingabetabelle (`prtInputMediaWeight`).
 3. **Aus dem Papiernamen**, wenn dort eine Zahl mit „g“ steht: „Papier 80 g“, „Bond 80gsm“, „160 g/m²“.
 
-Fehlt die Grammatur bei zwei Rollen gleicher Breite, nimmt der Kern weiter die erste Rolle. Das steht dann im
-Protokoll („same width without grammage“). Abhilfe: In der Tabelle für dieses Papier die Grammatur eintragen.
+Fehlt die Grammatur bei zwei Rollen gleicher Breite oder ist sie gleich, nimmt der Kern weiter die erste Rolle. Das
+steht dann im Protokoll („same width, grammage missing or equal“). Abhilfe: In der Tabelle für dieses Papier die Grammatur eintragen.
 
 Die Tabelle hängt am Papiernamen, nicht an der Rollennummer. Wechselt das Papier die Rolle, stimmt die Grammatur
 trotzdem.
@@ -54,9 +55,9 @@ etwa daran, dass das Gerät die Rollenwahl des Treibers nicht befolgt. Das Proto
 
 - die Gerätebeschreibung (`sysDescr`);
 - alle Rohzeilen der Eingabetabelle, wie das Gerät sie meldet;
-- die daraus gelesenen Rollen mit `weight_from` (`device`, `setting`, `name` oder leer).
+- die daraus gelesenen Rollen mit `weight_from` (`setting`, `device`, `name` oder leer).
 
-Dazu fehlende Adresse, keine SNMP-Antwort, gleiche Breiten ohne Grammatur.
+Dazu fehlende Adresse, keine SNMP-Antwort, gleiche Breiten mit fehlender oder gleicher Grammatur.
 
 ## Zu welchen Druckern der Zusatz passt
 

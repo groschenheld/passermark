@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 0.1.1
+
+- Grammatur: Dein Eintrag in „Grammatur je Papier“ geht jetzt vor dem Wert des Geräts. Meldet die 3600 für alle
+  Papiere denselben Wert, war der Eintrag bisher wirkungslos. Ob das die Ursache für die Pläne auf 160 g war, ist
+  noch nicht bestätigt.
+- Protokoll: Hinweis auch, wenn zwei Rollen gleicher Breite dieselbe Grammatur haben, nicht nur, wenn sie fehlt.
+
 ## 0.1.0
 
 Erste Version, braucht Passermark 1.21.0 (Zusatz-API 1). Am Gerät noch nicht bestätigt, nur gegen ein simuliertes

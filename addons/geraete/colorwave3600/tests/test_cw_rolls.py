@@ -48,10 +48,12 @@ def test_weight_in_names():
         assert dev.weight_in(text) == want, (text, dev.weight_in(text), want)
 
 
-def test_weight_from_device_first():
-    """Column 20 wins; the table per paper only fills in when the device reports nothing; the name comes last."""
+def test_weight_order():
+    """The user's table per paper wins; then column 20; the name comes last."""
     t = {"Papier 80 g": {"weight": 90}}
     r = dev.roll_of(_row(weight=80, media=b"Papier 80 g"), t)
+    assert (r["weight"], r["weight_from"]) == (90, "setting")
+    r = dev.roll_of(_row(weight=80, media=b"Papier 80 g"), {"Papier 80 g": {"weight": 0}})
     assert (r["weight"], r["weight_from"]) == (80, "device")
     r = dev.roll_of(_row(weight=-2, media=b"Papier 80 g"), t)
     assert (r["weight"], r["weight_from"]) == (90, "setting")
@@ -98,7 +100,7 @@ def test_source_and_label():
 
 
 def test_order_of_the_device_and_twins():
-    """Rolls in the order of the device (1.2 before 1.10); widths with two rolls and an unknown grammage."""
+    """Rolls in the order of the device (1.2 before 1.10); widths with two rolls and a missing or equal grammage."""
     rows = [
         _row("1.10", 594000, name=b"roll-10", media=b"Papier 80 g"),
         _row("1.1", 914000, name=b"roll-1", media=b"Papier"),
@@ -109,6 +111,8 @@ def test_order_of_the_device_and_twins():
     assert dev.twins_without_weight(found) == [914.0]
     found = dev.rolls(rows, {"Papier": {"weight": 160}})
     assert dev.twins_without_weight(found) == []
+    found = dev.rolls(rows, {"Papier": {"weight": 80}})  # both 914 mm rolls 80 g: still the first one
+    assert dev.twins_without_weight(found) == [914.0]
 
 
 def test_host_of():
