@@ -24,17 +24,21 @@ ADDON = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(ADDON)))
 PKG = "passermark_addons.colorwave3600"
 
+_ISOLATED = False  # own temporary settings folders, set once per test process
+
 
 def core(name: str):
     """Import a core module (pdfdruck.<name>) for the stub."""
     if ROOT not in sys.path:
         sys.path.insert(0, ROOT)
     os.environ.setdefault("PASSERMARK_LANG", "de")
-    import tempfile
+    global _ISOLATED
+    if not _ISOLATED:  # never the real settings – also not when XDG_CONFIG_HOME is set (GitHub runners, desktops)
+        import tempfile
 
-    for var in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "PDFDRUCK_CONFIG_DIR"):  # never the real settings
-        if var not in os.environ:
+        for var in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "PDFDRUCK_CONFIG_DIR", "APPDATA"):
             os.environ[var] = tempfile.mkdtemp(prefix="pm-addon-")
+        _ISOLATED = True
     return importlib.import_module("pdfdruck." + name)
 
 
