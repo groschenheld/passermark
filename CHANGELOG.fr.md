@@ -5,6 +5,13 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.21.2
+
+- Corrigé : l'impression en niveaux de gris par les voies d'impression directe LPR et port 9100 restait sans effet depuis la 1.20.3 - le travail sortait en couleurs. Ces voies ne peuvent pas demander des niveaux de gris à l'appareil, seul IPP le peut ; jusqu'à la 1.20.2, Passermark rastérisait donc avant en gris, et cette étape s'est perdue avec la refonte de plan et affiche. Désormais le PDF est converti en gris pur avant l'envoi ; les lignes et le texte restent des vecteurs, les plans restent nets.
+- Si la conversion n'est pas disponible, par exemple sans Ghostscript, le travail s'interrompt avec un message ; il ne sort jamais en couleurs.
+- L'impression en couleurs par ces voies est inchangée ; avec le pilote Windows, avec IPP et avec la voie d'impression d'une extension, le gris fonctionnait déjà.
+- Dans le journal druck-direkt.log apparaît gray_pdf: true pour les travaux en gris, et le nombre d'octets diffère de l'impression couleur - c'est ainsi que l'on vérifie tout de suite à l'appareil si cela a pris effet.
+
 ## 1.21.1
 
 - Un seul chemin pour les rouleaux : relire les rouleaux dans la fenêtre plan et affiche, interroger les rouleaux et l'impression passent maintenant par la même fonction, qui interroge d'abord l'extension puis l'appareil, comme auparavant. La fenêtre de plan et l'impression montrent les mêmes rouleaux, avec tous les détails fournis par l'extension, par exemple le grammage ; après avoir relu les rouleaux, le rouleau indique « de l'appareil (extension) » et les papiers arrivent aussitôt dans le calibrage.
@@ -834,6 +841,7 @@
   avec son propre lecteur avec somme de contrôle
 - Corrigé : les données variables prenaient « une copie du document entier par enregistrement » sans choisir
   la distribution au lieu de « l'enregistrement suivant sur chaque page »
+
 
 
 

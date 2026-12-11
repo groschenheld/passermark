@@ -3807,4 +3807,5 @@ MESSAGES = {
     'aus anderer Quelle installiert': 'más forrásból telepítve',
     'ich': 'én',
     '{0} Addon(s) verfügbar.': '{0} bővítmény érhető el.',
+    'Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})': 'Szürkeárnyalat ({0}): a fájlt nem sikerült szürkeárnyalatossá alakítani – nem lett elküldve ({1})',
 }

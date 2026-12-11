@@ -3807,4 +3807,5 @@ MESSAGES = {
     'aus anderer Quelle installiert': 'installed from another source',
     'ich': 'me',
     '{0} Addon(s) verfügbar.': '{0} add-on(s) available.',
+    'Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})': 'Greyscale via {0}: the file could not be converted to greyscale – not sent ({1})',
 }

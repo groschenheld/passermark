@@ -5,6 +5,13 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.2
+
+- Javítva: a szürkeárnyalatos nyomtatás az LPR és a 9100-es port közvetlen nyomtatási útjain az 1.20.3 óta nem hatott - a munka színben ment ki. Ezek az utak nem kérhetnek szürkeárnyalatot az eszköztől, csak az IPP tudja; az 1.20.2-ig a Passermark ezért előbb szürkébe raszterezett, és ez a lépés a terv és plakát átalakításával elveszett. Most a PDF küldés előtt tiszta szürkébe alakul; a vonalak és a szöveg vektorok maradnak, a tervek élesek maradnak.
+- Ha az átalakítás nem elérhető, például Ghostscript nélkül, a munka üzenettel megszakad; soha nem megy ki színben.
+- A színes nyomtatás ezeken az utakon változatlan; a Windows-illesztővel, IPP-vel és egy bővítmény nyomtatási útján a szürke már működött.
+- A druck-direkt.log naplóban szürke munkáknál gray_pdf: true áll, és a bájtszám eltér a színes nyomástól - így ellenőrizhető azonnal az eszköznél, hogy hatott-e.
+
 ## 1.21.1
 
 - Egy út a tekercsekhez: a tekercsek újraolvasása a terv és plakát ablakban, a tekercsek lekérdezése és a nyomtatás most ugyanazon a függvényen megy át, amely először a bővítményt kérdezi, majd mint korábban magát az eszközt. A tervablak és a nyomtatás ugyanazokat a tekercseket mutatja, a bővítménytől kapott összes adattal, például a négyzetméter-súlyjal; a tekercsek újraolvasása után a tekercsnél „az eszköztől (bővítmény)” áll, és a papírok azonnal a kalibrációban vannak.
@@ -816,6 +823,7 @@
   Code 128 saját olvasóval, ellenőrző összeggel
 - Javítva: a változó adatok az elosztás kiválasztása nélkül „rekordonként a teljes dokumentum másolatát”
   használták a „minden lapon a következő rekord” helyett
+
 
 
 

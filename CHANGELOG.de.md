@@ -2,6 +2,13 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.2
+
+- Behoben: Graustufen-Druck über die Direktdruckwege LPR und Port 9100 wirkte seit 1.20.3 nicht - der Auftrag ging in Farbe raus. Diese Wege können am Gerät keine Graustufen anfordern, das kann nur IPP; bis 1.20.2 hat Passermark deshalb vorher in Grau gerastert, und dieser Schritt war mit dem Rückbau von Plan & Poster verloren gegangen. Jetzt wird das PDF vor dem Senden in reines Grau umgewandelt; Linien und Text bleiben Vektoren, Pläne bleiben scharf.
+- Ist die Umwandlung nicht verfügbar, z. B. ohne Ghostscript, bricht der Auftrag mit einer Meldung ab; er geht nie in Farbe raus.
+- Farbdrucke über diese Wege laufen unverändert; über den Windows-Treiber, über IPP und über den Druckweg eines Addons funktionierte Grau schon.
+- Im Protokoll druck-direkt.log steht bei Grau gray_pdf: true, und die Bytezahl weicht vom Farbdruck ab - so siehst du am Gerät sofort, ob es gegriffen hat.
+
 ## 1.21.1
 
 - Ein Weg für Rollen: „Rollen neu lesen" im Plan-&-Poster-Fenster, „Rollen … → Abfragen" und der Druck laufen jetzt alle über dieselbe Funktion, die zuerst das Addon fragt und dann wie bisher das Gerät. Plandialog und Druck zeigen dieselben Rollen, mit allen Angaben, die das Addon liefert, etwa die Grammatur; nach „Rollen neu lesen" steht bei der Rolle „vom Gerät (Addon)", und die Papiere sind gleich in der Kalibrierung.
@@ -1248,6 +1255,7 @@ Erste Version von Passermark, aufgebaut auf pdfToolkit 1.4.0 (alle Funktionen ü
   - Beschneiden auf Zielformat mit beidseitig gleichem Überstand, Hoch-/Querformat folgt der Seite
 - Eigenständig installierbar neben pdfToolkit (eigene Pfade, Admin-Helfer, Polkit-Regel, Einzelinstanz)
 - Eigenes Icon; alle Texte in Deutsch, Englisch, Ungarisch, Spanisch, Französisch
+
 
 
 

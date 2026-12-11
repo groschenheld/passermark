@@ -1,4 +1,4 @@
-# Passermark 1.21.1
+# Passermark 1.21.2
 
 Visor de PDF, herramienta de impresión y caja de herramientas de preprensa para **Linux y Windows**.
 Software libre (GPL-3.0-or-later).

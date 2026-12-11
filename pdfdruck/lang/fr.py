@@ -3807,4 +3807,5 @@ MESSAGES = {
     'aus anderer Quelle installiert': 'installé depuis une autre source',
     'ich': 'moi',
     '{0} Addon(s) verfügbar.': '{0} module(s) disponible(s).',
+    'Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})': "Niveaux de gris via {0} : le fichier n'a pas pu être converti en niveaux de gris – non envoyé ({1})",
 }

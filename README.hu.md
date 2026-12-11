@@ -1,4 +1,4 @@
-# Passermark 1.21.1
+# Passermark 1.21.2
 
 PDF-megjelenítő, nyomtatóeszköz és nyomdai előkészítési szerszámosládája **Linuxra és Windowsra**. Szabad
 szoftver (GPL-3.0-or-later).
