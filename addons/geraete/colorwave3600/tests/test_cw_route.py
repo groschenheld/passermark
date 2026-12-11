@@ -41,10 +41,10 @@ def _job(path: str, roll, color: str = "color", copies: int = 1, title: str = "P
     )
 
 
-def _api(port: int, uri: str = "127.0.0.1") -> Api:
+def _api(port: int, uri: str = "127.0.0.1", form: str = "") -> Api:
     load_addon()
     submodule("ojt").PORT = port
-    api = Api(device_uri=uri)
+    api = Api(device_uri=uri, settings={"ticket_form": form} if form else {})
     load_addon().register(api)
     return api
 
@@ -59,10 +59,39 @@ def test_roll_number():
     assert ojt.roll_number(None) == 0
 
 
-def test_ticket_format():
-    """OJT 2.0: job-level name and user, MediaSource and Copies in the output block, one setting per line."""
+def test_ticket_driver_form():
+    """As Océ's PS drivers (PPD *JCLBegin/*JCLToPSInterpreter of the VarioPrint 2090): token "%!*Oce" + tabs,
+    CR LF, BeginTicket 2.1, data as block 1, MediaSource and Copies in the output block."""
     ojt = submodule("ojt")
-    t = ojt.ticket(2, 3, 'Plan "EG" Süd\\Nord', "hias")
+    t = ojt.ticket(2, 3, 'Plan "EG"', "hias")
+    assert t == (
+        b"%!*Oce\tBeginTicket 2.1\r\n"
+        b'%!*Oce\t\tJobName "Plan \\"EG\\""\r\n'
+        b'%!*Oce\t\tUserName "hias"\r\n'
+        b"%!*Oce\t\tBeginBlock 1\r\n"
+        b"%!*Oce\t\t\tsegment 1\r\n"
+        b"%!*Oce\t\tEndBlock\r\n"
+        b"%!*Oce\t\tBeginOutput\r\n"
+        b"%!*Oce\t\t\tincludeblock 1\r\n"
+        b"%!*Oce\t\t\tMediaSource roll 2\r\n"
+        b"%!*Oce\t\t\tCopies 3\r\n"
+        b"%!*Oce\t\tEndOutput\r\n"
+        b"%!*Oce\tEndTicket\r\n"
+    )
+    assert ojt.ticket(2, 3, 'Plan "EG"', "hias", "driver") == t
+    assert all(len(x) <= 255 for x in ojt.ticket(1, 1, "x" * 1000, "y" * 1000).split(b"\r\n"))
+    try:
+        ojt.ticket(1, form="pjl")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown form")
+
+
+def test_ticket_format():
+    """Manual form (OJT 2.0): job-level name and user, MediaSource and Copies in the output block, LF."""
+    ojt = submodule("ojt")
+    t = ojt.ticket(2, 3, 'Plan "EG" Süd\\Nord', "hias", "manual")
     assert t == (
         b"BeginTicket 2.0\n"
         b'JobName "Plan \\"EG\\" S\\374d\\\\Nord"\n'
@@ -73,7 +102,7 @@ def test_ticket_format():
         b"EndOutput\n"
         b"EndTicket\n"
     )
-    assert all(len(x) <= 255 for x in ojt.ticket(1, 1, "x" * 1000, "y" * 1000).split(b"\n"))
+    assert all(len(x) <= 255 for x in ojt.ticket(1, 1, "x" * 1000, "y" * 1000, "manual").split(b"\n"))
     assert ojt.quoted("a\nb€") == '"a b?"'
     for bad in (0, 100, -1):
         try:
@@ -84,9 +113,16 @@ def test_ticket_format():
 
 
 def test_stream_separators():
-    """*OceJobBegin, ticket, *OceJobData, the PDF unchanged, *OceJobEnd on its own line."""
+    """Driver form: %!*OceJobBegin%!, ticket, %!*OceJobData%!, the PDF unchanged, nothing after it (as the drivers).
+    Manual form: *OceJobBegin, ticket, *OceJobData, the PDF unchanged, *OceJobEnd on its own line."""
     ojt = submodule("ojt")
-    t = ojt.ticket(4)
+    path = _pdf()
+    try:
+        t = ojt.ticket(4)
+        assert ojt.stream(path, t) == b"%!*OceJobBegin%!\r\n" + t + b"%!*OceJobData%!\r\n" + PDF
+    finally:
+        os.remove(path)
+    t = ojt.ticket(4, form="manual")
     path = _pdf()
     try:
         s = ojt.stream(path, t)
@@ -98,6 +134,15 @@ def test_stream_separators():
         assert ojt.stream(path, t).endswith(b"%%EOF\n*OceJobEnd\n")
     finally:
         os.remove(path)
+
+
+def test_route_on_unless_switched_off():
+    """The route is there unless the setting is switched off (then the core prints as without the add-on)."""
+    for st, on in (({}, True), ({"ticket_route": True}, True), ({"ticket_route": False}, False)):
+        api = Api(settings=st)
+        load_addon().register(api)
+        assert (list(api.routes) == ["lpr-ticket"]) is on, st
+        assert api.entry("registered")["ticket_route"] is on
 
 
 def test_route_registered():
@@ -125,12 +170,33 @@ def test_send_puts_the_ticket_before_the_pdf():
         assert [x[0] for x in ctl] == ["H", "P", "J", "N", "l", "U"]  # copies only in the ticket
         assert "JPlan EG" in ctl
         data = got["data"]
-        assert data.startswith(b"*OceJobBegin\nBeginTicket 2.0\n")
-        assert b"\nMediaSource roll 2\nCopies 2\n" in data
-        assert data.endswith(b"EndTicket\n*OceJobData\n" + PDF + b"*OceJobEnd\n")
+        assert data.startswith(b"%!*OceJobBegin%!\r\n%!*Oce\tBeginTicket 2.1\r\n")
+        assert b"\tMediaSource roll 2\r\n%!*Oce\t\t\tCopies 2\r\n" in data
+        assert data.endswith(b"%!*Oce\tEndTicket\r\n%!*OceJobData%!\r\n" + PDF)
         assert job.seen and job.seen[-1] <= 1.0
         sent = api.entry("route: send")
-        assert sent["roll"] == 2 and sent["roll_device"] == "Roll 2" and "MediaSource roll 2" in sent["ticket"]
+        assert sent["form"] == "driver"
+        assert (
+            sent["roll"] == 2 and sent["roll_device"] == "Roll 2" and "%!*Oce\t\t\tMediaSource roll 2" in sent["ticket"]
+        )
+    finally:
+        lpd.stop()
+        os.remove(path)
+
+
+def test_manual_form_from_the_settings():
+    """Setting "Form des Job-Tickets" = manual: the 0.2.0 stream; an unknown value falls back to the driver form."""
+    lpd = FakeLpd()
+    path = _pdf()
+    try:
+        api = _api(lpd.start(), form="manual")
+        assert api.routes["lpr-ticket"]["send"](_job(path, _roll("Roll 3")))["ok"]
+        data = lpd.wait()[0]["data"]
+        assert data.startswith(b"*OceJobBegin\nBeginTicket 2.0\n") and b"\nMediaSource roll 3\n" in data
+        assert data.endswith(b"EndTicket\n*OceJobData\n" + PDF + b"*OceJobEnd\n")
+        api = _api(lpd.port, form="pjl")
+        assert api.routes["lpr-ticket"]["send"](_job(path, _roll("Roll 3")))["ok"]
+        assert lpd.wait(2)[1]["data"].startswith(b"%!*OceJobBegin%!\r\n")
     finally:
         lpd.stop()
         os.remove(path)

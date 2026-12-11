@@ -2,12 +2,12 @@
 
 **English** · [Deutsch](README.de.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
 
-Version 0.2.0 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
+Version 0.2.2 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
 
 This add-on reads the rolls of the ColorWave 3600 itself over SNMP and gives every roll its grammage. With two rolls
 of the same width loaded (914 mm 160 g and 914 mm 80 g), Passermark then chooses the 80 g roll. From 0.2.0 the
 add-on prints plans and posters itself over LPR and tells the device with an Océ Job Ticket which roll to print
-from. The add-on does not touch colour or quality; its route refuses greyscale (see below).
+from. Not confirmed at the device yet. The add-on does not touch colour or quality; its route refuses greyscale (see below).
 Without the add-on installed, nothing changes in Passermark.
 
 ## What the add-on registers
@@ -16,7 +16,7 @@ Without the add-on installed, nothing changes in Passermark.
 |---|---|
 | `on_rolls` | Rolls over SNMP from the device (Printer MIB, input table per RFC 3805): width, remaining length, paper, grammage. If the device does not answer or reports no roll, Passermark reads the rolls as before. |
 | `add_settings` | SNMP community (default `public`) and a table “Grammage per paper”. |
-| `add_route` | Print route “LPR mit Rollenwahl (Job-Ticket)” for plan and poster. |
+| `add_route` | Print route “LPR mit Rollenwahl (Job-Ticket)” for plan and poster, only if switched on in the settings. |
 
 Margins, roll choice and rotation stay with the core.
 
@@ -26,28 +26,39 @@ Why: over LPR without a job ticket the 3600 uses its defaults from WebTools Expr
 “Materialquelle: Automatisch” it then prints from the first fitting roll – roll 1 with 160 g – whatever roll
 Passermark chose.
 
-So the add-on puts an Océ Job Ticket in front of the PDF (Océ Job Ticket Interface V2.0, Programmer's Manual):
+So the add-on puts an Océ Job Ticket in front of the PDF. From 0.2.2 laid out as Océ's own PostScript drivers embed
+it: token `%!` around the separators, `%!*Oce` and tabs before every ticket line, CR LF, `BeginTicket 2.1`, the data
+as block 1. Source: PPD files of the Océ VarioPrint 2090/2100/2110 (OpenPrinting foomatic-db,
+`*JCLBegin`/`*JCLToPSInterpreter`). The keywords are in the Océ Job Ticket Interface V2.0, Programmer's Manual.
+(Tabs shown as indentation below.)
 
 ```
-*OceJobBegin
-BeginTicket 2.0
-JobName "…"
-UserName "…"
-BeginOutput
-MediaSource roll 2
-Copies 1
-EndOutput
-EndTicket
-*OceJobData
+%!*OceJobBegin%!
+%!*Oce	BeginTicket 2.1
+%!*Oce		JobName "…"
+%!*Oce		UserName "…"
+%!*Oce		BeginBlock 1
+%!*Oce			segment 1
+%!*Oce		EndBlock
+%!*Oce		BeginOutput
+%!*Oce			includeblock 1
+%!*Oce			MediaSource roll 2
+%!*Oce			Copies 1
+%!*Oce		EndOutput
+%!*Oce	EndTicket
+%!*OceJobData%!
 <PDF>
-*OceJobEnd
 ```
 
 - The roll number comes from the device itself: from the source name the add-on reads over SNMP (“Roll 2”).
 - The copies are only in the ticket. The LPR control file has one print line, otherwise they would multiply.
 - Queue: from an address `lpd://host/queue`, else `lp`. The 3600 takes any name.
-- The core uses this route for plan and poster by itself once the add-on is installed. Switch at the add-on button in
-  the Plan & Poster window: “Wie eingestellt (Treiber oder „Druckweg …“)”.
+- The route is on, and the core uses it for plan and poster by itself. Switch without a restart at the add-on button
+  in the Plan & Poster window: “Wie eingestellt (Treiber oder „Druckweg …“)”. Switch off entirely: *Einstellungen …*
+  → untick “Druckweg … anbieten”, restart Passermark.
+- *Einstellungen …* → “Form des Job-Tickets”: “Wie der Océ-Treiber” (default) or “Wie im Handbuch (OJT 2.0, wie
+  0.2.0)”, the plain form without tokens, with LF and `*OceJobEnd`. Applies from the next print.
+- At the device with 0.2.0, manual form (11 Dec 2026): the prints did not arrive. Why is still open.
 
 The route stops with a message instead of printing wrong:
 
@@ -115,14 +126,15 @@ The core finds the device address as always: own entry under “Rollen …”, a
 
 1. Install the add-on: *Addons* → *Quellen …* → Passermark → *Branch …* `geraet/colorwave3600`, or the ZIP with
    *Aus Datei installieren …*. Switch error logs on.
-2. Plan & Poster, choose the ColorWave, *Rollen neu lesen*. Expected: four rolls with width and grammage. The add-on
-   button shows “LPR mit Rollenwahl (Job-Ticket)”.
-3. 160 g roll in roll 1, 80 g roll of the same width in another roll. Print a large plan (wider than 841 mm) in
+2. Plan & Poster, choose the ColorWave, *Rollen neu lesen*. Expected: four rolls with width and grammage.
+3. The add-on button shows “LPR mit Rollenwahl (Job-Ticket)”.
+4. 160 g roll in roll 1, 80 g roll of the same width in another roll. Print a large plan (wider than 841 mm) in
    colour. Expected: 914 mm 80 g.
-4. Check at the device: does the job arrive with its name? If nothing prints, or the ticket text is on the paper: the
-   device does not take the ticket this way. Send the log with *Fehler melden …*.
-5. If it comes out on 160 g although the log shows `MediaSource roll` with the number of the 80 g roll: the device
+5. Check at the device (WebTools Express → *Aufträge*, control panel): does the job arrive with its name? If nothing prints, or the ticket text is on the paper: the
+   device does not take the ticket this way. Then change “Form des Job-Tickets” and print again. Send the log with
+   *Fehler melden …*, including the part `addon-colorwave3600.log`.
+6. If it comes out on 160 g although the log shows `MediaSource roll` with the number of the 80 g roll: the device
    counts differently. Send the log.
-6. Print two copies. Expected: two, not four.
-7. Print a plan in greyscale. Expected: stop with a message, no print.
-8. Change rolls (another paper on another roll), read the rolls again, print again.
+7. Print two copies. Expected: two, not four.
+8. Print a plan in greyscale. Expected: stop with a message, no print.
+9. Change rolls (another paper on another roll), read the rolls again, print again.

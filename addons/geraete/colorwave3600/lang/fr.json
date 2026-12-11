@@ -2,6 +2,8 @@
  "Abgebrochen.": "Annulé.",
  "An Rolle {0} gesendet.": "Envoyé sur le rouleau {0}.",
  "Die ColorWave hat den Auftrag nicht angenommen: {0}": "La ColorWave n'a pas accepté la tâche : {0}",
+ "Druckweg „LPR mit Rollenwahl (Job-Ticket)“ anbieten (wirkt nach Neustart)": "Proposer la voie d'impression « LPR mit Rollenwahl (Job-Ticket) » (effectif après redémarrage)",
+ "Form des Job-Tickets": "Forme du Job Ticket",
  "Grammatur g/m² (0 = automatisch)": "Grammage g/m² (0 = automatique)",
  "Grammatur je Papier": "Grammage par papier",
  "Graustufen gehen über diesen Druckweg nicht: Das Job-Ticket kennt keinen Farbmodus, die ColorWave würde farbig drucken. Am Addon-Knopf einen anderen Druckweg wählen.": "Les niveaux de gris ne sont pas possibles par cette voie d'impression : le Job Ticket n'a pas de mode couleur, la ColorWave imprimerait en couleur. Choisis une autre voie d'impression sur le bouton du module.",
@@ -9,5 +11,7 @@
  "LPR mit Rollenwahl (Job-Ticket)": "LPR avec choix du rouleau (Job Ticket)",
  "Rolle am Gerät unbekannt ({0}). Bitte die Rollen neu lesen.": "Rouleau inconnu sur l'appareil ({0}). Relis les rouleaux.",
  "Rolle {0}": "Rouleau {0}",
- "SNMP-Community": "Communauté SNMP"
+ "SNMP-Community": "Communauté SNMP",
+ "Wie der Océ-Treiber": "Comme le pilote Océ",
+ "Wie im Handbuch (OJT 2.0, wie 0.2.0)": "Comme dans le manuel (OJT 2.0, comme 0.2.0)"
 }

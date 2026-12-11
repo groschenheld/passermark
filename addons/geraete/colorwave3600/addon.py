@@ -10,7 +10,7 @@ Registers:
                     device, from the table per paper or from the media name – so that plans go to the 80 g roll
                     and not to the 160 g roll of the same width
   * add_settings  – SNMP community and the grammage per paper (for papers whose grammage the device does not report)
-  * add_route     – "LPR mit Rollenwahl (Job-Ticket)": the PDF over LPR with an Océ Job Ticket "MediaSource roll <n>",
+  * add_route     – unless switched off in the settings: "LPR mit Rollenwahl (Job-Ticket)": the PDF over LPR with an Océ Job Ticket "MediaSource roll <n>",
                     so the device prints on the roll Passermark chose (without a ticket it takes its default:
                     the first roll of the fitting width). Greyscale is refused: the ticket knows no colour mode.
 Colour and quality are not touched.
@@ -38,7 +38,22 @@ SETTINGS = {
             },
         ],
     },
-    "fields": [{"key": "community", "label": "SNMP-Community", "type": "text", "default": "public"}],
+    "fields": [
+        {"key": "community", "label": "SNMP-Community", "type": "text", "default": "public"},
+        {
+            "key": "ticket_route",
+            "label": "Druckweg „LPR mit Rollenwahl (Job-Ticket)“ anbieten (wirkt nach Neustart)",
+            "type": "bool",
+            "default": True,
+        },
+        {
+            "key": "ticket_form",
+            "label": "Form des Job-Tickets",
+            "type": "choice",
+            "choices": [["driver", "Wie der Océ-Treiber"], ["manual", "Wie im Handbuch (OJT 2.0, wie 0.2.0)"]],
+            "default": "driver",
+        },
+    ],
 }
 
 
@@ -174,7 +189,9 @@ def send_job(api, job) -> dict:
         copies = max(1, int(getattr(job, "copies", 1) or 1))
         title = str(getattr(job, "title", "") or "Passermark")
         user = _user()
-        tkt = ojt.ticket(n, copies, title, user)
+        form = _settings(api).get("ticket_form")
+        form = form if form in ojt.FORMS else "driver"
+        tkt = ojt.ticket(n, copies, title, user, form)
         api.log(
             "route: send",
             printer=job.printer,
@@ -184,6 +201,7 @@ def send_job(api, job) -> dict:
             width_mm=getattr(job.roll, "width_mm", None),
             weight=getattr(job.roll, "weight", None),
             copies=copies,
+            form=form,
             ticket=tkt.decode("ascii").splitlines(),
         )
         num = ojt.send(host, queue, job.pdf_path, tkt, title, user, job.progress, job.cancelled)
@@ -207,7 +225,14 @@ def _translated(api, spec: dict) -> dict:
     table = dict(spec["table"])
     table["columns"] = [dict(c, label=api.tr(c["label"])) for c in spec["table"]["columns"]]
     out["table"] = table
-    out["fields"] = [dict(f, label=api.tr(f["label"])) for f in spec["fields"]]
+    out["fields"] = [
+        dict(
+            f,
+            label=api.tr(f["label"]),
+            **({"choices": [[k, api.tr(t)] for k, t in f["choices"]]} if "choices" in f else {}),
+        )
+        for f in spec["fields"]
+    ]
     return out
 
 
@@ -215,10 +240,14 @@ def register(api):
     """Called once by the core when the add-on is loaded: register the hooks."""
     api.on_rolls(lambda printer: rolls_for(api, printer))
     api.add_settings(_translated(api, SETTINGS))
-    api.add_route(
-        ROUTE,
-        api.tr("LPR mit Rollenwahl (Job-Ticket)"),
-        lambda job: send_job(api, job),
-        lambda job: check_job(api, job),
-    )
-    api.log("registered", version=getattr(api, "version", "?"))
+    # On unless switched off: the core takes an add-on's route for plan and poster by itself; switching it off
+    # leaves printing to the core (driver or "Druckweg …") – rolls and grammage still come from the add-on.
+    route = _settings(api).get("ticket_route") is not False
+    if route:
+        api.add_route(
+            ROUTE,
+            api.tr("LPR mit Rollenwahl (Job-Ticket)"),
+            lambda job: send_job(api, job),
+            lambda job: check_job(api, job),
+        )
+    api.log("registered", version=getattr(api, "version", "?"), ticket_route=route)
