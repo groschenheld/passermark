@@ -11,6 +11,9 @@
 - Si la conversión no está disponible, por ejemplo sin Ghostscript, el trabajo se interrumpe con un mensaje; nunca sale en color.
 - La impresión en color por estas vías no cambia; con el controlador de Windows, con IPP y con la vía de impresión de un complemento la escala de grises ya funcionaba.
 - En el protocolo druck-direkt.log aparece gray_pdf: true en los trabajos en gris, y el número de bytes difiere del trabajo en color - así se comprueba enseguida en el dispositivo si ha surtido efecto.
+- Formas «al formato final»: el sobrellenado ahora sobrepasa también allí la línea de corte - como vector, continuado en espejo o estirado más allá del formato final, igual que con el sangrado generado; el nuevo ajuste «Tipo de sobrellenado» elige. En espejo trae al sobrellenado el contenido del borde invertido; estirado lo expande - con texto en el borde, estirado es la elección correcta.
+- El sobrellenado sobrepasa siempre al menos el valor configurado de la línea de corte y crece con la forma si esta sobresale del formato final; el sangrado real del archivo prevalece; con un color fijo de sobrellenado se obtiene un borde uniforme en ese color; la vista previa muestra el sobrellenado.
+- Corregido: con las formas «al formato final» faltaba el sobrellenado y el sangrado existente incluso se recortaba. Alrededor del motivo y de la contorno el sobrellenado sigue saliendo de los píxeles vecinos - allí el motivo suele estar sobre fondo blanco y el espejo solo sacaría blanco hacia fuera; por eso el nuevo ajuste solo está disponible para «al formato final».
 
 ## 1.21.1
 

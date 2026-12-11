@@ -11,6 +11,9 @@
 - Si la conversion n'est pas disponible, par exemple sans Ghostscript, le travail s'interrompt avec un message ; il ne sort jamais en couleurs.
 - L'impression en couleurs par ces voies est inchangée ; avec le pilote Windows, avec IPP et avec la voie d'impression d'une extension, le gris fonctionnait déjà.
 - Dans le journal druck-direkt.log apparaît gray_pdf: true pour les travaux en gris, et le nombre d'octets diffère de l'impression couleur - c'est ainsi que l'on vérifie tout de suite à l'appareil si cela a pris effet.
+- Formes «au format final» : le remplissage débordant dépasse désormais aussi la ligne de découpe à cet endroit - en vectoriel, prolongé en miroir ou étiré au-delà du format final, comme avec le fond perdu généré ; le nouveau réglage «Type de remplissage débordant» choisit. En miroir, il amène dans le remplissage le contenu du bord inversé ; étiré, il l'étire - avec du texte au bord, étiré est le bon choix.
+- Le remplissage débordant dépasse toujours d'au moins la valeur réglée au-delà de la ligne de découpe et grandit avec la forme si elle dépasse le format final ; le fond perdu réel du fichier prime ; avec une couleur fixe de remplissage, on obtient un bord uniforme de cette couleur ; l'aperçu montre le remplissage débordant.
+- Corrigé : avec les formes «au format final» le remplissage débordant manquait et le fond perdu existant était même rogné. Autour du motif et de la contour, le remplissage débordant continue de venir des pixels voisins - là, le motif repose le plus souvent sur fond blanc et le miroir n'en tirerait que du blanc vers l'extérieur ; le nouveau réglage n'est donc disponible que pour «au format final».
 
 ## 1.21.1
 

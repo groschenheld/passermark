@@ -8,6 +8,9 @@
 - If the conversion is not available, for example without Ghostscript, the job aborts with a message; it never goes out in colour.
 - Colour printing over these ways is unchanged; over the Windows driver, over IPP and over the print route of an add-on greyscale already worked.
 - The log print-direkt.log shows gray_pdf: true for grey jobs, and the byte count differs from the colour print - that is how to check at the device whether it took effect.
+- Shapes "to the final format": the overfill now reaches beyond the cut there too - as vector, mirrored or stretched beyond the final format, the same way as the generated bleed; new setting "Overfill type" chooses. Mirrored pulls the content at the edge turned around into the overfill, stretched pulls it apart - with text at the edge stretched is the right choice.
+- The overfill always reaches at least the set value over the cut line and grows with the shape if it stands out over the final format; real bleed in the file wins; with a fixed overfill colour the result is an even border in that colour; the preview shows the overfill.
+- Fixed: with shapes "to the final format" the overfill was missing and existing bleed was even cut off. Around the motif and around the contour the overfill keeps coming from the neighbouring pixels - there the motif usually sits on white ground and mirroring would only pull white outwards; the new setting is therefore only available for "to the final format".
 
 ## 1.21.1
 

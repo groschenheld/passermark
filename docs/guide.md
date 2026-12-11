@@ -230,7 +230,7 @@ download of standard profiles.
 
 **Document manipulation**: CMYK conversion with preview, crop to format (also "trim edges" and "remove white
 space"), separate objects onto pages of their own (`objects.py`), CutContour with generated bleed for cutting
-plotters (`cutcontour.py`), reduce file size measure by measure (`shrink.py`), repair/optimise/password
+plotters (`cutcontour.py`; a basic shape onto the trim size gets its bleed by mirroring or stretching the page past the trim, as vectors – 1.21.2), reduce file size measure by measure (`shrink.py`), repair/optimise/password
 (`repair.py`), merge files of any kind.
 
 **Edit mode** (sidebar *Bearbeiten*, `editing.py`, `editops.py`): change text lines (text, font, size), move,

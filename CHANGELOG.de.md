@@ -8,6 +8,9 @@
 - Ist die Umwandlung nicht verfügbar, z. B. ohne Ghostscript, bricht der Auftrag mit einer Meldung ab; er geht nie in Farbe raus.
 - Farbdrucke über diese Wege laufen unverändert; über den Windows-Treiber, über IPP und über den Druckweg eines Addons funktionierte Grau schon.
 - Im Protokoll druck-direkt.log steht bei Grau gray_pdf: true, und die Bytezahl weicht vom Farbdruck ab - so siehst du am Gerät sofort, ob es gegriffen hat.
+- Formen „Auf das Endformat": Der Überfüller reicht jetzt auch dort über die Schnittlinie hinaus - als Vektor, gespiegelt oder gestreckt über das Endformat fortgesetzt, so wie beim erzeugten Anschnitt; die neue Einstellung „Überfüller-Art" wählt. Gespiegelt holt den Inhalt am Rand verkehrt herum in den Überfüller, gestreckt zieht ihn auseinander - bei Text am Rand ist gestreckt die richtige Wahl.
+- Der Überfüller reicht immer mindestens den eingestellten Wert über die Schnittlinie und wächst mit, wenn die Form über das Endformat hinausragt; echter Anschnitt in der Datei geht vor; mit fester Überfüller-Farbe gibt es einen gleichmäßigen Rand in dieser Farbe; die Vorschau zeigt den Überfüller.
+- Behoben: Bei Formen „Auf das Endformat" fehlte der Überfüller, vorhandener Anschnitt wurde sogar weggeschnitten. Um das Motiv und um die Kontur entsteht der Überfüller weiterhin aus den Nachbarpixeln - dort liegt das Motiv meist auf weißem Grund, und Spiegeln würde nur Weiß nach außen ziehen; die neue Einstellung gibt es deshalb nur bei „Auf das Endformat".
 
 ## 1.21.1
 

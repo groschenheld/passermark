@@ -11,6 +11,9 @@
 - Ha az átalakítás nem elérhető, például Ghostscript nélkül, a munka üzenettel megszakad; soha nem megy ki színben.
 - A színes nyomtatás ezeken az utakon változatlan; a Windows-illesztővel, IPP-vel és egy bővítmény nyomtatási útján a szürke már működött.
 - A druck-direkt.log naplóban szürke munkáknál gray_pdf: true áll, és a bájtszám eltér a színes nyomástól - így ellenőrizhető azonnal az eszköznél, hogy hatott-e.
+- «A végleges formátumra» formáknál a túltöltés most ott is túlér a vágóvonalon - vektorosan, tükrözve vagy nyújtva a végleges formátumon túl folytatva, mint a létrehozott levágásnál; az új „Túltöltés típusa” beállítás választ. A tükrözött a szél tartalmát fordítva hozza a túltöltésbe, a nyújtott széthúzza - szövegnél a szélen a nyújtott a helyes választás.
+- A túltöltés mindig legalább a beállított értékkel túlér a vágóvonalon, és együtt nő a formával, ha az túlnyúlik a végleges formátumon; a fájlban lévő valódi levágás élvez elsőbbséget; rögzített túltöltési színnel egyenletes, ebben a színben lévő szegély keletkezik; az előnézet mutatja a túltöltést.
+- Javítva: «a végleges formátumra» formáknál hiányzott a túltöltés, és a meglévő levágást még le is vágták. A motívum körül és a kontúr körül a túltöltés továbbra is a szomszédos képpontokból készül - ott a motívum legtöbbször fehér alapon ül, és a tükrözés csak fehéret húzna kifelé; ezért az új beállítás csak «a végleges formátumra» érhető el.
 
 ## 1.21.1
 

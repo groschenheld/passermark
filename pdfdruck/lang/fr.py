@@ -3807,5 +3807,8 @@ MESSAGES = {
     'aus anderer Quelle installiert': 'installé depuis une autre source',
     'ich': 'moi',
     '{0} Addon(s) verfügbar.': '{0} module(s) disponible(s).',
-    'Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})': "Niveaux de gris via {0} : le fichier n'a pas pu être converti en niveaux de gris – non envoyé ({1})",
+    "Gestreckt": "Étiré",
+    "Überfüller-Art:": "Type de débord :",
+    "Form aufs Endformat: Das Motiv wird über das Endformat hinaus fortgesetzt – gespiegelt (nahtlos) oder gestreckt (wenn ein Spiegelbild sichtbar wäre, z. B. Text am Rand). Um das Motiv herum kommt der Überfüller immer aus den Randfarben.": "Forme sur le format fini : le motif est prolongé au-delà du format fini – en miroir (sans raccord) ou étiré (si un reflet se verrait, p. ex. texte au bord). Autour du motif, le débord vient toujours des couleurs du bord.",
+    "Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})": "Niveaux de gris via {0} : le fichier n'a pas pu être converti en niveaux de gris – non envoyé ({1})",
 }
