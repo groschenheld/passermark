@@ -8,25 +8,33 @@
 Why: over LPR without a job ticket the device uses its own defaults (WebTools Express; manual ColorWave 3600, LPR)
 – "Materialquelle: Automatisch" takes the first roll of the fitting width, the 160 g roll in roll 1.
 
-Format (Océ Job Ticket Interface V2.0, Programmer's Manual, chapters "Syntax and grammar", "Job tickets in a
-stream", setting MediaSource): one job in the stream, "ticket and one data segment" as the manual recommends::
+Two forms of the same ticket (setting "Form des Job-Tickets"):
 
-    *OceJobBegin
-    BeginTicket 2.0
-    JobName "…"
-    UserName "…"
-    BeginOutput
-    MediaSource roll <n>
-    Copies <n>
-    EndOutput
-    EndTicket
-    *OceJobData
+``driver`` (default since 0.2.2) – laid out as Océ's own PostScript drivers do it (PPD of the Océ VarioPrint
+2090/2100/2110 in foomatic-db, *JCLBegin/*JCLToPSInterpreter): stream token "%!" around the separators, ticket token
+"%!*Oce" + tab on every line, CR LF, BeginTicket 2.1, the data as block 1 (segment 1), no *OceJobEnd::
+
+    %!*OceJobBegin%!
+    %!*Oce<tab>BeginTicket 2.1
+    %!*Oce<tab><tab>JobName "…"
+    %!*Oce<tab><tab>BeginBlock 1
+    %!*Oce<tab><tab><tab>segment 1
+    %!*Oce<tab><tab>EndBlock
+    %!*Oce<tab><tab>BeginOutput
+    %!*Oce<tab><tab><tab>includeblock 1
+    %!*Oce<tab><tab><tab>MediaSource roll <n>
+    %!*Oce<tab><tab><tab>Copies <n>
+    %!*Oce<tab><tab>EndOutput
+    %!*Oce<tab>EndTicket
+    %!*OceJobData%!
     <PDF>
-    *OceJobEnd
 
-The manual describes the older Océ devices; that the 3600 maps "roll <n>" to its roll n is not confirmed yet.
-OJT 2.0 has no colour mode – the ticket cannot ask for greyscale.
-Only the standard library; LPR as in RFC 1179 (like the core's own LPR route).
+``manual`` (0.2.0) – the plain form of the Océ Job Ticket Interface V2.0 Programmer's Manual ("ticket and one data
+segment"): *OceJobBegin, BeginTicket 2.0 … EndTicket without tokens, *OceJobData, PDF, *OceJobEnd, LF.
+On site with 0.2.0 (11.12.2026) the prints did not arrive.
+
+Not confirmed at the 3600 yet: either form, and that "roll <n>" is its roll n. OJT has no colour mode – the ticket
+cannot ask for greyscale. Only the standard library; LPR as in RFC 1179 (like the core's own LPR route).
 """
 
 from __future__ import annotations
@@ -41,6 +49,10 @@ SEND_TIMEOUT = 600.0
 CHUNK = 1 << 20
 MAX_STRING = 120  # one ticket line has at most 255 characters
 EOL = b"\n"
+CRLF = b"\r\n"
+FORMS = ("driver", "manual")
+TOKEN = "%!*Oce"  # ticket token of the Océ PS drivers
+STREAM_TOKEN = b"%!"
 
 
 class LprError(Exception):
@@ -71,27 +83,60 @@ def quoted(text: str) -> str:
     return '"' + "".join(out) + '"'
 
 
-def ticket(roll: int, copies: int = 1, title: str = "", user: str = "") -> bytes:
-    """The job ticket (without the separator lines) for one PDF on roll ``roll``."""
+def ticket(roll: int, copies: int = 1, title: str = "", user: str = "", form: str = "driver") -> bytes:
+    """The job ticket (without the separator lines) for one PDF on roll ``roll``, in ``form`` (see FORMS)."""
     if not 1 <= int(roll) <= 99:
         raise ValueError(f"roll {roll!r}")
-    lines = ["BeginTicket 2.0"]
+    if form not in FORMS:
+        raise ValueError(f"form {form!r}")
+    copies = max(1, int(copies))
+    if form == "manual":
+        lines = ["BeginTicket 2.0"]
+        if title:
+            lines.append("JobName " + quoted(title))
+        if user:
+            lines.append("UserName " + quoted(user))
+        lines += ["BeginOutput", f"MediaSource roll {int(roll)}", f"Copies {copies}", "EndOutput", "EndTicket"]
+        return b"".join(x.encode("ascii") + EOL for x in lines)
+    rows = [(1, "BeginTicket 2.1")]
     if title:
-        lines.append("JobName " + quoted(title))
+        rows.append((2, "JobName " + quoted(title)))
     if user:
-        lines.append("UserName " + quoted(user))
-    lines += [
-        "BeginOutput",
-        f"MediaSource roll {int(roll)}",
-        f"Copies {max(1, int(copies))}",
-        "EndOutput",
-        "EndTicket",
+        rows.append((2, "UserName " + quoted(user)))
+    rows += [
+        (2, "BeginBlock 1"),
+        (3, "segment 1"),
+        (2, "EndBlock"),
+        (2, "BeginOutput"),
+        (3, "includeblock 1"),
+        (3, f"MediaSource roll {int(roll)}"),
+        (3, f"Copies {copies}"),
+        (2, "EndOutput"),
+        (1, "EndTicket"),
     ]
-    return b"".join(x.encode("ascii") + EOL for x in lines)
+    return b"".join((TOKEN + "\t" * n + x).encode("ascii") + CRLF for n, x in rows)
+
+
+def form_of(tkt: bytes) -> str:
+    """Which form a ticket from ticket() has."""
+    return "driver" if tkt.startswith(TOKEN.encode()) else "manual"
 
 
 def head_and_tail(tkt: bytes, data_ends_with_eol: bool) -> tuple:
     """The bytes before and after the PDF: separators around ticket and data (data unchanged)."""
+    if form_of(tkt) == "driver":  # as the Océ drivers: no *OceJobEnd
+        return (
+            STREAM_TOKEN
+            + b"*OceJobBegin"
+            + STREAM_TOKEN
+            + CRLF
+            + tkt
+            + STREAM_TOKEN
+            + b"*OceJobData"
+            + STREAM_TOKEN
+            + CRLF,
+            b"",
+        )
     head = b"*OceJobBegin" + EOL + tkt + b"*OceJobData" + EOL
     tail = (b"" if data_ends_with_eol else EOL) + b"*OceJobEnd" + EOL
     return head, tail

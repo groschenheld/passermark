@@ -2,12 +2,12 @@
 
 [English](README.md) · **Deutsch** · Änderungen: [CHANGELOG.de.md](CHANGELOG.de.md)
 
-Version 0.2.0 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
+Version 0.2.2 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
 
 Dieser Zusatz liest die Rollen der ColorWave 3600 selbst per SNMP aus und gibt jeder Rolle ihre Grammatur mit. Liegen
 zwei Rollen gleicher Breite drin (914 mm 160 g und 914 mm 80 g), wählt Passermark damit die 80-g-Rolle. Ab 0.2.0
 druckt der Zusatz Plan und Poster selbst über LPR und sagt dem Gerät per Océ Job Ticket, von welcher Rolle es
-drucken soll. Farbe und Qualität fasst der Zusatz nicht an; Graustufen lehnt sein Druckweg ab (siehe unten).
+drucken soll. Am Gerät ist das noch nicht bestätigt. Farbe und Qualität fasst der Zusatz nicht an; Graustufen lehnt sein Druckweg ab (siehe unten).
 Ohne installierten Zusatz ändert sich an Passermark nichts.
 
 ## Was der Zusatz anmeldet
@@ -16,7 +16,7 @@ Ohne installierten Zusatz ändert sich an Passermark nichts.
 |---|---|
 | `on_rolls` | Rollen per SNMP vom Gerät (Printer-MIB, Eingabetabelle nach RFC 3805): Breite, Restlänge, Papier, Grammatur. Antwortet das Gerät nicht oder meldet es keine Rolle, liest Passermark die Rollen wie bisher. |
 | `add_settings` | SNMP-Community (Standard `public`) und eine Tabelle „Grammatur je Papier“. |
-| `add_route` | Druckweg „LPR mit Rollenwahl (Job-Ticket)“ für Plan und Poster. |
+| `add_route` | Druckweg „LPR mit Rollenwahl (Job-Ticket)“ für Plan und Poster, nur wenn in den Einstellungen eingeschaltet. |
 
 Ränder, Rollenwahl und Drehung bestimmt der Kern.
 
@@ -26,28 +26,39 @@ Warum: Über LPR ohne Job-Ticket nimmt die 3600 ihre Standardeinstellungen aus W
 Abschnitt LPR). Mit „Materialquelle: Automatisch“ druckt sie dann von der ersten passenden Rolle, also von Rolle 1
 mit 160 g, egal welche Rolle Passermark gewählt hat.
 
-Der Zusatz stellt dem PDF deshalb ein Océ Job Ticket voran (Océ Job Ticket Interface V2.0, Programmer's Manual):
+Der Zusatz stellt dem PDF deshalb ein Océ Job Ticket voran. Ab 0.2.2 so, wie Océs eigene PostScript-Treiber es
+einbetten: Kennung `%!` um die Trenner, `%!*Oce` und Tabulatoren vor jeder Ticketzeile, CR LF, `BeginTicket 2.1`,
+die Daten als Block 1. Quelle: PPD-Dateien der Océ VarioPrint 2090/2100/2110 (OpenPrinting foomatic-db,
+`*JCLBegin`/`*JCLToPSInterpreter`). Die Schlüsselwörter stehen im Océ Job Ticket Interface V2.0, Programmer's Manual.
+(Tabulatoren unten als Einrückung.)
 
 ```
-*OceJobBegin
-BeginTicket 2.0
-JobName "…"
-UserName "…"
-BeginOutput
-MediaSource roll 2
-Copies 1
-EndOutput
-EndTicket
-*OceJobData
+%!*OceJobBegin%!
+%!*Oce	BeginTicket 2.1
+%!*Oce		JobName "…"
+%!*Oce		UserName "…"
+%!*Oce		BeginBlock 1
+%!*Oce			segment 1
+%!*Oce		EndBlock
+%!*Oce		BeginOutput
+%!*Oce			includeblock 1
+%!*Oce			MediaSource roll 2
+%!*Oce			Copies 1
+%!*Oce		EndOutput
+%!*Oce	EndTicket
+%!*OceJobData%!
 <PDF>
-*OceJobEnd
 ```
 
 - Die Rollennummer kommt vom Gerät selbst: aus dem Namen der Quelle, den der Zusatz per SNMP liest („Roll 2“).
 - Die Kopien stehen nur im Ticket. Die LPR-Steuerdatei hat eine Druckzeile, sonst würden sie sich vervielfachen.
 - Warteschlange: aus einer Adresse `lpd://host/warteschlange`, sonst `lp`. Die 3600 nimmt jeden Namen an.
-- Der Kern nimmt diesen Druckweg für Plan und Poster von selbst, sobald der Zusatz installiert ist. Umschalten am
-  Addon-Knopf im Plan-&-Poster-Fenster: „Wie eingestellt (Treiber oder „Druckweg …“)“.
+- Der Druckweg ist an, und der Kern nimmt ihn für Plan und Poster von selbst. Umschalten ohne Neustart am
+  Addon-Knopf im Plan-&-Poster-Fenster: „Wie eingestellt (Treiber oder „Druckweg …“)“. Ganz ausschalten:
+  *Einstellungen …* → Haken „Druckweg … anbieten“ weg, Passermark neu starten.
+- *Einstellungen …* → „Form des Job-Tickets“: „Wie der Océ-Treiber“ (Standard) oder „Wie im Handbuch (OJT 2.0,
+  wie 0.2.0)“, also die schlichte Form ohne Kennungen mit LF und `*OceJobEnd`. Gilt ab dem nächsten Druck.
+- Am Gerät mit 0.2.0, Handbuch-Form (11.12.2026): Die Drucke kamen nicht an. Warum, ist noch offen.
 
 Der Druckweg bricht mit einer Meldung ab, statt falsch zu drucken:
 
@@ -115,14 +126,15 @@ Die Geräteadresse findet der Kern wie immer: eigener Eintrag unter „Rollen �
 
 1. Zusatz installieren: *Addons* → *Quellen …* → Passermark → *Branch …* `geraet/colorwave3600`, oder das ZIP mit
    *Aus Datei installieren …*. Fehlerprotokolle einschalten.
-2. Plan & Poster, ColorWave wählen, *Rollen neu lesen*. Erwartet: vier Rollen mit Breite und Grammatur. Der
-   Addon-Knopf zeigt „LPR mit Rollenwahl (Job-Ticket)“.
-3. 160-g-Rolle in Rolle 1, 80-g-Rolle gleicher Breite in einer anderen Rolle. Großen Plan (über 841 mm breit) in
+2. Plan & Poster, ColorWave wählen, *Rollen neu lesen*. Erwartet: vier Rollen mit Breite und Grammatur.
+3. Der Addon-Knopf zeigt „LPR mit Rollenwahl (Job-Ticket)“.
+4. 160-g-Rolle in Rolle 1, 80-g-Rolle gleicher Breite in einer anderen Rolle. Großen Plan (über 841 mm breit) in
    Farbe drucken. Erwartet: 914 mm 80 g.
-4. Am Gerät nachsehen: Kommt der Auftrag mit seinem Namen an? Druckt es nichts, oder steht der Tickettext auf dem
-   Papier: Das Gerät nimmt das Ticket so nicht an. Protokoll über *Fehler melden …* mitschicken.
-5. Kommt er auf 160 g, obwohl im Protokoll `MediaSource roll` mit der Nummer der 80-g-Rolle steht: Die Nummern
+5. Am Gerät nachsehen (WebTools Express → *Aufträge*, Bedienfeld): Kommt der Auftrag mit seinem Namen an? Druckt es nichts, oder steht der Tickettext auf dem
+   Papier: Das Gerät nimmt das Ticket so nicht an. Dann „Form des Job-Tickets“ umstellen und noch einmal drucken.
+   Protokoll über *Fehler melden …* mitschicken, mit Teil `addon-colorwave3600.log`.
+6. Kommt er auf 160 g, obwohl im Protokoll `MediaSource roll` mit der Nummer der 80-g-Rolle steht: Die Nummern
    zählen am Gerät anders. Protokoll mitschicken.
-6. Zwei Kopien drucken. Erwartet: zwei, nicht vier.
-7. Einen Plan in Graustufen drucken. Erwartet: Abbruch mit Meldung, kein Druck.
-8. Rolle wechseln (anderes Papier auf eine andere Rolle), Rollen neu lesen, wieder drucken.
+7. Zwei Kopien drucken. Erwartet: zwei, nicht vier.
+8. Einen Plan in Graustufen drucken. Erwartet: Abbruch mit Meldung, kein Druck.
+9. Rolle wechseln (anderes Papier auf eine andere Rolle), Rollen neu lesen, wieder drucken.

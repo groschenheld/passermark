@@ -56,7 +56,7 @@ def test_installed_loaded_and_matched():
         for name in ("Canon colorWAVE 3800", "Colorwave 3500", "EPSON SC-T7700DPS Series"):
             assert m.for_printer(name, "-") == [], name
         assert [(x.manifest.id, k) for x, k, _label in m.routes(PRINTER)] == [("colorwave3600", "lpr-ticket")]
-        assert m.chosen_route(PRINTER) == (lo, "lpr-ticket")  # the core takes an add-on's route by default
+        assert m.chosen_route(PRINTER) == (lo, "lpr-ticket")  # the core takes an add-on's route by itself
         assert m.plan_defaults(PRINTER, "plan") == {}
     finally:
         fake.stop()
@@ -129,7 +129,7 @@ def test_large_plan_over_the_route_names_the_80_g_roll():
         res = m.run_route(lo, "lpr-ticket", _job(path, roll))
         assert res.ok and res.job_id
         data = lpd.wait()[0]["data"]
-        assert b"\nMediaSource roll 2\n" in data and data.endswith(b"%%EOF\n*OceJobEnd\n")
+        assert b"\tMediaSource roll 2\r\n" in data and data.endswith(b"%!*OceJobData%!\r\n%PDF-1.7\n%%EOF\n")
         try:
             m.run_route(lo, "lpr-ticket", _job(path, roll, "gray"))
         except addons.AddonError as e:
@@ -141,6 +141,19 @@ def test_large_plan_over_the_route_names_the_80_g_roll():
         fake.stop()
         lpd.stop()
         os.remove(path)
+
+
+def test_switched_off_the_core_prints_itself():
+    """ticket_route off: no route after the next load, the core prints as without the add-on."""
+    fake = FakeColorWave(table(ROWS))
+    try:
+        addons.save_settings_of("colorwave3600", {"ticket_route": False})
+        m, lo = _loaded(fake.start())
+        assert m.routes(PRINTER) == [] and m.chosen_route(PRINTER) is None
+        assert lo.active and m.rolls(PRINTER)[1] is lo
+    finally:
+        addons.save_settings_of("colorwave3600", {})
+        fake.stop()
 
 
 def test_papers_stay_in_the_settings():

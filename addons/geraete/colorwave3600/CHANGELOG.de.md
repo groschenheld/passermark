@@ -2,6 +2,22 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 0.2.2
+
+- Der Druckweg „LPR mit Rollenwahl (Job-Ticket)“ ist wieder an. Ausschalten in den Einstellungen.
+- Das Ticket hat jetzt die Form, in der Océs eigene PostScript-Treiber es einbetten (PPD der Océ VarioPrint
+  2090/2100/2110): `%!*OceJobBegin%!`, jede Ticketzeile mit `%!*Oce` und Tabulatoren, CR LF, `BeginTicket 2.1`,
+  Daten als Block 1, `%!*OceJobData%!`, kein `*OceJobEnd`. Die schlichte Form aus 0.2.0 ist in den Einstellungen
+  wählbar („Form des Job-Tickets“). Am Gerät noch nicht bestätigt.
+- Protokoll: `route: send` mit `form`.
+
+## 0.2.1
+
+- Der Druckweg „LPR mit Rollenwahl (Job-Ticket)“ ist jetzt aus, bis er in den Einstellungen eingeschaltet wird
+  (wirkt nach Neustart). Grund: Mit 0.2.0 kamen die Drucke am Gerät nicht an. Der Kern nimmt den Druckweg eines
+  Zusatzes von selbst, deshalb druckte mit installiertem Zusatz gar nichts mehr. Die Ursache ist noch offen.
+- Protokoll: `registered` zeigt, ob der Druckweg an ist.
+
 ## 0.2.0
 
 - Neuer Druckweg „LPR mit Rollenwahl (Job-Ticket)“ für Plan und Poster: Das PDF geht über LPR mit einem Océ Job

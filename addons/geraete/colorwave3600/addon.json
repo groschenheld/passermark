@@ -3,7 +3,7 @@
   "api": 1,
   "id": "colorwave3600",
   "name": "Canon/Océ ColorWave 3600",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "requires": "1.21.0",
   "kind": "device",
   "description": "Rollen per SNMP vom Gerät mit Grammatur – Druck per LPR mit Job-Ticket auf die gewählte Rolle",

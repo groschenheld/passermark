@@ -35,6 +35,7 @@ def texts() -> set:
     out.add(spec["title"])
     out.update(c["label"] for c in spec["table"]["columns"])
     out.update(f["label"] for f in spec["fields"])
+    out.update(t for f in spec["fields"] for _k, t in f.get("choices", []))
     return out
 
 

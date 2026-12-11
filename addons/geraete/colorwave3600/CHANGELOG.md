@@ -2,6 +2,22 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 0.2.2
+
+- The print route “LPR mit Rollenwahl (Job-Ticket)” is on again. Switch off in the settings.
+- The ticket now has the form in which Océ's own PostScript drivers embed it (PPD of the Océ VarioPrint
+  2090/2100/2110): `%!*OceJobBegin%!`, every ticket line with `%!*Oce` and tabs, CR LF, `BeginTicket 2.1`, data as
+  block 1, `%!*OceJobData%!`, no `*OceJobEnd`. The plain form of 0.2.0 can be chosen in the settings (“Form des
+  Job-Tickets”). Not confirmed at the device yet.
+- Log: `route: send` with `form`.
+
+## 0.2.1
+
+- The print route “LPR mit Rollenwahl (Job-Ticket)” is now off until switched on in the settings (takes effect after
+  a restart). Reason: with 0.2.0 the prints did not arrive at the device. The core takes an add-on's route by itself,
+  so with the add-on installed nothing printed any more. The cause is still open.
+- Log: `registered` shows whether the route is on.
+
 ## 0.2.0
 
 - New print route “LPR mit Rollenwahl (Job-Ticket)” for plan and poster: the PDF goes over LPR with an Océ Job
