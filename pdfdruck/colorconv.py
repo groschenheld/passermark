@@ -12,6 +12,7 @@ options per profile (e.g. the driver color matching OFF).
 
 from __future__ import annotations
 
+import os
 import subprocess
 
 from .l10n import tr
@@ -61,3 +62,34 @@ def convert(src: str, dst: str, icc: str, intent: str = "relative", bpc: bool = 
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
         raise RuntimeError(tr("Ghostscript-Fehler:\n") + (r.stderr or r.stdout)[-2000:])
+
+
+def to_gray(src: str, dst: str) -> None:
+    """Convert ``src`` to pure grey (DeviceGray) with Ghostscript and write ``dst``: vectors and text stay vectors,
+    images become grey. For direct routes that know no grey mode (LPR, port 9100) – the device gets a file that
+    cannot print in colour."""
+    from . import platform as _platform
+
+    gs = _platform.ghostscript()
+    if not gs:
+        raise RuntimeError(tr("Ghostscript (gs) ist nicht installiert."))
+    cmd = [
+        gs,
+        "-q",
+        "-dNOPAUSE",
+        "-dBATCH",
+        "-dSAFER",
+        "-sDEVICE=pdfwrite",
+        "-dCompatibilityLevel=1.7",
+        "-dAutoRotatePages=/None",
+        "-sColorConversionStrategy=Gray",
+        "-sProcessColorModel=DeviceGray",
+        "-dPassThroughJPEGImages=false",
+        "-dPassThroughJPXImages=false",
+        "-o",
+        dst,
+        src,
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, **_platform.hidden_subprocess_kwargs())
+    if r.returncode != 0 or not os.path.exists(dst) or os.path.getsize(dst) == 0:
+        raise RuntimeError(tr("Ghostscript-Fehler:\n") + (r.stderr or r.stdout or "")[-2000:])

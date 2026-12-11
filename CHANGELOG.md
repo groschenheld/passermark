@@ -2,6 +2,16 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.2
+
+- Fixed: greyscale printing over the direct print ways LPR and port 9100 had no effect since 1.20.3 - the job went out in colour. These ways cannot ask the device for greyscale, only IPP can; up to 1.20.2 Passermark rastered to grey beforehand, and that step was lost with the plan & poster rework. Now the PDF is converted to pure grey before sending; lines and text stay vectors, plans stay sharp.
+- If the conversion is not available, for example without Ghostscript, the job aborts with a message; it never goes out in colour.
+- Colour printing over these ways is unchanged; over the Windows driver, over IPP and over the print route of an add-on greyscale already worked.
+- The log print-direkt.log shows gray_pdf: true for grey jobs, and the byte count differs from the colour print - that is how to check at the device whether it took effect.
+- Shapes "to the final format": the overfill now reaches beyond the cut there too - as vector, mirrored or stretched beyond the final format, the same way as the generated bleed; new setting "Overfill type" chooses. Mirrored pulls the content at the edge turned around into the overfill, stretched pulls it apart - with text at the edge stretched is the right choice.
+- The overfill always reaches at least the set value over the cut line and grows with the shape if it stands out over the final format; real bleed in the file wins; with a fixed overfill colour the result is an even border in that colour; the preview shows the overfill.
+- Fixed: with shapes "to the final format" the overfill was missing and existing bleed was even cut off. Around the motif and around the contour the overfill keeps coming from the neighbouring pixels - there the motif usually sits on white ground and mirroring would only pull white outwards; the new setting is therefore only available for "to the final format".
+
 ## 1.21.1
 
 - One path for rolls: "Reload rolls" in the plan & poster window, "Rolls ... -> Query" and printing now all go through the same function, which asks the add-on first and then the device as before. The plan window and printing show the same rolls, with every detail the add-on supplies, for example the paper weight; after "Reload rolls" the roll shows "from device (add-on)" and the papers are right away in the calibration.
@@ -1255,6 +1265,7 @@ First version of Passermark, built on pdfToolkit 1.4.0 (all features adopted).
     page
 - Independently installable alongside pdfToolkit (own paths, admin helper, polkit rule, single instance)
 - Own icon; all texts in German, English, Hungarian, Spanish, French
+
 
 
 

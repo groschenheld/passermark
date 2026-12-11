@@ -471,6 +471,76 @@ def test_route_the_system_uses():
     assert not printroute.auto("", "CW").ok
 
 
+def test_gray_over_lpr_and_9100_is_a_grey_pdf():
+    """LPR and port 9100 know no grey mode: the PDF itself goes out grey (Ghostscript, vectors stay). Without
+    Ghostscript the job stops – grey never prints in colour (1.21.2, ColorWave over LPR printed in colour)."""
+    from pdfdruck import colorconv
+    from pdfdruck import platform as pm_platform
+
+    opt = printers.Option(
+        "ColorModel", "Farbmodus", "", [printers.Choice("2", "Farbe"), printers.Choice("1", "Graustufen")], "2"
+    )
+
+    class Caps(_Caps):
+        roles = {"color": "ColorModel"}
+        options = {"ColorModel": opt}
+
+    old_gs, old_run = pm_platform.ghostscript, colorconv.subprocess.run
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        with open(cmd[cmd.index("-o") + 1], "wb") as f:
+            f.write(b"%PDF-1.7 grey")
+        return colorconv.subprocess.CompletedProcess(cmd, 0, "", "")
+
+    try:
+        # with Ghostscript: the grey file is what the device gets
+        pm_platform.ghostscript, colorconv.subprocess.run = (lambda: "gs"), fake_run
+        store = {}
+        port = _lpd_server(store)
+        sess = _Session({"printers": {"CW": {"route": {"uri": f"lpd://127.0.0.1:{port}/lp"}}}})
+        with tempfile.TemporaryDirectory() as d:
+            printjob.send_prepared(sess, "CW", Caps(), _pdf(os.path.join(d, "p.pdf")), "T", {"ColorModel": "1"}, 1)
+        assert store["\x03"][1] == b"%PDF-1.7 grey"
+        assert "-sColorConversionStrategy=Gray" in calls[0] and "-sProcessColorModel=DeviceGray" in calls[0]
+        # colour stays untouched – no conversion at all
+        calls.clear()
+        store = {}
+        port = _lpd_server(store)
+        sess.cfg["printers"]["CW"]["route"]["uri"] = f"lpd://127.0.0.1:{port}/lp"
+        with tempfile.TemporaryDirectory() as d:
+            path = _pdf(os.path.join(d, "p.pdf"))
+            printjob.send_prepared(sess, "CW", Caps(), path, "T", {"ColorModel": "2"}, 1)
+            assert store["\x03"][1] == open(path, "rb").read() and not calls
+        # without Ghostscript: stop, nothing sent
+        pm_platform.ghostscript = lambda: None
+        store = {}
+        port = _lpd_server(store)
+        sess.cfg["printers"]["CW"]["route"]["uri"] = f"lpd://127.0.0.1:{port}/lp"
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                printjob.send_prepared(sess, "CW", Caps(), _pdf(os.path.join(d, "p.pdf")), "T", {"ColorModel": "1"}, 1)
+            except RuntimeError as e:
+                assert "nicht gesendet" in str(e) or "not sent" in str(e)
+            else:
+                raise AssertionError("grey without Ghostscript went out")
+        assert "\x03" not in store
+    finally:
+        pm_platform.ghostscript, colorconv.subprocess.run = old_gs, old_run
+    # with a real Ghostscript: no colour left in the page
+    if pm_platform.ghostscript():
+        import pypdfium2 as pdfium
+
+        with tempfile.TemporaryDirectory() as d:
+            src = _pdf(os.path.join(d, "p.pdf"), 100, 100)
+            colorconv.to_gray(src, os.path.join(d, "g.pdf"))
+            doc = pdfium.PdfDocument(os.path.join(d, "g.pdf"))
+            img = doc[0].render(scale=0.5).to_pil().convert("RGB")
+            assert all(r == g == b for r, g, b in img.getdata())
+            doc.close()
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

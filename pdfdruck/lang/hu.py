@@ -3807,4 +3807,8 @@ MESSAGES = {
     'aus anderer Quelle installiert': 'más forrásból telepítve',
     'ich': 'én',
     '{0} Addon(s) verfügbar.': '{0} bővítmény érhető el.',
+    "Gestreckt": "Nyújtott",
+    "Überfüller-Art:": "Túltöltés módja:",
+    "Form aufs Endformat: Das Motiv wird über das Endformat hinaus fortgesetzt – gespiegelt (nahtlos) oder gestreckt (wenn ein Spiegelbild sichtbar wäre, z. B. Text am Rand). Um das Motiv herum kommt der Überfüller immer aus den Randfarben.": "Forma a vágott méretre: a motívum a vágott méreten túl folytatódik – tükrözve (varrat nélkül) vagy nyújtva (ha a tükörkép látszana, pl. szöveg a szélen). A motívum körül a túltöltés mindig a szélszínekből készül.",
+    "Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})": "Szürkeárnyalat ({0}): a fájlt nem sikerült szürkeárnyalatossá alakítani – nem lett elküldve ({1})",
 }

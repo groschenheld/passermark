@@ -5,6 +5,16 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.2
+
+- Javítva: a szürkeárnyalatos nyomtatás az LPR és a 9100-es port közvetlen nyomtatási útjain az 1.20.3 óta nem hatott - a munka színben ment ki. Ezek az utak nem kérhetnek szürkeárnyalatot az eszköztől, csak az IPP tudja; az 1.20.2-ig a Passermark ezért előbb szürkébe raszterezett, és ez a lépés a terv és plakát átalakításával elveszett. Most a PDF küldés előtt tiszta szürkébe alakul; a vonalak és a szöveg vektorok maradnak, a tervek élesek maradnak.
+- Ha az átalakítás nem elérhető, például Ghostscript nélkül, a munka üzenettel megszakad; soha nem megy ki színben.
+- A színes nyomtatás ezeken az utakon változatlan; a Windows-illesztővel, IPP-vel és egy bővítmény nyomtatási útján a szürke már működött.
+- A druck-direkt.log naplóban szürke munkáknál gray_pdf: true áll, és a bájtszám eltér a színes nyomástól - így ellenőrizhető azonnal az eszköznél, hogy hatott-e.
+- «A végleges formátumra» formáknál a túltöltés most ott is túlér a vágóvonalon - vektorosan, tükrözve vagy nyújtva a végleges formátumon túl folytatva, mint a létrehozott levágásnál; az új „Túltöltés típusa” beállítás választ. A tükrözött a szél tartalmát fordítva hozza a túltöltésbe, a nyújtott széthúzza - szövegnél a szélen a nyújtott a helyes választás.
+- A túltöltés mindig legalább a beállított értékkel túlér a vágóvonalon, és együtt nő a formával, ha az túlnyúlik a végleges formátumon; a fájlban lévő valódi levágás élvez elsőbbséget; rögzített túltöltési színnel egyenletes, ebben a színben lévő szegély keletkezik; az előnézet mutatja a túltöltést.
+- Javítva: «a végleges formátumra» formáknál hiányzott a túltöltés, és a meglévő levágást még le is vágták. A motívum körül és a kontúr körül a túltöltés továbbra is a szomszédos képpontokból készül - ott a motívum legtöbbször fehér alapon ül, és a tükrözés csak fehéret húzna kifelé; ezért az új beállítás csak «a végleges formátumra» érhető el.
+
 ## 1.21.1
 
 - Egy út a tekercsekhez: a tekercsek újraolvasása a terv és plakát ablakban, a tekercsek lekérdezése és a nyomtatás most ugyanazon a függvényen megy át, amely először a bővítményt kérdezi, majd mint korábban magát az eszközt. A tervablak és a nyomtatás ugyanazokat a tekercseket mutatja, a bővítménytől kapott összes adattal, például a négyzetméter-súlyjal; a tekercsek újraolvasása után a tekercsnél „az eszköztől (bővítmény)” áll, és a papírok azonnal a kalibrációban vannak.
@@ -816,6 +826,7 @@
   Code 128 saját olvasóval, ellenőrző összeggel
 - Javítva: a változó adatok az elosztás kiválasztása nélkül „rekordonként a teljes dokumentum másolatát”
   használták a „minden lapon a következő rekord” helyett
+
 
 
 

@@ -3807,4 +3807,8 @@ MESSAGES = {
     'aus anderer Quelle installiert': 'installed from another source',
     'ich': 'me',
     '{0} Addon(s) verfügbar.': '{0} add-on(s) available.',
+    "Gestreckt": "Stretched",
+    "Überfüller-Art:": "Bleed type:",
+    "Form aufs Endformat: Das Motiv wird über das Endformat hinaus fortgesetzt – gespiegelt (nahtlos) oder gestreckt (wenn ein Spiegelbild sichtbar wäre, z. B. Text am Rand). Um das Motiv herum kommt der Überfüller immer aus den Randfarben.": "Shape on the trim size: the artwork is continued past the trim size – mirrored (seamless) or stretched (where a mirror image would show, e.g. text at the edge). Around the artwork the bleed always comes from the edge colours.",
+    "Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})": "Greyscale via {0}: the file could not be converted to greyscale – not sent ({1})",
 }

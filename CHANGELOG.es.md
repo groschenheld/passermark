@@ -5,6 +5,16 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.21.2
+
+- Corregido: la impresión en escala de grises por las vías de impresión directa LPR y puerto 9100 no surtía efecto desde la 1.20.3 - el trabajo salía en color. Estas vías no pueden pedir escala de grises al dispositivo, solo IPP puede; hasta la 1.20.2 Passermark rasterizaba antes en gris, y ese paso se perdió con la reestructuración de plan y póster. Ahora el PDF se convierte a gris puro antes del envío; las líneas y el texto siguen siendo vectores, los planos siguen nítidos.
+- Si la conversión no está disponible, por ejemplo sin Ghostscript, el trabajo se interrumpe con un mensaje; nunca sale en color.
+- La impresión en color por estas vías no cambia; con el controlador de Windows, con IPP y con la vía de impresión de un complemento la escala de grises ya funcionaba.
+- En el protocolo druck-direkt.log aparece gray_pdf: true en los trabajos en gris, y el número de bytes difiere del trabajo en color - así se comprueba enseguida en el dispositivo si ha surtido efecto.
+- Formas «al formato final»: el sobrellenado ahora sobrepasa también allí la línea de corte - como vector, continuado en espejo o estirado más allá del formato final, igual que con el sangrado generado; el nuevo ajuste «Tipo de sobrellenado» elige. En espejo trae al sobrellenado el contenido del borde invertido; estirado lo expande - con texto en el borde, estirado es la elección correcta.
+- El sobrellenado sobrepasa siempre al menos el valor configurado de la línea de corte y crece con la forma si esta sobresale del formato final; el sangrado real del archivo prevalece; con un color fijo de sobrellenado se obtiene un borde uniforme en ese color; la vista previa muestra el sobrellenado.
+- Corregido: con las formas «al formato final» faltaba el sobrellenado y el sangrado existente incluso se recortaba. Alrededor del motivo y de la contorno el sobrellenado sigue saliendo de los píxeles vecinos - allí el motivo suele estar sobre fondo blanco y el espejo solo sacaría blanco hacia fuera; por eso el nuevo ajuste solo está disponible para «al formato final».
+
 ## 1.21.1
 
 - Un único camino para los rollos: leer de nuevo los rollos en la ventana de plan y póster, consultar los rollos y la impresión pasan ahora por la misma función, que pregunta primero al complemento y luego al dispositivo, como hasta ahora. La ventana de plan y la impresión muestran los mismos rollos, con todos los datos que aporta el complemento, por ejemplo el gramaje; después de leer de nuevo los rollos, el rollo indica «del dispositivo (complemento)» y los papeles aparecen enseguida en la calibración.
@@ -829,6 +839,7 @@
   con su propio lector con suma de control
 - Corregido: los datos variables usaban «una copia del documento entero por registro» sin elegir la
   distribución en lugar de «el siguiente registro en cada página»
+
 
 
 

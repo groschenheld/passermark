@@ -791,6 +791,20 @@ class CutContourDialog(QDialog):
         row.addWidget(self.cmb_bcol, 1)
         row.addWidget(self.btn_bcol)
         f.addRow(tr("Überfüller-Farbe:"), row)
+        self.cmb_bmode = QComboBox()
+        fill_combo(
+            self.cmb_bmode,
+            [("mirror", tr("Gespiegelt")), ("stretch", tr("Gestreckt"))],
+            self.s.bleed_mode if self.s.bleed_mode in ("mirror", "stretch") else "mirror",
+        )
+        self.cmb_bmode.setToolTip(
+            tr(
+                "Form aufs Endformat: Das Motiv wird über das Endformat hinaus fortgesetzt – gespiegelt (nahtlos) "
+                "oder gestreckt (wenn ein Spiegelbild sichtbar wäre, z. B. Text am Rand). Um das Motiv herum kommt "
+                "der Überfüller immer aus den Randfarben."
+            )
+        )
+        f.addRow(tr("Überfüller-Art:"), self.cmb_bmode)
         self.chk_seams = QCheckBox(tr("Mischkanten im Motiv bereinigen (bis ~1 mm, nur flächige Motive)"))
         self.chk_seams.setToolTip(
             tr(
@@ -833,6 +847,7 @@ class CutContourDialog(QDialog):
         """Wire the settings to the dependent fields and to the delayed automatic preview."""
         self.cmb_shape.currentIndexChanged.connect(self._sync)
         self.cmb_bcol.currentIndexChanged.connect(self._sync)
+        self.cmb_single.currentIndexChanged.connect(self._sync)
         self.chk_bleed.toggled.connect(self._sync)
         self.cmb_out.currentIndexChanged.connect(self._sync)
         # automatic preview: every setting -> wait briefly -> compute anew in the background
@@ -845,6 +860,7 @@ class CutContourDialog(QDialog):
             self.cmb_shape.currentIndexChanged,
             self.cmb_single.currentIndexChanged,
             self.cmb_bcol.currentIndexChanged,
+            self.cmb_bmode.currentIndexChanged,
             self.chk_bleed.toggled,
             self.cmb_out.currentIndexChanged,
             self.chk_seams.toggled,
@@ -911,6 +927,7 @@ class CutContourDialog(QDialog):
             self.cmb_single,
             self.cmb_out,
             self.cmb_bcol,
+            self.cmb_bmode,
             self.cmb_dpi,
             self.chk_seams,
             self.chk_bleed,
@@ -952,6 +969,7 @@ class CutContourDialog(QDialog):
                 pick(self.cmb_bcol, "fixed")
             else:
                 pick(self.cmb_bcol, "auto")
+            pick(self.cmb_bmode, s.bleed_mode if s.bleed_mode in ("mirror", "stretch") else "mirror")
             self.ed_spot.setText(s.spot or "CutContour")
             self.spn_stroke.setValue(s.stroke_pt)
             self.spn_margin.setValue(s.margin_mm)
@@ -989,6 +1007,8 @@ class CutContourDialog(QDialog):
         self.btn_bcol.setEnabled(on and self.cmb_bcol.currentData() == "fixed")
         shape = self.cmb_shape.currentData()
         contour = shape == "contour"
+        onto_trim = not contour and self.cmb_single.currentData() == "trim"
+        self.cmb_bmode.setEnabled(on and onto_trim and self.cmb_bcol.currentData() != "fixed")
         self.spn_smooth.setEnabled(contour)
         self.chk_inner.setEnabled(contour)
         self.spn_corner.setEnabled(shape == "rounded")
@@ -1019,6 +1039,7 @@ class CutContourDialog(QDialog):
         s.shift_x_mm, s.shift_y_mm = self.spn_sx.value(), self.spn_sy.value()
         s.per_object = bool(self.cmb_out.currentData())
         s.bleed_color = self._bcol if self.cmb_bcol.currentData() == "fixed" else ""
+        s.bleed_mode = self.cmb_bmode.currentData() or "mirror"
         s.clean_seams = self.chk_seams.isChecked()
         s.offset_mm = self.spn_off.value()
         s.smooth_mm = self.spn_smooth.value()

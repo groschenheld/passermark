@@ -1,6 +1,6 @@
 # Passermark – features and code guide
 
-State: version 1.21.1 (December 2026). Written for a reader who wants to understand the program as a whole –
+State: version 1.21.2 (December 2026). Written for a reader who wants to understand the program as a whole –
 what it does for the user and how the code is built – before reviewing or changing it.
 
 How this fits with the other documents:
@@ -168,7 +168,7 @@ from the registry, `printers_win.port_route`; CUPS device URI), then LPR, 9100; 
 A direct route is only stored after a successful check. Print and plan/poster windows show a label next to the
 printer (`gui/common.show_route`); `printjob.send_prepared` takes the route for every job, a failure is an error –
 never a silent fallback to the driver. Greyscale asked for (`printers.wants_gray`) -> IPP `print-color-mode
-monochrome`. **IPP data** (`Route.fmt`): automatic = PDF if the device lists it, otherwise PWG raster; or fixed. PWG
+monochrome`; LPR and port 9100 know no grey mode, so the PDF itself is made grey first (`colorconv.to_gray`, Ghostscript, vectors stay) – without Ghostscript the job stops (1.21.2). **IPP data** (`Route.fmt`): automatic = PDF if the device lists it, otherwise PWG raster; or fixed. PWG
 raster (`pwgraster.py`, PWG 5102.4): Passermark renders the PDF in strips and sends sRGB/sGray pictures (the device
 reproduces sRGB colorimetrically); width rounded down to whole points; copies as repeated pages. Every IPP job is
 checked with Validate-Job first (monochrome refused -> process-monochrome; since 1.21 a refused roll/paper or a refused
@@ -230,7 +230,7 @@ download of standard profiles.
 
 **Document manipulation**: CMYK conversion with preview, crop to format (also "trim edges" and "remove white
 space"), separate objects onto pages of their own (`objects.py`), CutContour with generated bleed for cutting
-plotters (`cutcontour.py`), reduce file size measure by measure (`shrink.py`), repair/optimise/password
+plotters (`cutcontour.py`; a basic shape onto the trim size gets its bleed by mirroring or stretching the page past the trim, as vectors – 1.21.2), reduce file size measure by measure (`shrink.py`), repair/optimise/password
 (`repair.py`), merge files of any kind.
 
 **Edit mode** (sidebar *Bearbeiten*, `editing.py`, `editops.py`): change text lines (text, font, size), move,

@@ -390,6 +390,77 @@ def test_fast_shape_on_trim_without_rendering():
     assert not cutcontour.is_fast(cutcontour.CutSettings(shape="contour", fit="trim"))
 
 
+def test_fast_shape_on_trim_gets_mirrored_or_stretched_bleed():
+    """Basic shape onto the trim size with bleed on (1.21.2): the page content is continued past the trim as vectors
+    (mirrored or stretched), at least "bleed" beyond the cut line; fixed colour = plain border; off = nothing."""
+    import io
+
+    import pikepdf
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=(60 * MM, 60 * MM))  # round sticker, artwork exactly on the trim (no bleed)
+    c.setFillColorRGB(1, 0, 0)
+    c.rect(0, 0, 30 * MM, 60 * MM, fill=1, stroke=0)
+    c.setFillColorRGB(0, 0, 1)
+    c.rect(30 * MM, 0, 30 * MM, 60 * MM, fill=1, stroke=0)
+    c.showPage()
+    c.save()
+    src = buf.getvalue()
+
+    def run(**kw):
+        doc = pdfium.PdfDocument(src)
+        res, n = cutcontour.make(doc, cutcontour.CutSettings(shape="circle", fit="trim", **kw))
+        out = io.BytesIO()
+        res.save(out)
+        res.close()
+        return out.getvalue()
+
+    def pixel(data, x_mm, y_mm):
+        pk = pikepdf.open(io.BytesIO(data))
+        mb = [float(v) for v in pk.pages[0].MediaBox]
+        pk.close()
+        doc = pdfium.PdfDocument(data)
+        img = doc[0].render(scale=4).to_pil().convert("RGB")
+        doc.close()
+        k = img.width / (mb[2] - mb[0])
+        return img.getpixel((int((x_mm * MM - mb[0]) * k), int((mb[3] - y_mm * MM) * k))), mb
+
+    for mode in ("mirror", "stretch"):
+        data = run(bleed=True, bleed_mm=2, bleed_mode=mode)
+        assert b"/PTPage0" in data and b"PTBleed" not in data
+        left, mb = pixel(data, -1, 30)  # 1 mm left of the trim: continued red
+        right, _ = pixel(data, 61, 30)  # 1 mm right of the trim: continued blue
+        top, _ = pixel(data, 10, 61)
+        assert left[0] > 200 and left[2] < 60, (mode, left)
+        assert right[2] > 200 and right[0] < 60, (mode, right)
+        assert top[0] > 200 and top[2] < 60, (mode, top)
+        assert abs(mb[0] + 2 * MM) < 0.05 and abs(mb[2] - 62 * MM) < 0.05, mb  # the page holds the bleed
+    # the cut line reaches past the trim (offset +1 mm): the bleed grows with it – still 2 mm beyond the line
+    data = run(bleed=True, bleed_mm=2, offset_mm=1)
+    _, mb = pixel(data, 30, 30)
+    assert abs(mb[0] + 3 * MM) < 0.05, mb
+    # fixed colour: a plain border, no page copies
+    data = run(bleed=True, bleed_mm=2, bleed_color="#00ff00")
+    assert b"/PTPage0" not in data
+    green, _ = pixel(data, -1, 30)
+    assert green[1] > 200 and green[0] < 60 and green[2] < 60, green
+    # bleed off: as before – the line only
+    data = run(bleed=False)
+    assert b"/PTPage0" not in data
+    # preview: the same bleed as a picture around the trim
+    rgba = np.zeros((120, 120, 4), np.uint8)
+    rgba[:, :60, 0] = 255
+    rgba[:, 60:, 2] = 255
+    rgba[:, :, 3] = 255
+    r = cutcontour.compute(
+        None, cutcontour.CutSettings(shape="circle", fit="trim", bleed_mm=2), rgba, (60 * MM, 60 * MM), trim=None
+    )
+    o = r.objects[0]
+    assert o.bleed_rgba is not None and o.bleed_box is not None
+    assert o.bleed_rgba[60, 0, 0] == 255 and o.bleed_rgba[60, -1, 2] == 255
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

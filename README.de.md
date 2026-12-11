@@ -1,4 +1,4 @@
-# Passermark 1.21.1
+# Passermark 1.21.2
 
 PDF-Betrachter, Druckwerkzeug und Druckvorstufen-Werkzeugkasten für **Linux und Windows**. Freie Software
 (GPL-3.0-or-later).

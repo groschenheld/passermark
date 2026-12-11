@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 
 from . import colorconv, config, layout, printers, printroute
@@ -386,16 +387,37 @@ def _log_direct(entry: dict):
 
 
 def _send_direct(route, printer: str, job: str, title: str, copies: int, sent, gray=False):
-    """Direct route (IPP/LPR/port 9100): the finished PDF (or PWG raster over IPP), copies, grey."""
+    """Direct route (IPP/LPR/port 9100): the finished PDF (or PWG raster over IPP), copies, grey.
+    LPR and port 9100 cannot ask the device for grey: there the PDF itself is made grey first (Ghostscript) – grey
+    never prints in colour. Without Ghostscript the job stops instead of going out in colour (1.21.2)."""
     media = printroute.page_mm(job)
     entry = {"printer": printer, "route": route.uri, "format": route.fmt or "auto", "media_mm": media}
-    entry.update(gray=gray, copies=copies, bytes=os.path.getsize(job))
+    tmp = None
     try:
-        res = printroute.send(route, job, title, copies, media, "", gray)
-    except printroute.RouteError as e:
-        log.warning("Direktdruck %s → %s fehlgeschlagen: %s", printer, route.uri, e)
-        _log_direct(dict(entry, error=str(e)[:300]))
-        raise RuntimeError(tr("Direktdruck an {0} fehlgeschlagen: {1}").format(route.uri, e)) from e
+        if gray and route.kind in ("lpr", "raw"):
+            tmp = tempfile.mkdtemp(prefix="pdfdruck-gray-", dir=os.environ.get("XDG_RUNTIME_DIR") or None)
+            grey = os.path.join(tmp, "job-gray.pdf")
+            try:
+                colorconv.to_gray(job, grey)
+            except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+                _log_direct(dict(entry, gray=True, error=str(e)[:300]))
+                raise RuntimeError(
+                    tr(
+                        "Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})"
+                    ).format(route.uri, e)
+                ) from e
+            job = grey
+            entry["gray_pdf"] = True
+        entry.update(gray=gray, copies=copies, bytes=os.path.getsize(job))
+        try:
+            res = printroute.send(route, job, title, copies, media, "", gray)
+        except printroute.RouteError as e:
+            log.warning("Direktdruck %s → %s fehlgeschlagen: %s", printer, route.uri, e)
+            _log_direct(dict(entry, error=str(e)[:300]))
+            raise RuntimeError(tr("Direktdruck an {0} fehlgeschlagen: {1}").format(route.uri, e)) from e
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
     _log_direct(dict(entry, answer=res))
     if sent is not None:
         sent.clear()

@@ -54,6 +54,8 @@ class CutSettings:
     shift_y_mm: float = 0.0  # (+ up)
     min_size_mm: float = 3.0
     bleed_color: str = ""  # "" = automatic from the artwork, otherwise a fixed color "#rrggbb" (uniform border)
+    bleed_mode: str = "mirror"  # basic shape onto the trim size: page content continued past the trim – mirror |
+    # stretch (vector, like "create bleed"); around the artwork the bleed always comes from its edge colours
     clean_seams: bool = False  # replace narrow blend edges inside the artwork with solid colors (flat artwork only)
     single_shape: bool = True  # basic shapes: ONE shape around the whole artwork (False = one shape per object)
     per_object: bool = False  # every object as its own page
@@ -75,6 +77,7 @@ class CutObject:
     clip: list = field(default_factory=list)  # outline of the object (only for artwork with a background)
     overlay_rgba: object = None  # cleaned blend edges (above the artwork)
     overlay_box: tuple | None = None
+    extend: tuple | None = None  # onto the trim size: (x0, y0, x1, y1, bleed pt, mode, colour) – the page continued
 
 
 @dataclass
@@ -737,9 +740,12 @@ def is_fast(s: CutSettings) -> bool:
     )  # "per object" needs detection
 
 
-def fast_result(size, trim, s: CutSettings) -> CutResult:
+def fast_result(size, trim, s: CutSettings, rgba=None) -> CutResult:
     """Cut line as a base shape onto the trim size. size = page (pt), trim = (left, bottom, right, top) distance
     of the trim size from the page edge in pt (layout.page_trims) or None = whole page. Size/distance/offset as elsewhere.
+    Bleed (1.21.2): the page content is continued past the trim – mirrored or stretched, as vectors when the PDF is
+    built (CutObject.extend), at least "bleed" beyond the cut line. rgba = rendered page (preview only) -> the same
+    bleed as a picture for the preview.
     """
     W, H = size
     left, b, r, t = trim or (0.0, 0.0, 0.0, 0.0)
@@ -762,7 +768,79 @@ def fast_result(size, trim, s: CutSettings) -> CutResult:
     obj = CutObject(
         paths=[(pts, False)], motif_box=(x0, y0, x1, y1), box=(min(px0, x0), min(py0, y0), max(px1, x1), max(py1, y1))
     )
+    if s.bleed and s.bleed_mm > 0 and x1 - x0 > 1 and y1 - y0 > 1:
+        over = max(0.0, x0 - px0, y0 - py0, px1 - x1, py1 - y1)  # how far the cut line reaches past the trim
+        b = over + s.bleed_mm * MM
+        mode = s.bleed_mode if s.bleed_mode in ("mirror", "stretch") else "mirror"
+        obj.extend = (x0, y0, x1, y1, b, mode, s.bleed_color or "")
+        obj.bleed_box = (x0 - b, y0 - b, x1 + b, y1 + b)
+        obj.box = (
+            min(obj.box[0], x0 - b),
+            min(obj.box[1], y0 - b),
+            max(obj.box[2], x1 + b),
+            max(obj.box[3], y1 + b),
+        )
+        if rgba is not None:
+            obj.bleed_rgba = _extend_picture(rgba, (W, H), obj.extend)
     return CutResult(objects=[obj], page_size=(W, H), dpi=s.dpi)
+
+
+def _hex_rgb(colour: str) -> tuple:
+    c = colour.lstrip("#")
+    return tuple(int(c[i : i + 2], 16) for i in (0, 2, 4)) if len(c) == 6 else (255, 255, 255)
+
+
+def _extend_picture(rgba, size, ext):
+    """Preview of the bleed onto the trim size: the trim area of the rendered page, mirrored or stretched outward
+    (fixed colour: a plain border). -> RGBA (h, w, 4), box = the bleed box."""
+    import numpy as np
+
+    W, H = size
+    x0, y0, x1, y1, b, mode, colour = ext
+    h, w = rgba.shape[:2]
+    kx, ky = w / W, h / H
+    c0, c1 = int(round(x0 * kx)), int(round(x1 * kx))
+    r0, r1 = int(round((H - y1) * ky)), int(round((H - y0) * ky))
+    crop = np.asarray(rgba)[max(0, r0) : max(r0 + 1, r1), max(0, c0) : max(c0 + 1, c1), :3]
+    bx, by = max(1, int(round(b * kx))), max(1, int(round(b * ky)))
+    if colour:
+        out = np.empty((crop.shape[0] + 2 * by, crop.shape[1] + 2 * bx, 3), np.uint8)
+        out[:] = _hex_rgb(colour)
+    else:
+        out = np.pad(crop, ((by, by), (bx, bx), (0, 0)), mode="symmetric" if mode == "mirror" else "edge")
+    alpha = np.full(out.shape[:2] + (1,), 255, np.uint8)
+    return np.concatenate([out.astype(np.uint8), alpha], axis=2)
+
+
+def _extend_ops(pdf, page, media, ext, name: str) -> str:
+    """Bleed onto the trim size as vectors: copies of the page clipped to the strips around the trim, mirrored or
+    stretched (bleedgen.strip_matrices); fixed colour: a filled rectangle. Drawn UNDER the page – real content
+    beyond the trim wins. Must be called before the page's content and boxes are changed."""
+    import pikepdf
+
+    from .bleedgen import _fmt, strip_matrices
+
+    x0, y0, x1, y1, b, mode, colour = ext
+    if colour:
+        r, g, bl = (v / 255.0 for v in _hex_rgb(colour))
+        return (
+            f"q {_fmt(r)} {_fmt(g)} {_fmt(bl)} rg {_fmt(x0 - b)} {_fmt(y0 - b)} "
+            f"{_fmt(x1 - x0 + 2 * b)} {_fmt(y1 - y0 + 2 * b)} re f Q"
+        )
+    form = page.as_form_xobject(handle_transformations=False)
+    form.write(form.read_bytes())  # take the content now (qpdf fills the form lazily)
+    form.BBox = media
+    res = page.obj.get("/Resources")
+    if res is not None:  # own copy: the page's /XObject gets this form – no form that contains itself
+        own = pikepdf.Dictionary({k: v for k, v in res.items()})
+        if "/XObject" in res:
+            own["/XObject"] = pikepdf.Dictionary({k: v for k, v in res["/XObject"].items()})
+        form.Resources = own
+    _sub_dict(_sub_dict(page.obj, "/Resources"), "/XObject")[name] = pdf.make_indirect(form)
+    return "\n".join(
+        f"q {_fmt(rx)} {_fmt(ry)} {_fmt(rw)} {_fmt(rh)} re W n {' '.join(_fmt(v) for v in m)} cm {name} Do Q"
+        for (rx, ry, rw, rh), m in strip_matrices([x0, y0, x1, y1], b, mode)
+    )
 
 
 def compute(
@@ -777,7 +855,7 @@ def compute(
 
     W, H = size if size is not None else page.get_size()
     if is_fast(s):
-        return fast_result((W, H), trim, s)
+        return fast_result((W, H), trim, s, rgba)
     px = s.dpi / 72.0
     if rgba is None:
         rgba = render_rgba(page, s.dpi)
@@ -1002,9 +1080,11 @@ def build_pdf(norm_doc, results: dict, s: CutSettings) -> bytes:
     for page, (_src, objs, single) in zip(pdf.pages, plan, strict=False):
         if not objs:
             continue
+        media = [float(v) for v in page.MediaBox]
+        under = [_extend_ops(pdf, page, media, o.extend, f"/PTPage{j}") for j, o in enumerate(objs) if o.extend]
         _set_page_boxes(page, objs, single, s)
         res = _sub_dict(page.obj, "/Resources")
-        under, over = [], []
+        over = []
         for j, o in enumerate(objs):
             if o.bleed_rgba is not None:
                 under.append(_add_image(pdf, res, o.bleed_rgba, f"/PTBleed{j}", o.bleed_box))
