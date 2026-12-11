@@ -52,6 +52,18 @@ def host_of(device: str) -> str:
     return host
 
 
+def queue_of(device: str) -> str:
+    """LPR queue of an address lpd://host/queue ("" if there is none – the ColorWave takes any queue name)."""
+    d = (device or "").strip()
+    if not d.lower().startswith("lpd://"):
+        return ""
+    try:
+        path = urllib.parse.urlsplit(d).path
+    except ValueError:
+        return ""
+    return urllib.parse.unquote(path.strip("/"))
+
+
 def weight_in(text: str) -> int:
     """Grammage written in a media name: "Papier 80 g" -> 80, "160g/m²" -> 160; 0 if there is none (or several)."""
     found = {int(m.group(1)) for m in _WEIGHT.finditer(text or "")}

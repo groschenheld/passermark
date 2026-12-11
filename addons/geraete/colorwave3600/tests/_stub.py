@@ -74,6 +74,7 @@ class Api:
         self._settings = dict(settings or {})
         self._uri = device_uri
         self.hooks: dict = {}
+        self.routes: dict = {}
         self.settings_spec = None
         self.Roll = core("rolls").Roll
         self._texts = {}
@@ -110,8 +111,8 @@ class Api:
         self.hooks["plan_defaults"] = fn
 
     def add_route(self, key, label, send, check=None):
-        """Register a print route (the ColorWave add-on has none)."""
-        raise AssertionError("no print route expected")
+        """Register a print route."""
+        self.routes[key] = {"label": label, "send": send, "check": check}
 
     def add_settings(self, spec):
         """Register the settings description."""
@@ -245,6 +246,94 @@ class FakeColorWave:
 
         threading.Thread(target=serve, daemon=True).start()
         return self.port
+
+    def stop(self):
+        """Close the socket."""
+        if self.sock:
+            self.sock.close()
+
+
+class FakeLpd:
+    """LPD on a free TCP port of localhost: acknowledges every step and keeps the jobs as
+    {"queue", "control", "data"}. ``refuse``: answer the queue request with 1 (unknown queue)."""
+
+    def __init__(self, refuse: bool = False):
+        self.refuse = refuse
+        self.jobs: list = []
+        self.sock = None
+        self.port = 0
+
+    @staticmethod
+    def _line(c) -> bytes:
+        out = b""
+        while not out.endswith(b"\n"):
+            b = c.recv(1)
+            if not b:
+                raise EOFError
+            out += b
+        return out
+
+    @staticmethod
+    def _exact(c, n: int) -> bytes:
+        out = b""
+        while len(out) < n:
+            b = c.recv(min(65536, n - len(out)))
+            if not b:
+                raise EOFError
+            out += b
+        return out
+
+    def _serve_one(self, c):
+        first = self._line(c)
+        assert first[:1] == b"\x02", first
+        job = {"queue": first[1:-1].decode(), "control": b"", "data": b""}
+        if self.refuse:
+            c.sendall(b"\x01")
+            return
+        c.sendall(b"\x00")
+        while True:
+            try:
+                sub = self._line(c)
+            except EOFError:
+                break
+            size = int(sub[1:].split(b" ")[0])
+            c.sendall(b"\x00")
+            body = self._exact(c, size + 1)
+            assert body[-1:] == b"\x00", body[-5:]
+            job["control" if sub[:1] == b"\x02" else "data"] = body[:-1]
+            c.sendall(b"\x00")
+        self.jobs.append(job)
+
+    def start(self) -> int:
+        """Listen on a free port of localhost -> port."""
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(4)
+        self.port = self.sock.getsockname()[1]
+
+        def serve():
+            while True:
+                try:
+                    c, _addr = self.sock.accept()
+                except OSError:
+                    return
+                with c:
+                    try:
+                        self._serve_one(c)
+                    except (EOFError, OSError):
+                        pass
+
+        threading.Thread(target=serve, daemon=True).start()
+        return self.port
+
+    def wait(self, n: int = 1, timeout: float = 3.0) -> list:
+        """The jobs, once ``n`` have arrived (the server keeps a job when the client has closed)."""
+        import time
+
+        end = time.monotonic() + timeout
+        while len(self.jobs) < n and time.monotonic() < end:
+            time.sleep(0.01)
+        return self.jobs
 
     def stop(self):
         """Close the socket."""

@@ -10,13 +10,18 @@ Registers:
                     device, from the table per paper or from the media name – so that plans go to the 80 g roll
                     and not to the 160 g roll of the same width
   * add_settings  – SNMP community and the grammage per paper (for papers whose grammage the device does not report)
-Printing stays with the core (driver or LPR); colour and quality are not touched.
+  * add_route     – "LPR mit Rollenwahl (Job-Ticket)": the PDF over LPR with an Océ Job Ticket "MediaSource roll <n>",
+                    so the device prints on the roll Passermark chose (without a ticket it takes its default:
+                    the first roll of the fitting width). Greyscale is refused: the ticket knows no colour mode.
+Colour and quality are not touched.
 Only the API is used – no imports from the core (pdfdruck).
 """
 
 from __future__ import annotations
 
-from . import device, snmp
+import os
+
+from . import device, ojt, snmp
 
 SETTINGS = {
     "title": "Grammatur je Papier",
@@ -112,6 +117,89 @@ def remember_media(api, found: list) -> None:
         api.log("papers not remembered", error=repr(e))
 
 
+ROUTE = "lpr-ticket"
+
+
+def _address(api, printer: str) -> tuple:
+    """(host, queue) of the printer: queue from lpd://host/queue, else "lp" (the ColorWave takes any name)."""
+    try:
+        uri = api.device_uri(printer) or ""
+    except Exception:  # noqa: BLE001 – no address
+        uri = ""
+    return device.host_of(uri), device.queue_of(uri) or "lp"
+
+
+def _user() -> str:
+    return os.environ.get("USERNAME") or os.environ.get("USER") or ""
+
+
+def _note(level: str, text: str) -> dict:
+    return {"level": level, "text": text}
+
+
+def check_job(api, job) -> list:
+    """Check before the route prints: greyscale, address, roll number at the device. Errors stop the print."""
+    notes = []
+    if getattr(job, "color", "") == "gray":
+        notes.append(
+            _note(
+                "error",
+                api.tr(
+                    "Graustufen gehen über diesen Druckweg nicht: Das Job-Ticket kennt keinen Farbmodus, die "
+                    "ColorWave würde farbig drucken. Am Addon-Knopf einen anderen Druckweg wählen."
+                ),
+            )
+        )
+    host, _queue = _address(api, job.printer)
+    if not host:
+        notes.append(
+            _note("error", api.tr("Keine Geräteadresse für {0}. Unter „Rollen …“ eintragen.").format(job.printer))
+        )
+    roll = getattr(job, "roll", None)
+    if not ojt.roll_number(roll):
+        name = (getattr(roll, "name", "") or getattr(roll, "device", "") or "–") if roll is not None else "–"
+        notes.append(_note("error", api.tr("Rolle am Gerät unbekannt ({0}). Bitte die Rollen neu lesen.").format(name)))
+    if notes:
+        api.log(
+            "route: refused", printer=job.printer, color=getattr(job, "color", ""), notes=[n["text"] for n in notes]
+        )
+    return notes
+
+
+def send_job(api, job) -> dict:
+    """Send the print page with the job ticket. Never raises: an exception would switch the add-on off."""
+    try:
+        host, queue = _address(api, job.printer)
+        n = ojt.roll_number(job.roll)
+        copies = max(1, int(getattr(job, "copies", 1) or 1))
+        title = str(getattr(job, "title", "") or "Passermark")
+        user = _user()
+        tkt = ojt.ticket(n, copies, title, user)
+        api.log(
+            "route: send",
+            printer=job.printer,
+            queue=queue,
+            roll=n,
+            roll_device=getattr(job.roll, "device", ""),
+            width_mm=getattr(job.roll, "width_mm", None),
+            weight=getattr(job.roll, "weight", None),
+            copies=copies,
+            ticket=tkt.decode("ascii").splitlines(),
+        )
+        num = ojt.send(host, queue, job.pdf_path, tkt, title, user, job.progress, job.cancelled)
+    except ojt.LprError as e:
+        if getattr(job, "cancelled", lambda: False)():
+            api.log("route: cancelled", printer=job.printer)
+            return {"ok": False, "message": api.tr("Abgebrochen.")}
+        api.log("route: failed", printer=job.printer, error=str(e))
+        return {"ok": False, "message": api.tr("Die ColorWave hat den Auftrag nicht angenommen: {0}").format(e)}
+    except Exception as e:  # noqa: BLE001 – report, do not switch the add-on off
+        api.log("route: failed", printer=getattr(job, "printer", ""), error=repr(e))
+        return {"ok": False, "message": api.tr("Die ColorWave hat den Auftrag nicht angenommen: {0}").format(e)}
+    api.log("route: sent", printer=job.printer, job=num, roll=n)
+    return {"ok": True, "message": api.tr("An Rolle {0} gesendet.").format(n), "job_id": num}
+
+
 def _translated(api, spec: dict) -> dict:
     """The settings description with the labels translated."""
     out = dict(spec)
@@ -127,4 +215,10 @@ def register(api):
     """Called once by the core when the add-on is loaded: register the hooks."""
     api.on_rolls(lambda printer: rolls_for(api, printer))
     api.add_settings(_translated(api, SETTINGS))
+    api.add_route(
+        ROUTE,
+        api.tr("LPR mit Rollenwahl (Job-Ticket)"),
+        lambda job: send_job(api, job),
+        lambda job: check_job(api, job),
+    )
     api.log("registered", version=getattr(api, "version", "?"))

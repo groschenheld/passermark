@@ -7,8 +7,10 @@ large plan – against a fake ColorWave on localhost. Settings, logs and add-ons
 import importlib.util
 import os
 import sys
+import tempfile
+import types
 
-from _stub import ADDON, FakeColorWave, core, roll_row, run, table
+from _stub import ADDON, FakeColorWave, FakeLpd, core, roll_row, run, table
 
 PRINTER = "Colorwave 3600-PS"
 ROWS = [  # the usual loading; the device reports no grammage in column 20, but names it in the media name
@@ -53,7 +55,8 @@ def test_installed_loaded_and_matched():
             assert [x.manifest.id for x in m.for_printer(name, "-")] == ["colorwave3600"], name
         for name in ("Canon colorWAVE 3800", "Colorwave 3500", "EPSON SC-T7700DPS Series"):
             assert m.for_printer(name, "-") == [], name
-        assert m.routes(PRINTER) == []
+        assert [(x.manifest.id, k) for x, k, _label in m.routes(PRINTER)] == [("colorwave3600", "lpr-ticket")]
+        assert m.chosen_route(PRINTER) == (lo, "lpr-ticket")  # the core takes an add-on's route by default
         assert m.plan_defaults(PRINTER, "plan") == {}
     finally:
         fake.stop()
@@ -91,6 +94,53 @@ def test_large_plan_goes_to_the_80_g_roll():
         assert ok2[fit2.roll].device == "roll-1"
     finally:
         fake.stop()
+
+
+def _job(path, roll, color="color"):
+    return types.SimpleNamespace(  # as planprint._send_addon builds it
+        pdf_path=path,
+        printer=PRINTER,
+        roll=roll,
+        pieces=[(914.0, 1100.0, False)],
+        copies=1,
+        color=color,
+        kind="plan",
+        title="Plan",
+        material=None,
+        progress=lambda f: None,
+        cancelled=lambda: False,
+    )
+
+
+def test_large_plan_over_the_route_names_the_80_g_roll():
+    """The roll the core chose for a 914 mm plan goes to the device as "MediaSource roll 2" (80 g), not left to
+    the device (which would take roll 1, 160 g). Greyscale is stopped by the check, the add-on stays active."""
+    planprint, rolls = core("planprint"), core("rolls")
+    fake, lpd = FakeColorWave(table(ROWS)), FakeLpd()
+    fd, path = tempfile.mkstemp(suffix=".pdf")
+    os.write(fd, b"%PDF-1.7\n%%EOF\n")
+    os.close(fd)
+    try:
+        m, lo = _loaded(fake.start())
+        sys.modules["passermark_addons.colorwave3600.ojt"].PORT = lpd.start()
+        st = rolls.for_printer(None, PRINTER)
+        ok, _note = planprint.eligible(st.rolls, (80,))
+        roll = ok[planprint.choose(914, 1100, ok).roll]
+        res = m.run_route(lo, "lpr-ticket", _job(path, roll))
+        assert res.ok and res.job_id
+        data = lpd.wait()[0]["data"]
+        assert b"\nMediaSource roll 2\n" in data and data.endswith(b"%%EOF\n*OceJobEnd\n")
+        try:
+            m.run_route(lo, "lpr-ticket", _job(path, roll, "gray"))
+        except addons.AddonError as e:
+            assert "Graustufen" in str(e)
+        else:
+            raise AssertionError("grey printed")
+        assert len(lpd.jobs) == 1 and lo.active
+    finally:
+        fake.stop()
+        lpd.stop()
+        os.remove(path)
 
 
 def test_papers_stay_in_the_settings():

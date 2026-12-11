@@ -2,6 +2,17 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 0.2.0
+
+- Neuer Druckweg „LPR mit Rollenwahl (Job-Ticket)“ für Plan und Poster: Das PDF geht über LPR mit einem Océ Job
+  Ticket davor (`MediaSource roll <n>`, OJT 2.0). Damit soll die 3600 von der Rolle drucken, die Passermark gewählt
+  hat, statt von der ersten passenden. Ursache laut Protokoll und Handbuch: Über LPR ohne Ticket gelten die
+  Standardeinstellungen des Geräts. Am Gerät noch nicht bestätigt.
+- Der Kern nimmt den Druckweg von selbst. Zurück am Addon-Knopf: „Wie eingestellt“.
+- Graustufen über diesen Druckweg brechen mit Meldung ab: Das Ticket kennt keinen Farbmodus, das Gerät würde farbig
+  drucken.
+- Protokoll: Ticket, Rolle, Kopien und Ergebnis jedes Drucks.
+
 ## 0.1.1
 
 - Grammatur: Dein Eintrag in „Grammatur je Papier“ geht jetzt vor dem Wert des Geräts. Meldet die 3600 für alle
