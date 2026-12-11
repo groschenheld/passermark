@@ -1,6 +1,13 @@
 {
+ "Abgebrochen.": "Cancelled.",
+ "An Rolle {0} gesendet.": "Sent to roll {0}.",
+ "Die ColorWave hat den Auftrag nicht angenommen: {0}": "The ColorWave did not accept the job: {0}",
  "Grammatur g/m² (0 = automatisch)": "Grammage g/m² (0 = automatic)",
  "Grammatur je Papier": "Grammage per paper",
+ "Graustufen gehen über diesen Druckweg nicht: Das Job-Ticket kennt keinen Farbmodus, die ColorWave würde farbig drucken. Am Addon-Knopf einen anderen Druckweg wählen.": "Greyscale is not possible over this print route: the job ticket has no colour mode, the ColorWave would print in colour. Choose another print route at the add-on button.",
+ "Keine Geräteadresse für {0}. Unter „Rollen …“ eintragen.": "No device address for {0}. Enter it under “Rolls …”.",
+ "LPR mit Rollenwahl (Job-Ticket)": "LPR with roll selection (job ticket)",
+ "Rolle am Gerät unbekannt ({0}). Bitte die Rollen neu lesen.": "Roll at the device unknown ({0}). Please read the rolls again.",
  "Rolle {0}": "Roll {0}",
  "SNMP-Community": "SNMP community"
 }

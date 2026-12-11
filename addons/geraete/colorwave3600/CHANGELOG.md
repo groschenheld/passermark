@@ -2,6 +2,16 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 0.2.0
+
+- New print route “LPR mit Rollenwahl (Job-Ticket)” for plan and poster: the PDF goes over LPR with an Océ Job
+  Ticket in front (`MediaSource roll <n>`, OJT 2.0). This is meant to make the 3600 print from the roll Passermark
+  chose instead of the first fitting one. Cause according to the log and the manual: over LPR without a ticket the
+  device's defaults apply. Not confirmed at the device yet.
+- The core uses the route by itself. Back at the add-on button: “Wie eingestellt”.
+- Greyscale over this route stops with a message: the ticket has no colour mode, the device would print in colour.
+- Log: ticket, roll, copies and result of every print.
+
 ## 0.1.1
 
 - Grammage: your entry in “Grammage per paper” now comes before the device's value. If the 3600 reports the same

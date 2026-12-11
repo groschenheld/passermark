@@ -2,11 +2,12 @@
 
 [English](README.md) · **Deutsch** · Änderungen: [CHANGELOG.de.md](CHANGELOG.de.md)
 
-Version 0.1.1 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
+Version 0.2.0 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
 
 Dieser Zusatz liest die Rollen der ColorWave 3600 selbst per SNMP aus und gibt jeder Rolle ihre Grammatur mit. Liegen
-zwei Rollen gleicher Breite drin (914 mm 160 g und 914 mm 80 g), geht ein Plan damit auf die 80-g-Rolle statt auf
-die erste Rolle. Gedruckt wird weiter über den Treiber oder LPR des Kerns. Farbe und Qualität fasst der Zusatz nicht an.
+zwei Rollen gleicher Breite drin (914 mm 160 g und 914 mm 80 g), wählt Passermark damit die 80-g-Rolle. Ab 0.2.0
+druckt der Zusatz Plan und Poster selbst über LPR und sagt dem Gerät per Océ Job Ticket, von welcher Rolle es
+drucken soll. Farbe und Qualität fasst der Zusatz nicht an; Graustufen lehnt sein Druckweg ab (siehe unten).
 Ohne installierten Zusatz ändert sich an Passermark nichts.
 
 ## Was der Zusatz anmeldet
@@ -15,8 +16,46 @@ Ohne installierten Zusatz ändert sich an Passermark nichts.
 |---|---|
 | `on_rolls` | Rollen per SNMP vom Gerät (Printer-MIB, Eingabetabelle nach RFC 3805): Breite, Restlänge, Papier, Grammatur. Antwortet das Gerät nicht oder meldet es keine Rolle, liest Passermark die Rollen wie bisher. |
 | `add_settings` | SNMP-Community (Standard `public`) und eine Tabelle „Grammatur je Papier“. |
+| `add_route` | Druckweg „LPR mit Rollenwahl (Job-Ticket)“ für Plan und Poster. |
 
 Ränder, Rollenwahl und Drehung bestimmt der Kern.
+
+## Druckweg „LPR mit Rollenwahl (Job-Ticket)“
+
+Warum: Über LPR ohne Job-Ticket nimmt die 3600 ihre Standardeinstellungen aus WebTools Express (Handbuch der 3600,
+Abschnitt LPR). Mit „Materialquelle: Automatisch“ druckt sie dann von der ersten passenden Rolle, also von Rolle 1
+mit 160 g, egal welche Rolle Passermark gewählt hat.
+
+Der Zusatz stellt dem PDF deshalb ein Océ Job Ticket voran (Océ Job Ticket Interface V2.0, Programmer's Manual):
+
+```
+*OceJobBegin
+BeginTicket 2.0
+JobName "…"
+UserName "…"
+BeginOutput
+MediaSource roll 2
+Copies 1
+EndOutput
+EndTicket
+*OceJobData
+<PDF>
+*OceJobEnd
+```
+
+- Die Rollennummer kommt vom Gerät selbst: aus dem Namen der Quelle, den der Zusatz per SNMP liest („Roll 2“).
+- Die Kopien stehen nur im Ticket. Die LPR-Steuerdatei hat eine Druckzeile, sonst würden sie sich vervielfachen.
+- Warteschlange: aus einer Adresse `lpd://host/warteschlange`, sonst `lp`. Die 3600 nimmt jeden Namen an.
+- Der Kern nimmt diesen Druckweg für Plan und Poster von selbst, sobald der Zusatz installiert ist. Umschalten am
+  Addon-Knopf im Plan-&-Poster-Fenster: „Wie eingestellt (Treiber oder „Druckweg …“)“.
+
+Der Druckweg bricht mit einer Meldung ab, statt falsch zu drucken:
+
+- **Graustufen**: OJT 2.0 kennt keinen Farbmodus. Die 3600 würde mit ihrer Einstellung „Farbmodus: Farbe“ drucken.
+- **Rolle unbekannt**: Die Rolle wurde nicht vom Gerät gelesen (kein „Roll N“). Rollen neu lesen.
+- **Keine Geräteadresse**: unter „Rollen …“ eintragen.
+
+Ein Fehler beim Senden (Gerät nicht erreichbar, Warteschlange abgelehnt) kommt als Meldung, der Zusatz bleibt an.
 
 ## Woher die Grammatur kommt
 
@@ -37,17 +76,20 @@ trotzdem.
 ## Was über das Gerät bekannt ist
 
 - Laut Einstellungs-Zusammenfassung des Geräts: **kein IPP, kein Port 9100, LPR an.** Passermark kann die Rollen also
-  nur per SNMP lesen.
+  nur per SNMP lesen. „Materialquelle: Automatisch“, „Farbmodus: Farbe“, „Ziel für Druckaufträge außer Kraft
+  setzen: Nein, gemäß Angabe im Job Ticket“.
 - Übliche Rollen: 914 mm 160 g, 914 mm 80 g, 841 mm 80 g, 594 mm 80 g. Sie wechseln mehrmals am Tag.
+- Gerät vor Ort (Protokoll, Dez. 2026): `Oce, ColorWave3600 R6.1`. Es meldet die Rollen als „Roll 1“ bis „Roll 4“
+  und die Grammatur in Spalte 20 richtig. Passermark wählte die richtige Rolle, das Gerät druckte trotzdem von der
+  ersten passenden.
+- Laut Handbuch der 3600 erkennt das Gerät Job-Tickets, die in der Datei stecken (Meldung „Konflikt bei den
+  Druckeinstellungen …“).
 
 Noch **nicht am Gerät geprüft**:
 
-- ob die 3600 die Grammatur in Spalte 20 meldet;
-- wie sie ihre Papiere und Rollen nennt;
-- ob sie SNMP v2c oder nur v1 spricht. Der Zusatz versucht beides.
-
-Meldet das Gerät die Grammatur in Spalte 20, liest auch der Kern sie schon. Dann liegt das 160-g-Problem woanders,
-etwa daran, dass das Gerät die Rollenwahl des Treibers nicht befolgt. Das Protokoll zeigt, welcher Fall vorliegt.
+- ob die 3600 das Ticket im OJT-2.0-Format vor einem PDF über LPR annimmt. Das Handbuch beschreibt ältere
+  Océ-Geräte;
+- ob „roll 2“ bei der 3600 „Roll 2“ ist. Laut Handbuch legt das Gerät die Zuordnung der Nummern fest.
 
 ## Protokoll
 
@@ -56,6 +98,9 @@ etwa daran, dass das Gerät die Rollenwahl des Treibers nicht befolgt. Das Proto
 - die Gerätebeschreibung (`sysDescr`);
 - alle Rohzeilen der Eingabetabelle, wie das Gerät sie meldet;
 - die daraus gelesenen Rollen mit `weight_from` (`setting`, `device`, `name` oder leer).
+
+Bei jedem Druck über den Druckweg: Warteschlange, Rolle, Kopien und das ganze Ticket (`route: send`), dann
+`route: sent` mit der Auftragsnummer oder `route: failed` / `route: refused` mit dem Grund.
 
 Dazu fehlende Adresse, keine SNMP-Antwort, gleiche Breiten mit fehlender oder gleicher Grammatur.
 
@@ -70,11 +115,14 @@ Die Geräteadresse findet der Kern wie immer: eigener Eintrag unter „Rollen �
 
 1. Zusatz installieren: *Addons* → *Quellen …* → Passermark → *Branch …* `geraet/colorwave3600`, oder das ZIP mit
    *Aus Datei installieren …*. Fehlerprotokolle einschalten.
-2. Plan & Poster, ColorWave wählen, *Rollen neu lesen*. Erwartet: vier Rollen mit Breite. Steht bei den beiden
-   914-mm-Rollen eine Grammatur?
-3. Fehlt sie: *Addons* → ColorWave → *Einstellungen …* → in der Tabelle beim Papier der 80-g-Rolle 80, bei der
-   160-g-Rolle 160 eintragen. Rollen neu lesen.
-4. Großen Plan (über 841 mm breit) drucken. Erwartet: 914 mm 80 g.
-5. Kommt er trotzdem auf 160 g, obwohl Passermark die 80-g-Rolle gewählt hat: Das Gerät befolgt die Rollenwahl des
-   Treibers nicht. Das Protokoll (*Addons* → *Protokoll*) über *Fehler melden …* mitschicken.
-6. Rolle wechseln (anderes Papier auf eine andere Rolle), Rollen neu lesen, wieder drucken.
+2. Plan & Poster, ColorWave wählen, *Rollen neu lesen*. Erwartet: vier Rollen mit Breite und Grammatur. Der
+   Addon-Knopf zeigt „LPR mit Rollenwahl (Job-Ticket)“.
+3. 160-g-Rolle in Rolle 1, 80-g-Rolle gleicher Breite in einer anderen Rolle. Großen Plan (über 841 mm breit) in
+   Farbe drucken. Erwartet: 914 mm 80 g.
+4. Am Gerät nachsehen: Kommt der Auftrag mit seinem Namen an? Druckt es nichts, oder steht der Tickettext auf dem
+   Papier: Das Gerät nimmt das Ticket so nicht an. Protokoll über *Fehler melden …* mitschicken.
+5. Kommt er auf 160 g, obwohl im Protokoll `MediaSource roll` mit der Nummer der 80-g-Rolle steht: Die Nummern
+   zählen am Gerät anders. Protokoll mitschicken.
+6. Zwei Kopien drucken. Erwartet: zwei, nicht vier.
+7. Einen Plan in Graustufen drucken. Erwartet: Abbruch mit Meldung, kein Druck.
+8. Rolle wechseln (anderes Papier auf eine andere Rolle), Rollen neu lesen, wieder drucken.

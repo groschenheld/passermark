@@ -1,6 +1,13 @@
 {
+ "Abgebrochen.": "Megszakítva.",
+ "An Rolle {0} gesendet.": "Elküldve a(z) {0}. tekercsre.",
+ "Die ColorWave hat den Auftrag nicht angenommen: {0}": "A ColorWave nem fogadta el a feladatot: {0}",
  "Grammatur g/m² (0 = automatisch)": "Grammsúly g/m² (0 = automatikus)",
  "Grammatur je Papier": "Grammsúly papíronként",
+ "Graustufen gehen über diesen Druckweg nicht: Das Job-Ticket kennt keinen Farbmodus, die ColorWave würde farbig drucken. Am Addon-Knopf einen anderen Druckweg wählen.": "Szürkeárnyalat ezen a nyomtatási úton nem lehetséges: a Job Ticket nem ismer színmódot, a ColorWave színesben nyomtatna. Válassz másik nyomtatási utat a bővítmény gombján.",
+ "Keine Geräteadresse für {0}. Unter „Rollen …“ eintragen.": "Nincs eszközcím ehhez: {0}. Add meg a „Tekercsek …” alatt.",
+ "LPR mit Rollenwahl (Job-Ticket)": "LPR tekercsválasztással (Job Ticket)",
+ "Rolle am Gerät unbekannt ({0}). Bitte die Rollen neu lesen.": "A tekercs az eszközön ismeretlen ({0}). Olvasd be újra a tekercseket.",
  "Rolle {0}": "{0}. tekercs",
  "SNMP-Community": "SNMP-közösség"
 }
