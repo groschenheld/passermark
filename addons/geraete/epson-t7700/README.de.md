@@ -2,7 +2,7 @@
 
 [English](README.md) · **Deutsch** · Änderungen: [CHANGELOG.de.md](CHANGELOG.de.md)
 
-Version 0.1.0 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
+Version 0.1.1 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
 
 Dieser Zusatz druckt Pläne und Poster direkt per IPP auf den Epson, ohne Druckertreiber. Er liest Rollen und Papier am Gerät aus und hat eine Kalibrierung je Material. Ohne installierten Zusatz ändert sich an Passermark nichts.
 
@@ -11,11 +11,10 @@ Dieser Zusatz druckt Pläne und Poster direkt per IPP auf den Epson, ohne Drucke
 | Haken | Wirkung |
 |---|---|
 | `on_rolls` | Rollen per IPP vom Gerät: zuerst ein IPP-Port aus der Adresse selbst (Maschinen-Flotte im Ports-Modus, 6310 …), dann `ipps` auf 631 und 443 wie beim Kern, zuletzt unverschlüsseltes `ipp` auf 631 (Maschinen-Flotte mit eigener IP). Ports von Socket- und LPD-Warteschlangen (9100, 515) werden nie gefragt. Gelesen werden Breite, Papier, Grammatur. Jedes gelesene Papier merkt sich der Zusatz als Zeile der Kalibrierung, auch über einen Neustart. Antwortet das Gerät nicht, liest Passermark die Rollen wie bisher. |
-| `on_plan_defaults` | Pläne: kurze Kante quer zur Rolle (`rotate: short`). Passt der Plan so nicht, dreht der Kern wie gewohnt. Das ist nur eine Vorgabe: Die Einstellung „Lage“ im Dialog gilt weiter, eine gespeicherte Einstellung geht vor. |
 | `add_route` „Epson IPP (Zusatz)“ | Eigener Druckweg neben Treiber, IPP, LPR und 9100. Wählen unter „Druckweg …“. |
 | `add_settings` | Qualität (Hoch/Normal) und Kalibrierung je Material. |
 
-Ränder, Rollenwahl und Drehung bestimmt der Kern. Der Zusatz druckt genau die Seite, die der Kern berechnet hat.
+Ränder, Rollenwahl und Drehung bestimmt der Kern. Der Zusatz druckt genau die Seite, die der Kern berechnet hat. Eine eigene Vorgabe für die Lage meldet er nicht an: Mit „Lage“ Automatisch nimmt der Kern die Rolle mit dem wenigsten Papier und schneidet dabei bis zu 3 mm Rand ab (der 5-mm-Rand der Pläne bleibt weiß). So liegt ein A2 quer auf der 594er-Rolle, ein A1 quer auf der 841er und ein A0 längs auf der 841er. Wer „Lage“ als eigene Vorgabe gespeichert hat, stellt sie auf Automatisch und speichert neu.
 
 ## Am Gerät erarbeitete Fakten (Epson-Programm, Nov./Dez. 2026)
 

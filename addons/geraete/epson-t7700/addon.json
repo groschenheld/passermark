@@ -3,7 +3,7 @@
   "api": 1,
   "id": "epson-t7700",
   "name": "Epson SureColor T7700D",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "requires": "1.21.0",
   "kind": "device",
   "description": "Plan- und Posterdruck direkt per IPP, Rollen vom Gerät, Kalibrierung je Material",

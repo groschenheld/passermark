@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](README.de.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
 
-Version 0.1.0 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
+Version 0.1.1 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
 
 This add-on prints plans and posters straight to the Epson over IPP, without a printer driver. It reads the rolls and the paper from the device and has a calibration per material. Without the add-on installed, nothing changes in Passermark.
 
@@ -11,11 +11,10 @@ This add-on prints plans and posters straight to the Epson over IPP, without a p
 | Hook | Effect |
 |---|---|
 | `on_rolls` | Rolls read from the device over IPP: first an IPP port named in the address itself (machine fleet in ports mode, 6310 …), then `ipps` on 631 and 443 as in the core, last plain `ipp` on 631 (machine fleet with its own IP). Ports of socket and LPD queues (9100, 515) are never asked. Read are width, paper, grammage. Every paper read is kept as a row of the calibration, also across a restart. If the device does not answer, Passermark reads the rolls as before. |
-| `on_plan_defaults` | Plans: short side across the roll (`rotate: short`). If the plan does not fit that way, the core rotates it as usual. This is only a default: the "Lage" (orientation) setting in the dialog still applies, and a saved setting takes precedence. |
 | `add_route` "Epson IPP (add-on)" | Own print route next to driver, IPP, LPR and 9100. Chosen under "Print route …". |
 | `add_settings` | Quality (high/normal) and calibration per material. |
 
-Margins, roll choice and rotation are decided by the core. The add-on prints exactly the page the core has computed.
+Margins, roll choice and rotation are decided by the core. The add-on prints exactly the page the core has computed. It registers no orientation default of its own: with "Lage" (orientation) set to automatic, the core takes the roll that uses the least paper and trims up to 3 mm of edge (the 5 mm margin of plans stays white). So an A2 goes across the 594 roll, an A1 across the 841 roll and an A0 along the 841 roll. Anyone who saved "Lage" as their own default sets it to automatic and saves again.
 
 ## Facts found at the device (Epson print program, Nov./Dec. 2026)
 

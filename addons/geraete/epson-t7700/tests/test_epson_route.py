@@ -55,14 +55,13 @@ def _print_job(fake):
 
 
 def test_register_hooks_and_settings():
-    """register() announces rolls, defaults, the route and the settings; the route label is translated."""
+    """register() announces the rolls, the route and the settings – no plan defaults (the core rotates
+    automatically); the route label is translated."""
     api = Api(lang="en")
     addon.register(api)
-    assert set(api.hooks) == {"rolls", "plan_defaults"}
+    assert set(api.hooks) == {"rolls"}
     assert api.routes["epson-ipp"]["label"] == "Epson IPP (add-on)"
     assert api.settings_spec["table"]["rows"] == "media"
-    assert api.hooks["plan_defaults"]("EPSON SC-T7700DPS Series", "plan") == {"rotate": "short"}
-    assert api.hooks["plan_defaults"]("EPSON SC-T7700DPS Series", "poster") is None
 
 
 def test_rolls_from_device():

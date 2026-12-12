@@ -2,6 +2,14 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 0.1.1
+
+Still needs Passermark 1.21.0. Not yet confirmed at the device.
+
+### Plans
+
+- No orientation default of its own any more (before: "short side across"). The core rotates automatically: least paper, up to 3 mm of edge may be trimmed, the 5 mm margin of plans stays white. So an A2 goes across the 594 roll, an A1 across the 841 roll, an A0 along the 841 roll. "Lage" (orientation) in the dialog and saved settings still take precedence.
+
 ## 0.1.0
 
 First version, needs Passermark 1.21.0 (add-on API 1). Not yet confirmed at the device.
