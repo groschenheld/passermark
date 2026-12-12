@@ -33,8 +33,11 @@ Two forms of the same ticket (setting "Form des Job-Tickets"):
 segment"): *OceJobBegin, BeginTicket 2.0 … EndTicket without tokens, *OceJobData, PDF, *OceJobEnd, LF.
 On site with 0.2.0 (11.12.2026) the prints did not arrive.
 
-Not confirmed at the 3600 yet: either form, and that "roll <n>" is its roll n. OJT has no colour mode – the ticket
-cannot ask for greyscale. Only the standard library; LPR as in RFC 1179 (like the core's own LPR route).
+Confirmed at the 3600 (12.12.2026): the driver form, roll choice by "MediaSource roll <n>".
+Greyscale: "ColorMode monochrome", as the ColorWave 3600 PS driver writes it (not in the Programmer's Manual; not yet
+checked at the device). Print quality: the driver sets it only in PostScript (setpagedevice … /Quality), not in the
+ticket – there is no ticket word for it, so not for a PDF.
+Only the standard library; LPR as in RFC 1179 (like the core's own LPR route).
 """
 
 from __future__ import annotations
@@ -53,6 +56,9 @@ CRLF = b"\r\n"
 FORMS = ("driver", "manual")
 TOKEN = "%!*Oce"  # ticket token of the Océ PS drivers
 STREAM_TOKEN = b"%!"
+# Colour mode in the ticket: the strings of the ColorWave 3600 PS driver's ticket writer (Driver Express 1.35,
+# ocetdsps.dll: "ColorMode color" / "ColorMode monochrome", in the output block; PPD option OCColorMode Gray).
+GRAY_LINE = "ColorMode monochrome"
 
 
 class LprError(Exception):
@@ -83,8 +89,11 @@ def quoted(text: str) -> str:
     return '"' + "".join(out) + '"'
 
 
-def ticket(roll: int, copies: int = 1, title: str = "", user: str = "", form: str = "driver") -> bytes:
-    """The job ticket (without the separator lines) for one PDF on roll ``roll``, in ``form`` (see FORMS)."""
+def ticket(
+    roll: int, copies: int = 1, title: str = "", user: str = "", form: str = "driver", gray: bool = False
+) -> bytes:
+    """The job ticket (without the separator lines) for one PDF on roll ``roll``, in ``form`` (see FORMS).
+    ``gray``: "ColorMode monochrome" in the output block, as the ColorWave 3600 PS driver writes it (GRAY_LINE)."""
     if not 1 <= int(roll) <= 99:
         raise ValueError(f"roll {roll!r}")
     if form not in FORMS:
@@ -96,7 +105,9 @@ def ticket(roll: int, copies: int = 1, title: str = "", user: str = "", form: st
             lines.append("JobName " + quoted(title))
         if user:
             lines.append("UserName " + quoted(user))
-        lines += ["BeginOutput", f"MediaSource roll {int(roll)}", f"Copies {copies}", "EndOutput", "EndTicket"]
+        lines += ["BeginOutput", f"MediaSource roll {int(roll)}", f"Copies {copies}"]
+        lines += [GRAY_LINE] if gray else []
+        lines += ["EndOutput", "EndTicket"]
         return b"".join(x.encode("ascii") + EOL for x in lines)
     rows = [(1, "BeginTicket 2.1")]
     if title:
@@ -111,14 +122,20 @@ def ticket(roll: int, copies: int = 1, title: str = "", user: str = "", form: st
         (3, "includeblock 1"),
         (3, f"MediaSource roll {int(roll)}"),
         (3, f"Copies {copies}"),
-        (2, "EndOutput"),
-        (1, "EndTicket"),
     ]
+    rows += [(3, GRAY_LINE)] if gray else []
+    rows += [(2, "EndOutput"), (1, "EndTicket")]
     return b"".join((TOKEN + "\t" * n + x).encode("ascii") + CRLF for n, x in rows)
 
 
 def ticket_set(
-    rolls: list, copies: int = 1, collate: bool = True, title: str = "", user: str = "", form: str = "driver"
+    rolls: list,
+    copies: int = 1,
+    collate: bool = True,
+    title: str = "",
+    user: str = "",
+    form: str = "driver",
+    gray: bool = False,
 ):
     """One ticket for several plans in one job: block i = data segment i on roll rolls[i-1]; the output takes all
     blocks ``copies`` times, sorted by set (collate) or by page – the order of example 2 and "Collate" in the
@@ -143,9 +160,9 @@ def ticket_set(
         (3, f"includeblock {blocks}" if form == "driver" else f"IncludeBlock {blocks}"),
         (3, f"Copies {copies}"),
         (3, "Collate " + ("on" if collate else "off")),
-        (2, "EndOutput"),
-        (1, "EndTicket"),
     ]
+    rows += [(3, GRAY_LINE)] if gray else []
+    rows += [(2, "EndOutput"), (1, "EndTicket")]
     if form == "manual":
         return b"".join(x.encode("ascii") + EOL for _n, x in rows)
     return b"".join((TOKEN + "\t" * n + x).encode("ascii") + CRLF for n, x in rows)

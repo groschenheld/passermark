@@ -13,7 +13,7 @@ Registers:
   * add_settings  – SNMP community and the grammage per paper (for papers whose grammage the device does not report)
   * add_route     – unless switched off in the settings: "LPR mit Rollenwahl (Job-Ticket)": the PDF over LPR with an Océ Job Ticket "MediaSource roll <n>",
                     so the device prints on the roll Passermark chose (without a ticket it takes its default:
-                    the first roll of the fitting width). Greyscale is refused: the ticket knows no colour mode.
+                    the first roll of the fitting width). Greyscale as "ColorMode monochrome" in the ticket.
 Colour and quality are not touched.
 Only the API is used – no imports from the core (pdfdruck).
 """
@@ -71,7 +71,7 @@ _DRIVER_LOGGED: set = set()
 
 def log_driver(api, printer: str) -> None:
     """Once per printer and run: the ticket lines of the installed Windows driver (PPD) into the log – only read,
-    to find the job ticket words for print quality and colour mode (see driverinfo)."""
+    kept as a check: shows if the installed driver differs from Driver Express 1.35 (see driverinfo)."""
     if printer in _DRIVER_LOGGED:
         return
     _DRIVER_LOGGED.add(printer)
@@ -178,21 +178,10 @@ def _parts(job) -> list:
 
 
 def check_job(api, job) -> list:
-    """Check before the route prints: greyscale, address, roll number at the device. Errors stop the print.
+    """Check before the route prints: address, roll number at the device. Errors stop the print.
 
-    Greyscale passes only if the core already made the PDF grey (``job.gray_pdf`` True – proposal, as the core does
-    for LPR since 1.21.2): the ticket has no colour mode, a colour PDF would print in colour."""
+    Greyscale goes as "ColorMode monochrome" in the ticket (see ojt.GRAY_LINE)."""
     notes = []
-    if getattr(job, "color", "") == "gray" and getattr(job, "gray_pdf", False) is not True:
-        notes.append(
-            _note(
-                "error",
-                api.tr(
-                    "Graustufen gehen über diesen Druckweg nicht: Das Job-Ticket kennt keinen Farbmodus, die "
-                    "ColorWave würde farbig drucken. Am Addon-Knopf einen anderen Druckweg wählen."
-                ),
-            )
-        )
     host, _queue = _address(api, job.printer)
     if not host:
         notes.append(
@@ -222,12 +211,13 @@ def send_job(api, job) -> dict:
         collate = getattr(job, "collate", True) is not False
         title = str(getattr(job, "title", "") or "Passermark")
         user = _user()
+        gray = getattr(job, "color", "") == "gray"
         form = _settings(api).get("ticket_form")
         form = form if form in ojt.FORMS else "driver"
         if len(parts) == 1:
-            tkt = ojt.ticket(rolls[0], copies, title, user, form)
+            tkt = ojt.ticket(rolls[0], copies, title, user, form, gray)
         else:
-            tkt = ojt.ticket_set(rolls, copies, collate, title, user, form)
+            tkt = ojt.ticket_set(rolls, copies, collate, title, user, form, gray)
         api.log(
             "route: send",
             printer=job.printer,

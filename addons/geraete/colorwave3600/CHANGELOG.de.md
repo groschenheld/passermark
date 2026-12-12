@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 0.2.5
+
+- Graustufen: `ColorMode monochrome` im Ausgabeblock des Tickets, wie der PostScript-Treiber der 3600 es schreibt
+  (Driver Express 1.35). Der Druckweg bricht bei Graustufen nicht mehr ab. Am Gerät noch nicht geprüft.
+- Druckqualität: Laut Treiber gibt es kein Ticket-Wort dafür, nur einen PostScript-Befehl. Für PDFs nicht möglich.
+- Das Auslesen der Treiberdatei (0.2.4) bleibt als Kontrolle: Es zeigt im Protokoll, falls der installierte Treiber
+  von Driver Express 1.35 abweicht. Nur lesend, nur unter Windows, nie ein Abbruch.
+
 ## 0.2.4
 
 - Windows: Beim Rollenlesen liest der Zusatz einmal je Drucker die PPD des installierten Treibers (nur lesend)

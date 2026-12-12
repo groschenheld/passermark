@@ -292,35 +292,26 @@ def test_default_queue():
         os.remove(path)
 
 
-def test_gray_is_refused():
-    """Greyscale stops the print: the ticket knows no colour mode and the device would print in colour."""
-    api = _api(1)
-    path = _pdf()
-    try:
-        notes = api.routes["lpr-ticket"]["check"](_job(path, _roll("Roll 2"), color="gray"))
-        assert [n["level"] for n in notes] == ["error"]
-        assert "Graustufen" in notes[0]["text"]
-    finally:
-        os.remove(path)
-
-
-def test_gray_passes_when_the_core_made_the_pdf_grey():
-    """job.gray_pdf True (proposal: the core converts as for LPR since 1.21.2): greyscale passes and is sent."""
+def test_gray_goes_as_colormode_monochrome():
+    """Greyscale: "ColorMode monochrome" in the output block (as the ColorWave 3600 PS driver); colour: no line."""
     lpd = FakeLpd()
     api = _api(lpd.start())
     path = _pdf()
     try:
         job = _job(path, _roll("Roll 2"), color="gray")
-        job.gray_pdf = True
         assert api.routes["lpr-ticket"]["check"](job) == []
         assert api.routes["lpr-ticket"]["send"](job)["ok"]
-        assert lpd.wait()[0]["data"].endswith(PDF)
-        assert api.entry("route: send")["gray_pdf"] is True
-        job.gray_pdf = "ja"
-        assert [n["level"] for n in api.routes["lpr-ticket"]["check"](job)] == ["error"]
+        data = lpd.wait()[0]["data"]
+        assert b"\tCopies 1\r\n%!*Oce\t\t\tColorMode monochrome\r\n%!*Oce\t\tEndOutput\r\n" in data
+        assert api.routes["lpr-ticket"]["send"](_job(path, _roll("Roll 2")))["ok"]
+        assert b"ColorMode" not in lpd.wait(2)[1]["data"]
     finally:
         lpd.stop()
         os.remove(path)
+    ojt = submodule("ojt")
+    assert b"\nColorMode monochrome\nEndOutput\n" in ojt.ticket(1, form="manual", gray=True)
+    assert b"\tColorMode monochrome\r\n" in ojt.ticket_set([1, 2], gray=True)
+    assert b"ColorMode" not in ojt.ticket_set([1, 2])
 
 
 def test_unknown_roll_or_address_is_refused():

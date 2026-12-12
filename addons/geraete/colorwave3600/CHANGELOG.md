@@ -2,6 +2,15 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 0.2.5
+
+- Greyscale: `ColorMode monochrome` in the ticket's output block, as the 3600's PostScript driver writes it (Driver
+  Express 1.35). The route no longer stops for greyscale. Not checked at the device yet.
+- Print quality: according to the driver there is no ticket word for it, only a PostScript command. Not possible
+  for PDFs.
+- Reading the driver file (0.2.4) stays as a check: the log shows if the installed driver differs from Driver
+  Express 1.35. Read only, Windows only, never an abort.
+
 ## 0.2.4
 
 - Windows: when reading the rolls the add-on reads, once per printer, the PPD of the installed driver (read only)

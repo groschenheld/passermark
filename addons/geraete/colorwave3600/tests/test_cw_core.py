@@ -114,7 +114,7 @@ def _job(path, roll, color="color"):
 
 def test_large_plan_over_the_route_names_the_80_g_roll():
     """The roll the core chose for a 914 mm plan goes to the device as "MediaSource roll 2" (80 g), not left to
-    the device (which would take roll 1, 160 g). Greyscale is stopped by the check, the add-on stays active."""
+    the device (which would take roll 1, 160 g). Greyscale goes with "ColorMode monochrome"."""
     planprint, rolls = core("planprint"), core("rolls")
     fake, lpd = FakeColorWave(table(ROWS)), FakeLpd()
     fd, path = tempfile.mkstemp(suffix=".pdf")
@@ -130,13 +130,8 @@ def test_large_plan_over_the_route_names_the_80_g_roll():
         assert res.ok and res.job_id
         data = lpd.wait()[0]["data"]
         assert b"\tMediaSource roll 2\r\n" in data and data.endswith(b"%!*OceJobData%!\r\n%PDF-1.7\n%%EOF\n")
-        try:
-            m.run_route(lo, "lpr-ticket", _job(path, roll, "gray"))
-        except addons.AddonError as e:
-            assert "Graustufen" in str(e)
-        else:
-            raise AssertionError("grey printed")
-        assert len(lpd.jobs) == 1 and lo.active
+        assert m.run_route(lo, "lpr-ticket", _job(path, roll, "gray")).ok
+        assert b"\tColorMode monochrome\r\n" in lpd.wait(2)[1]["data"] and lo.active
     finally:
         fake.stop()
         lpd.stop()

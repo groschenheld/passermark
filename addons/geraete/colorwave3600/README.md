@@ -2,12 +2,12 @@
 
 **English** · [Deutsch](README.de.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
 
-Version 0.2.4 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
+Version 0.2.5 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
 
 This add-on reads the rolls of the ColorWave 3600 itself over SNMP and gives every roll its grammage. With two rolls
 of the same width loaded (914 mm 160 g and 914 mm 80 g), Passermark then chooses the 80 g roll. From 0.2.0 the
 add-on prints plans and posters itself over LPR and tells the device with an Océ Job Ticket which roll to print
-from. With the driver form the 3600 chooses the rolls correctly (12 Dec 2026). The add-on does not touch colour or quality; its route refuses greyscale (see below).
+from. With the driver form the 3600 chooses the rolls correctly (12 Dec 2026). Greyscale goes into the ticket as `ColorMode monochrome`; the add-on does not touch print quality (see below).
 Without the add-on installed, nothing changes in Passermark.
 
 ## What the add-on registers
@@ -70,21 +70,25 @@ plan, every block with its roll, the output takes all blocks `Copies <sets>` tim
 takes effect once the core hands all plans of a print in one call (see SCHNIPSEL-7, “Braucht vom Kern”). Not
 checked at the device yet.
 
-### Print quality (production, economy, quality)
+### Greyscale and print quality
 
-The device is set to “Druckqualität: Druckassistent” and chooses per file, hence sometimes production, sometimes
-economy. Publisher Select sets the quality in the ticket. The keyword for it is not in the Programmer's Manual
-(OJT 2.0 only has “Quality” for scans). So the add-on does not set the quality yet; inventing one is risky, an
-unknown word can make the whole ticket invalid. The same goes for the colour mode (greyscale).
+Source: the 3600's PostScript driver (“Driver Express for Adobe PostScript 3” 1.35, driver file `occw36005.ppd` and
+ticket writer `ocetdsps.dll`).
 
-The words are to come from the installed driver: from 0.2.4 the add-on reads, on Windows, once per printer the
-driver's description file (PPD), read only, and writes its ticket lines into the log (`driver`). Océ's PostScript
-drivers keep their ticket lines there (`*JCLBegin`, `*JCLOpenUI`, `%!*Oce …`).
+- **Greyscale**: the driver writes `ColorMode monochrome` (colour: `ColorMode color`) into the output block of the
+  ticket. From 0.2.5 the add-on does the same for greyscale. Not checked at the device yet.
+- **Print quality**: the driver does **not** set it in the ticket, only as a PostScript command:
+  `<< /PreRenderingEnhance true /PreRenderingEnhanceDetails << /Type 3 /Quality q >> >> setpagedevice` with
+  q = 0 print assistant, 9 high speed, 1 economy, 5 production, 3 quality. For a PDF there is no ticket word for it.
+  It would only work if the core turned the PDF into PostScript (see SCHNIPSEL-10). Until then the device chooses
+  itself (“Druckassistent”).
+- The stripes in poster printing fit economy (1 pass); quality has 4. Not confirmed.
+- Check: on Windows the add-on reads the installed driver's description file (PPD) once per printer, read only, and
+  writes its ticket lines into the log (`driver`). If the driver differs from Driver Express 1.35, it shows there.
+  It changes nothing in printing.
 
 The route stops with a message instead of printing wrong:
 
-- **Greyscale**: OJT 2.0 has no colour mode. The 3600 would print with its setting “Farbmodus: Farbe”.
-  Exception: the core already made the PDF grey (`job.gray_pdf`, proposal to the core).
 - **Roll unknown**: the roll was not read from the device (no “Roll N”). Read the rolls again.
 - **No device address**: enter it under “Rollen …”.
 
