@@ -5,6 +5,12 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.21.3
+
+- Jeux pour les voies d'impression d'extensions : une voie peut s'enregistrer pour les jeux avec api.add_route ; Passermark l'appelle alors une fois par jeu, et job.parts porte chaque plan de l'impression avec son PDF, son rouleau, son orientation, sa quantité et son titre. job.copies donne le nombre de jeux, job.collate s'ils sont triés par jeu ; les copies sont faites par l'appareil, comme avec le pilote d'imprimante. Si un plan apparaît deux fois dans un jeu, sa page est deux fois dans ce PDF. Les voies sans cet enregistrement continuent feuille par feuille, rien ne change pour elles.
+- Niveaux de gris pour les voies d'impression d'extensions : avec l'option gris activée, Passermark convertit au préalable chaque PDF en gris pur pour les impressions en niveaux de gris, comme par LPR depuis la 1.21.2, et marque le travail en conséquence ; si la conversion échoue, rien ne sort. Sans l'option, tout reste comme avant - les voies qui produisent leur gris elles-mêmes n'ont pas besoin de Ghostscript pour cela.
+- Compatibilité : api.add_route ignore désormais les options inconnues ; les extensions ultérieures ne cassent ainsi plus les extensions existantes. Qui utilise les nouvelles options devrait exiger la version 1.21.3 dans son addon.json.
+
 ## 1.21.2
 
 - Corrigé : l'impression en niveaux de gris par les voies d'impression directe LPR et port 9100 restait sans effet depuis la 1.20.3 - le travail sortait en couleurs. Ces voies ne peuvent pas demander des niveaux de gris à l'appareil, seul IPP le peut ; jusqu'à la 1.20.2, Passermark rastérisait donc avant en gris, et cette étape s'est perdue avec la refonte de plan et affiche. Désormais le PDF est converti en gris pur avant l'envoi ; les lignes et le texte restent des vecteurs, les plans restent nets.
@@ -844,6 +850,7 @@
   avec son propre lecteur avec somme de contrôle
 - Corrigé : les données variables prenaient « une copie du document entier par enregistrement » sans choisir
   la distribution au lieu de « l'enregistrement suivant sur chaque page »
+
 
 
 

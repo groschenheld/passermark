@@ -99,7 +99,7 @@ Hooks – all optional; returning `None` lets the core go on as usual:
 |---|---|
 | `api.on_rolls(fn)` · `fn(printer) -> [Roll] \| None` | rolls of the printer (plan/poster, *Rollen neu lesen*) |
 | `api.on_plan_defaults(fn)` · `fn(printer, kind) -> dict \| None` | defaults for the plan/poster window (fields of `PlanSettings`, e.g. `{"rotate": "short"}`); only what the user has not saved as his own default |
-| `api.add_route(key, label, send, check=None)` | own print route for plan and poster |
+| `api.add_route(key, label, send, check=None, sets=False, gray_pdf=False)` | own print route for plan and poster; `sets=True`: one set in one call (from 1.21.3), `gray_pdf=True`: greyscale arrives as grey PDFs (from 1.21.3); unknown options are ignored |
 | `api.add_settings(spec)` | settings window (see below) |
 
 `send(job) -> RouteResult` and `check(job) -> [Notice]`; a `Notice` with level `error` stops the print with its
@@ -107,6 +107,16 @@ text. `job` (read only): `pdf_path` (the print page as the core would give it to
 plan at the edge), `printer`, `roll` (the chosen `Roll`), `pieces` ([(across, along, rotated)]), `copies`,
 `color` (`gray`/`color`), `kind` (`plan`/`poster`), `title`, `material`, `progress(f)`, `cancelled()`.
 Margins, roll choice and rotation stay with the core.
+
+From 1.21.3 also: `collate` (bool), `gray_pdf` (True if the core already made the PDFs grey – only for routes
+with `gray_pdf=True`; if that conversion fails, nothing is sent) and `parts`:
+- route without `sets`: `parts` is `None`; one call per print page, `copies` = copies of that page.
+- route with `sets=True`: one call for one set. `parts` = [part] in print order, each with `pdf_path` (the
+  page, already repeated `copies` times inside – the quantity of that plan within a set), `roll`, `pieces`,
+  `copies`, `title`, `material`. `job.copies` = number of sets, `job.collate` = set by set or not; the device
+  makes the copies. `job.pdf_path`/`roll`/`pieces` are those of the first part.
+
+An add-on that uses these options should set `"requires": "1.21.3"`: older cores do not know them.
 
 Settings description:
 

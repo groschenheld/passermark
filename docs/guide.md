@@ -1,6 +1,6 @@
 # Passermark – features and code guide
 
-State: version 1.21.2 (December 2026). Written for a reader who wants to understand the program as a whole –
+State: version 1.21.3 (December 2026). Written for a reader who wants to understand the program as a whole –
 what it does for the user and how the code is built – before reviewing or changing it.
 
 How this fits with the other documents:

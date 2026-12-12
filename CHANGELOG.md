@@ -2,6 +2,12 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.3
+
+- Sets for add-on print routes: a route can register for sets with api.add_route; Passermark then calls it once per set, and job.parts carries every plan of the print with its PDF, roll, orientation, quantity and title. job.copies tells the number of sets, job.collate whether they are sorted; the copies are made by the device, as with the printer driver. If a plan appears twice in a set, its page is twice in that PDF. Routes without this registration keep running sheet by sheet, nothing changes for them.
+- Greyscale for add-on print routes: with the grey option set, Passermark converts every PDF to grey beforehand for greyscale prints, the same way as over LPR since 1.21.2, and marks the job accordingly; if the conversion fails, nothing goes out. Without the option everything stays as before - routes that render their grey themselves do not need Ghostscript for it.
+- Compatibility: api.add_route ignores unknown options from now on, later extensions do not break existing add-ons this way. Add-ons that use the new options should ask for version 1.21.3 in their addon.json.
+
 ## 1.21.2
 
 - Fixed: greyscale printing over the direct print ways LPR and port 9100 had no effect since 1.20.3 - the job went out in colour. These ways cannot ask the device for greyscale, only IPP can; up to 1.20.2 Passermark rastered to grey beforehand, and that step was lost with the plan & poster rework. Now the PDF is converted to pure grey before sending; lines and text stay vectors, plans stay sharp.
@@ -1265,6 +1271,7 @@ First version of Passermark, built on pdfToolkit 1.4.0 (all features adopted).
     page
 - Independently installable alongside pdfToolkit (own paths, admin helper, polkit rule, single instance)
 - Own icon; all texts in German, English, Hungarian, Spanish, French
+
 
 
 

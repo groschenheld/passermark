@@ -1792,23 +1792,69 @@ def addon_route(printer: str):
         return None
 
 
-def _send_addon(via, path: str, printer: str, run: Run, roll, copies: int, title: str, s, rmat, cancel=None):
-    """Hand the print page to the add-on route (check, then send). Raises RuntimeError with its message."""
+def addon_sets(via) -> bool:
+    """True if the add-on route takes a whole set in one call (add_route(..., sets=True))."""
+    if via is None:
+        return False
+    try:
+        from . import addons
+
+        return addons.manager().route_option(via[0], via[1], "sets")
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _part(path: str, run: Run, roll, title: str, rmat) -> object:
     import types
 
-    from . import addons
-
-    lo, key = via
-    job = types.SimpleNamespace(
+    return types.SimpleNamespace(
         pdf_path=path,
-        printer=printer,
         roll=roll,
         pieces=[(p.across, p.along, p.rotated) for p, _x, _y in run.pieces],
-        copies=max(1, copies),
-        color="gray" if s.color == "gray" else "color",
-        kind=s.kind if s.kind in KINDS else "plan",
+        copies=max(1, run.copies),
         title=title,
         material=rmat or None,
+    )
+
+
+def _send_addon(via, parts: list, printer: str, copies: int, title: str, s, cancel=None, sets: bool = False):
+    """Hand print pages to the add-on route (check, then send). parts = [_part]; one part = one print page as
+    before, sets=True: all pages of one set in one job (job.parts). Greyscale for a route with gray_pdf=True: the
+    PDFs are made grey first (colorconv.to_gray) – if that fails, nothing is sent. Raises RuntimeError."""
+    import types
+
+    from . import addons, colorconv
+
+    lo, key = via
+    gray = s.color == "gray"
+    gray_pdf = False
+    if gray and addons.manager().route_option(lo, key, "gray_pdf"):
+        for p in parts:
+            grey = os.path.splitext(p.pdf_path)[0] + "-gray.pdf"
+            try:
+                colorconv.to_gray(p.pdf_path, grey)
+            except Exception as e:  # noqa: BLE001 – grey never goes out in colour
+                raise RuntimeError(
+                    tr(
+                        "{0}: Graustufen – die Datei ließ sich nicht in Graustufen umwandeln, nicht gesendet ({1})"
+                    ).format(lo.manifest.name, e)
+                ) from e
+            p.pdf_path = grey
+        gray_pdf = True
+    first = parts[0]
+    job = types.SimpleNamespace(
+        pdf_path=first.pdf_path,
+        printer=printer,
+        roll=first.roll,
+        pieces=first.pieces,
+        copies=max(1, copies),
+        collate=bool(s.collate),
+        parts=parts if sets else None,
+        color="gray" if gray else "color",
+        gray_pdf=gray_pdf,
+        kind=s.kind if s.kind in KINDS else "plan",
+        title=title,
+        material=first.material,
         progress=lambda f: None,
         cancelled=cancel or (lambda: False),
     )
@@ -1817,6 +1863,42 @@ def _send_addon(via, path: str, printer: str, run: Run, roll, copies: int, title
     except addons.AddonError as e:
         raise RuntimeError(f"{lo.manifest.name}: {e}") from e
     return res.job_id if res.job_id is not None else "ok"
+
+
+def submit_set(
+    session, printer: str, caps, base_vals: dict, runs: list, rolls: list, s: PlanSettings, via, cancel=None
+):
+    """One set (runs built with copies=1) as ONE job over an add-on route with sets=True: every print page
+    a part, copies and collate go to the device (job.copies, job.collate). Print log: one record per page."""
+    from . import printlog
+
+    tmp = tempfile.mkdtemp(prefix="passermark-plan-")
+    jid, err, done = None, None, []
+    try:
+        parts = []
+        for k, run in enumerate(runs):
+            vals, rmat = run_values(session, printer, caps, base_vals, run, rolls, s)
+            roll = rolls[run.roll] if 0 <= run.roll < len(rolls) else None
+            path = os.path.join(tmp, f"plan-{k + 1:03d}.pdf")
+            write_run(run, s, path, max(1, run.copies))
+            parts.append(_part(path, run, roll, s.title or run.label, rmat))
+            done.append((run, roll, vals))
+        title = s.title or (runs[0].label if len(runs) == 1 else tr("{0} Pläne").format(len(runs)))
+        try:
+            jid = _send_addon(via, parts, printer, max(1, int(s.copies)), title, s, cancel, sets=True)
+        except Exception as e:
+            err = str(e)
+            raise
+        return jid
+    finally:
+        import shutil
+
+        shutil.rmtree(tmp, ignore_errors=True)
+        if printlog.enabled(session.cfg):
+            n = max(1, int(s.copies))
+            for run, roll, vals in done:
+                one = dataclasses.replace(run, copies=max(1, run.copies) * n)
+                printlog.write(log_record(caps, printer, one, roll, s, vals, session, jid, err), session.cfg)
 
 
 def submit_run(
@@ -1865,7 +1947,7 @@ def submit_run(
         if via is not None:  # an add-on prints this printer's plans/posters itself (addons.py)
             write_run(run, s, job)
             try:
-                jid = _send_addon(via, job, printer, run, roll, n, title, s, rmat, cancel)
+                jid = _send_addon(via, [_part(job, run, roll, title, rmat)], printer, n, title, s, cancel)
             except Exception as e:
                 err = str(e)
                 raise
@@ -2042,8 +2124,16 @@ def _print_items(session, printer: str, items: list, rolls: list, s: PlanSetting
         base = {}
     else:
         base = values_for(session, printer, caps, s) if not s.dry_run else _try_values(session, printer, caps, s)
-    runs = build_runs(items, rolls, s)
+    via = addon_route(printer)
+    sets = addon_sets(via)  # the add-on takes one set in one job – the device makes the copies (1.21.3)
+    runs = build_runs(items, rolls, s, 1 if sets else None)
     info = summary(printer, items, rolls, s)
+    if sets:
+        info["set"] = {
+            "copies": max(1, int(s.copies)),
+            "collate": bool(s.collate),
+            "route": f"{via[0].manifest.id}:{via[1]}",
+        }
     info["cut_options"] = cut_values(caps) if (s.cut_sheets and caps is not None) else {}
     info["jobs"] = []
     for k, run in enumerate(runs):
@@ -2060,9 +2150,13 @@ def _print_items(session, printer: str, items: list, rolls: list, s: PlanSetting
                 rec["roll_media"] = getattr(r0, "media", "") if r0 is not None else ""
             except Exception as e:  # noqa: BLE001
                 rec["options_error"] = str(e)
-        if not s.dry_run:
+        if not s.dry_run and not sets:
             rec["job_id"] = submit_run(session, printer, caps, base, run, rolls, s, cancel=cancel)
         info["jobs"].append(rec)
+    if sets and runs and not s.dry_run and not (cancel is not None and cancel()):
+        jid = submit_set(session, printer, caps, base, runs, rolls, s, via, cancel)
+        for rec in info["jobs"]:
+            rec["job_id"] = jid
     if progress:
         progress(len(runs), len(runs), "")
     return info

@@ -380,21 +380,104 @@ def test_plan_route_handoff():
         addons.install_folder(make_addon(d))
     via = pp.addon_route("TEST PLOTTER 44")
     assert via is not None and pp.addon_route("folder:Versa") is None and pp.addon_route("Canon") is None
+    assert not pp.addon_sets(via)
     roll = rolls.Roll(914.0, device="roll-2")
     piece = types.SimpleNamespace(across=900.0, along=1200.0, rotated=False)
-    run = types.SimpleNamespace(pieces=[(piece, 0, 0)])
+    run = types.SimpleNamespace(pieces=[(piece, 0, 0)], copies=3)
     s = pp.PlanSettings(color="gray", kind="plan")
-    jid = pp._send_addon(via, "/tmp/x.pdf", "TEST PLOTTER 44", run, roll, 3, "Plan B", s, {})
+    jid = pp._send_addon(via, [pp._part("/tmp/x.pdf", run, roll, "Plan B", {})], "TEST PLOTTER 44", 3, "Plan B", s)
     assert jid == 42
     helper = sys.modules["passermark_addons.test-dev.helper"]
     job = helper.SENT[-1]
     assert job.roll.device == "roll-2" and job.copies == 3 and job.color == "gray" and job.kind == "plan"
     assert job.pieces == [(900.0, 1200.0, False)] and job.cancelled() is False
+    # a route without gray_pdf: grey stays the add-on's business, the PDF is untouched, no parts
+    assert job.gray_pdf is False and job.pdf_path == "/tmp/x.pdf" and job.parts is None
     try:
-        pp._send_addon(via, "/tmp/x.pdf", "TEST PLOTTER 44", run, roll, 1, "fail", s, {})
+        pp._send_addon(via, [pp._part("/tmp/x.pdf", run, roll, "fail", {})], "TEST PLOTTER 44", 1, "fail", s)
         raise AssertionError("no error")
     except RuntimeError as e:
         assert "abgelehnt" in str(e)
+    clean()
+
+
+SETS_CODE = """
+from . import helper
+
+def register(api):
+    api.add_route("sets", "Sätze", lambda job: helper.send(api, job), sets=True, gray_pdf=True, from_the_future=1)
+"""
+
+
+def test_plan_route_sets_and_grey_pdf():
+    """1.21.3: a route with sets=True gets one set in ONE call (job.parts, copies/collate for the device);
+    gray_pdf=True gets PDFs already made grey (job.gray_pdf). Unknown options of newer cores are ignored."""
+    from pdfdruck import colorconv, printlog
+    from pdfdruck import planprint as pp
+
+    clean()
+    with tempfile.TemporaryDirectory() as d:
+        addons.install_folder(make_addon(d, code=SETS_CODE))
+    via = pp.addon_route("TEST PLOTTER 44")
+    assert via is not None and via[1] == "sets" and pp.addon_sets(via)
+    helper = sys.modules["passermark_addons.test-dev.helper"]
+    helper.SENT.clear()
+
+    roll = rolls.Roll(914.0, device="roll-1")
+    seen = {}
+
+    def mk_run(label, copies):
+        item = types.SimpleNamespace(label=label, page=0, source="")
+        piece = types.SimpleNamespace(across=594.0, along=841.0, rotated=False, label=label, item=item)
+        return pp.Run(0, 914.0, 594.0, 841.0, [(piece, 0.0, 0.0)], copies)
+
+    def fake_build(items, rl, st, copies=None):
+        seen["copies"] = copies
+        return [mk_run("Plan 1", 1), mk_run("Plan 2", 2)]
+
+    def fake_write(run, st, path, copies=1):
+        with open(path, "wb") as f:
+            f.write(b"%PDF " + run.pieces[0][0].label.encode() + b" x%d" % copies)
+
+    converted = []
+
+    def fake_gray(src, dst):
+        converted.append(src)
+        with open(src, "rb") as a, open(dst, "wb") as b:
+            b.write(a.read() + b" grey")
+
+    names = ("build_runs", "write_run", "run_values", "summary", "_job_info", "values_for")
+    saved = {n: getattr(pp, n) for n in names}
+    saved_gray, saved_enabled = colorconv.to_gray, printlog.enabled
+    try:
+        pp.build_runs, pp.write_run = fake_build, fake_write
+        pp.run_values = lambda *a, **k: ({}, {})
+        pp.summary = lambda *a, **k: {}
+        pp._job_info = lambda run, rl, st: {"plan": run.label}
+        colorconv.to_gray = fake_gray
+        printlog.enabled = lambda cfg=None: False
+        sess = types.SimpleNamespace(caps_for=lambda p: None, cfg={}, values_for=lambda p: {})
+        pp.values_for = lambda *a, **k: {}
+        st = pp.PlanSettings(color="gray", copies=3, collate=True)
+        bodies = []
+        helper.send = lambda api, job: (
+            helper.SENT.append(job),
+            bodies.extend(open(p.pdf_path, "rb").read() for p in job.parts),
+            {"ok": True, "message": "", "job_id": 7},
+        )[-1]
+        info = pp._print_items(sess, "TEST PLOTTER 44", [], [roll], st)
+    finally:
+        for n, f in saved.items():
+            setattr(pp, n, f)
+        colorconv.to_gray, printlog.enabled = saved_gray, saved_enabled
+    assert seen["copies"] == 1  # one set – the device makes the copies
+    assert len(helper.SENT) == 1  # ONE call for the whole set
+    job = helper.SENT[0]
+    assert job.copies == 3 and job.collate is True and job.gray_pdf is True and job.color == "gray"
+    assert [p.title for p in job.parts] == ["Plan 1", "Plan 2"] and [p.copies for p in job.parts] == [1, 2]
+    assert job.parts[0].roll.device == "roll-1" and job.pdf_path == job.parts[0].pdf_path
+    assert bodies == [b"%PDF Plan 1 x1 grey", b"%PDF Plan 2 x2 grey"] and len(converted) == 2
+    assert [r["job_id"] for r in info["jobs"]] == [7, 7] and info["set"]["copies"] == 3
     clean()
 
 
@@ -577,6 +660,7 @@ TESTS = [
     test_settings_state_and_source,
     test_api_texts_and_log,
     test_plan_route_handoff,
+    test_plan_route_sets_and_grey_pdf,
     test_config_check,
     test_build_tool,
     test_delivery_zip_and_complete_removal,
