@@ -5,6 +5,12 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.3
+
+- Szettek a bővítmények nyomtatási útjaihoz: egy út regisztrálhat szettekre az api.add_route-tal; a Passermark ekkor szettenként egyszer hívja, és a job.parts a nyomtatás minden tervét tartalmazza a PDF-jével, tekercsével, fektetésével, mennyiségével és címével. A job.copies a szettek számát adja meg, a job.collate, hogy szettenként rendezve történik-e; a másolatokat az eszköz készíti, ahogy a nyomtató-illesztőnél. Ha egy terv kétszer szerepel egy szettben, az oldala kétszer van abban a PDF-ben. A regisztráció nélküli utak továbbra is ívenként futnak, számukra semmi nem változik.
+- Szürkeárnyalat a bővítmények nyomtatási útjaihoz: a szürke beállítással a Passermark szürke nyomtatásnál előre tiszta szürkébe alakít minden PDF-et, ahogy 1.21.2 óta LPR-nél, és ennek megfelelően jelöli a munkát; ha az átalakítás sikertelen, semmi nem megy ki. A beállítás nélkül minden úgy marad, mint eddig - a saját szürkéjüket maguk előállító utaknak nem kell hozzá Ghostscript.
+- Kompatibilitás: az api.add_route mostantól ismeretlen beállításokat figyelmen kívül hagy; a későbbi bővítések így nem törnek meg meglévő bővítményeket. Aki az új beállításokat használja, kérje az 1.21.3-as verziót az addon.json-ban.
+
 ## 1.21.2
 
 - Javítva: a szürkeárnyalatos nyomtatás az LPR és a 9100-es port közvetlen nyomtatási útjain az 1.20.3 óta nem hatott - a munka színben ment ki. Ezek az utak nem kérhetnek szürkeárnyalatot az eszköztől, csak az IPP tudja; az 1.20.2-ig a Passermark ezért előbb szürkébe raszterezett, és ez a lépés a terv és plakát átalakításával elveszett. Most a PDF küldés előtt tiszta szürkébe alakul; a vonalak és a szöveg vektorok maradnak, a tervek élesek maradnak.
@@ -826,6 +832,7 @@
   Code 128 saját olvasóval, ellenőrző összeggel
 - Javítva: a változó adatok az elosztás kiválasztása nélkül „rekordonként a teljes dokumentum másolatát”
   használták a „minden lapon a következő rekord” helyett
+
 
 
 

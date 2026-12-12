@@ -901,11 +901,20 @@ class Api:
         """Hook: fn(printer, kind) -> dict | None – defaults for the plan/poster window."""
         self._l.hooks["plan_defaults"] = fn
 
-    def add_route(self, key: str, label: str, send, check=None):
-        """Own print route for plan and poster: send(job) -> RouteResult, check(job) -> [Notice]."""
+    def add_route(self, key: str, label: str, send, check=None, sets: bool = False, gray_pdf: bool = False, **_more):
+        """Own print route for plan and poster: send(job) -> RouteResult, check(job) -> [Notice].
+        sets=True (1.21.3): all plans of one set in ONE call (job.parts), copies/collate done by the device.
+        gray_pdf=True (1.21.3): for greyscale the core hands over PDFs already made grey (job.gray_pdf = True).
+        Unknown keywords are ignored – an add-on may name options of newer cores."""
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", str(key)):
             raise AddonError(f"route key {key!r}")
-        self._l.routes[str(key)] = {"label": str(label), "send": send, "check": check}
+        self._l.routes[str(key)] = {
+            "label": str(label),
+            "send": send,
+            "check": check,
+            "sets": bool(sets),
+            "gray_pdf": bool(gray_pdf),
+        }
 
     def add_settings(self, spec: dict):
         """Description of the add-on's settings (the core builds the window)."""
@@ -1094,6 +1103,10 @@ class Manager:
             if want is None or want == f"{lo.manifest.id}:{key}":
                 return lo, key
         return None
+
+    def route_option(self, lo: Loaded, key: str, name: str) -> bool:
+        """Option of an add-on route given with add_route (sets, gray_pdf); False if unknown."""
+        return bool((lo.routes.get(key) or {}).get(name))
 
     def run_route(self, lo: Loaded, key: str, job) -> RouteResult:
         """Check, then send over the add-on route. Raises AddonError with the message if it did not print."""

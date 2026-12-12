@@ -5,6 +5,12 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.21.3
+
+- Series para las vías de impresión de complementos: una vía puede registrarse para series con api.add_route; Passermark la llama entonces una vez por serie, y job.parts lleva cada plan de la impresión con su PDF, rollo, orientación, cantidad y título. job.copies indica el número de series, job.collate si se ordenan por serie; las copias las hace el dispositivo, como con el controlador de impresora. Si un plan aparece dos veces en una serie, su página está dos veces en ese PDF. Las vías sin este registro siguen funcionando hoja por hoja, para ellas no cambia nada.
+- Escala de grises para las vías de impresión de complementos: con la opción de gris activada, Passermark convierte antes cada PDF a gris puro en las impresiones en escala de grises, igual que por LPR desde la 1.21.2, y marca el trabajo en consecuencia; si la conversión falla, no sale nada. Sin la opción todo queda como antes - las vías que generan su gris ellas mismas no necesitan Ghostscript para ello.
+- Compatibilidad: api.add_route ignora desde ahora opciones desconocidas; las ampliaciones posteriores no rompen así los complementos existentes. Quien use las nuevas opciones debería exigir la versión 1.21.3 en su addon.json.
+
 ## 1.21.2
 
 - Corregido: la impresión en escala de grises por las vías de impresión directa LPR y puerto 9100 no surtía efecto desde la 1.20.3 - el trabajo salía en color. Estas vías no pueden pedir escala de grises al dispositivo, solo IPP puede; hasta la 1.20.2 Passermark rasterizaba antes en gris, y ese paso se perdió con la reestructuración de plan y póster. Ahora el PDF se convierte a gris puro antes del envío; las líneas y el texto siguen siendo vectores, los planos siguen nítidos.
@@ -839,6 +845,7 @@
   con su propio lector con suma de control
 - Corregido: los datos variables usaban «una copia del documento entero por registro» sin elegir la
   distribución en lugar de «el siguiente registro en cada página»
+
 
 
 

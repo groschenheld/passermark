@@ -2,6 +2,12 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.3
+
+- Sätze für Addon-Druckwege: Ein Druckweg kann sich mit api.add_route für Sätze anmelden; Passermark ruft ihn dann je Satz einmal auf, und in job.parts liegt je Plan das PDF mit Rolle, Lage, Menge und Titel. job.copies nennt die Zahl der Sätze, job.collate, ob satzweise sortiert wird; die Kopien macht das Gerät, wie beim Druckertreiber. Kommt ein Plan in einem Satz doppelt vor, steht die Seite auch doppelt in dessen PDF. Druckwege ohne diese Anmeldung laufen weiterhin je Druckbogen, für sie ändert sich nichts.
+- Graustufen für Addon-Druckwege: Mit der Grau-Option wandelt Passermark bei Graustufen jedes PDF vorher in Grau um, so wie seit 1.21.2 bei LPR, und markiert den Auftrag entsprechend; schlägt die Umwandlung fehl, geht nichts raus. Ohne die Option bleibt alles wie vorher - Druckwege, die ihr Grau selbst rendern, brauchen dafür kein Ghostscript.
+- Verträglichkeit: api.add_route ignoriert von jetzt an unbekannte Optionen; spätere Erweiterungen brechen dadurch keine Addons mehr. Wer die neuen Optionen nutzt, sollte in addon.json die Version 1.21.3 verlangen.
+
 ## 1.21.2
 
 - Behoben: Graustufen-Druck über die Direktdruckwege LPR und Port 9100 wirkte seit 1.20.3 nicht - der Auftrag ging in Farbe raus. Diese Wege können am Gerät keine Graustufen anfordern, das kann nur IPP; bis 1.20.2 hat Passermark deshalb vorher in Grau gerastert, und dieser Schritt war mit dem Rückbau von Plan & Poster verloren gegangen. Jetzt wird das PDF vor dem Senden in reines Grau umgewandelt; Linien und Text bleiben Vektoren, Pläne bleiben scharf.
@@ -1258,6 +1264,7 @@ Erste Version von Passermark, aufgebaut auf pdfToolkit 1.4.0 (alle Funktionen ü
   - Beschneiden auf Zielformat mit beidseitig gleichem Überstand, Hoch-/Querformat folgt der Seite
 - Eigenständig installierbar neben pdfToolkit (eigene Pfade, Admin-Helfer, Polkit-Regel, Einzelinstanz)
 - Eigenes Icon; alle Texte in Deutsch, Englisch, Ungarisch, Spanisch, Französisch
+
 
 
 

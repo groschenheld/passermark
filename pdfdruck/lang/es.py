@@ -3811,4 +3811,6 @@ MESSAGES = {
     "Überfüller-Art:": "Tipo de sangrado:",
     "Form aufs Endformat: Das Motiv wird über das Endformat hinaus fortgesetzt – gespiegelt (nahtlos) oder gestreckt (wenn ein Spiegelbild sichtbar wäre, z. B. Text am Rand). Um das Motiv herum kommt der Überfüller immer aus den Randfarben.": "Forma sobre el formato final: el motivo continúa más allá del formato final, reflejado (sin costuras) o estirado (si se viera un reflejo, p. ej. texto en el borde). Alrededor del motivo el sangrado siempre sale de los colores del borde.",
     "Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})": "Escala de grises por {0}: no se pudo convertir el archivo a escala de grises; no se ha enviado ({1})",
+    "{0}: Graustufen – die Datei ließ sich nicht in Graustufen umwandeln, nicht gesendet ({1})": "{0}: escala de grises – no se pudo convertir el archivo a escala de grises; no se ha enviado ({1})",
+    "{0} Pläne": "{0} planos",
 }
