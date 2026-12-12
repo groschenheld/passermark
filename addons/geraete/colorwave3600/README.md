@@ -2,12 +2,12 @@
 
 **English** · [Deutsch](README.de.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
 
-Version 0.2.2 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
+Version 0.2.5 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
 
 This add-on reads the rolls of the ColorWave 3600 itself over SNMP and gives every roll its grammage. With two rolls
 of the same width loaded (914 mm 160 g and 914 mm 80 g), Passermark then chooses the 80 g roll. From 0.2.0 the
 add-on prints plans and posters itself over LPR and tells the device with an Océ Job Ticket which roll to print
-from. Not confirmed at the device yet. The add-on does not touch colour or quality; its route refuses greyscale (see below).
+from. With the driver form the 3600 chooses the rolls correctly (12 Dec 2026). Greyscale goes into the ticket as `ColorMode monochrome`; the add-on does not touch print quality (see below).
 Without the add-on installed, nothing changes in Passermark.
 
 ## What the add-on registers
@@ -58,11 +58,37 @@ as block 1. Source: PPD files of the Océ VarioPrint 2090/2100/2110 (OpenPrintin
   → untick “Druckweg … anbieten”, restart Passermark.
 - *Einstellungen …* → “Form des Job-Tickets”: “Wie der Océ-Treiber” (default) or “Wie im Handbuch (OJT 2.0, wie
   0.2.0)”, the plain form without tokens, with LF and `*OceJobEnd`. Applies from the next print.
-- At the device with 0.2.0, manual form (11 Dec 2026): the prints did not arrive. Why is still open.
+- At the device with 0.2.0, manual form (11 Dec 2026): the prints did not arrive.
+- At the device with 0.2.2, driver form (12 Dec 2026): the rolls are chosen correctly.
+
+### Several plans as one job (sets)
+
+Publisher Select sends e.g. three plans twice as **one** job; the device shows “Satz 1/2, Seite 1/3”. Passermark
+so far sends every print page as a job of its own. The job ticket can do it as Publisher does: one data segment per
+plan, every block with its roll, the output takes all blocks `Copies <sets>` times, `Collate on` = by set
+(example 2 and “Collate” in the Programmer's Manual). The add-on can do this already (`job.parts`), but it only
+takes effect once the core hands all plans of a print in one call (see SCHNIPSEL-7, “Braucht vom Kern”). Not
+checked at the device yet.
+
+### Greyscale and print quality
+
+Source: the 3600's PostScript driver (“Driver Express for Adobe PostScript 3” 1.35, driver file `occw36005.ppd` and
+ticket writer `ocetdsps.dll`).
+
+- **Greyscale**: the driver writes `ColorMode monochrome` (colour: `ColorMode color`) into the output block of the
+  ticket. From 0.2.5 the add-on does the same for greyscale. Not checked at the device yet.
+- **Print quality**: the driver does **not** set it in the ticket, only as a PostScript command:
+  `<< /PreRenderingEnhance true /PreRenderingEnhanceDetails << /Type 3 /Quality q >> >> setpagedevice` with
+  q = 0 print assistant, 9 high speed, 1 economy, 5 production, 3 quality. For a PDF there is no ticket word for it.
+  It would only work if the core turned the PDF into PostScript (see SCHNIPSEL-10). Until then the device chooses
+  itself (“Druckassistent”).
+- The stripes in poster printing fit economy (1 pass); quality has 4. Not confirmed.
+- Check: on Windows the add-on reads the installed driver's description file (PPD) once per printer, read only, and
+  writes its ticket lines into the log (`driver`). If the driver differs from Driver Express 1.35, it shows there.
+  It changes nothing in printing.
 
 The route stops with a message instead of printing wrong:
 
-- **Greyscale**: OJT 2.0 has no colour mode. The 3600 would print with its setting “Farbmodus: Farbe”.
 - **Roll unknown**: the roll was not read from the device (no “Roll N”). Read the rolls again.
 - **No device address**: enter it under “Rollen …”.
 

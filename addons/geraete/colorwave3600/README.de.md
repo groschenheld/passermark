@@ -2,12 +2,12 @@
 
 [English](README.md) · **Deutsch** · Änderungen: [CHANGELOG.de.md](CHANGELOG.de.md)
 
-Version 0.2.2 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
+Version 0.2.5 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
 
 Dieser Zusatz liest die Rollen der ColorWave 3600 selbst per SNMP aus und gibt jeder Rolle ihre Grammatur mit. Liegen
 zwei Rollen gleicher Breite drin (914 mm 160 g und 914 mm 80 g), wählt Passermark damit die 80-g-Rolle. Ab 0.2.0
 druckt der Zusatz Plan und Poster selbst über LPR und sagt dem Gerät per Océ Job Ticket, von welcher Rolle es
-drucken soll. Am Gerät ist das noch nicht bestätigt. Farbe und Qualität fasst der Zusatz nicht an; Graustufen lehnt sein Druckweg ab (siehe unten).
+drucken soll. Mit der Treiber-Form steuert die 3600 die Rollen richtig an (12.12.2026). Graustufen gehen als `ColorMode monochrome` ins Ticket; die Druckqualität fasst der Zusatz nicht an (siehe unten).
 Ohne installierten Zusatz ändert sich an Passermark nichts.
 
 ## Was der Zusatz anmeldet
@@ -58,11 +58,37 @@ die Daten als Block 1. Quelle: PPD-Dateien der Océ VarioPrint 2090/2100/2110 (O
   *Einstellungen …* → Haken „Druckweg … anbieten“ weg, Passermark neu starten.
 - *Einstellungen …* → „Form des Job-Tickets“: „Wie der Océ-Treiber“ (Standard) oder „Wie im Handbuch (OJT 2.0,
   wie 0.2.0)“, also die schlichte Form ohne Kennungen mit LF und `*OceJobEnd`. Gilt ab dem nächsten Druck.
-- Am Gerät mit 0.2.0, Handbuch-Form (11.12.2026): Die Drucke kamen nicht an. Warum, ist noch offen.
+- Am Gerät mit 0.2.0, Handbuch-Form (11.12.2026): Die Drucke kamen nicht an.
+- Am Gerät mit 0.2.2, Treiber-Form (12.12.2026): Die Rollen werden richtig angesteuert.
+
+### Mehrere Pläne als ein Auftrag (Sätze)
+
+Publisher Select schickt z. B. drei Pläne zweimal als **einen** Auftrag; das Gerät zeigt „Satz 1/2, Seite 1/3“.
+Passermark schickt bisher jeden Druckbogen als eigenen Auftrag. Das Job-Ticket kann es wie Publisher: ein
+Datensegment je Plan, jeder Block mit seiner Rolle, die Ausgabe nimmt alle Blöcke `Copies <Sätze>` mal,
+`Collate on` = satzweise (Beispiel 2 und „Collate“ im Programmer's Manual). Der Zusatz kann das schon
+(`job.parts`), es wirkt aber erst, wenn der Kern alle Pläne eines Drucks in einem Aufruf übergibt (siehe
+SCHNIPSEL-7, „Braucht vom Kern“). Am Gerät noch nicht geprüft.
+
+### Graustufen und Druckqualität
+
+Quelle: der PostScript-Treiber der 3600 („Driver Express for Adobe PostScript 3“ 1.35, Treiberdatei `occw36005.ppd`
+und Ticket-Schreiber `ocetdsps.dll`).
+
+- **Graustufen**: Der Treiber schreibt `ColorMode monochrome` (Farbe: `ColorMode color`) in den Ausgabeblock des
+  Tickets. Der Zusatz macht das ab 0.2.5 bei Graustufen genauso. Am Gerät noch nicht geprüft.
+- **Druckqualität**: Der Treiber setzt sie **nicht** im Ticket, sondern nur als PostScript-Befehl:
+  `<< /PreRenderingEnhance true /PreRenderingEnhanceDetails << /Type 3 /Quality q >> >> setpagedevice` mit
+  q = 0 Druckassistent, 9 Hochgeschwindigkeit, 1 Economy, 5 Produktionsdruck, 3 Qualität. Für ein PDF gibt es dafür
+  kein Ticket-Wort. Das ginge nur, wenn der Kern das PDF in PostScript umwandelt (siehe SCHNIPSEL-10). Bis dahin
+  wählt das Gerät selbst („Druckassistent“).
+- Die Streifen im Posterdruck passen zu Economy (1 Durchgang); Qualität hat 4. Bestätigt ist das nicht.
+- Kontrolle: Unter Windows liest der Zusatz einmal je Drucker die Beschreibungsdatei (PPD) des installierten Treibers,
+  nur lesend, und schreibt ihre Ticket-Zeilen ins Protokoll (`driver`). Weicht der Treiber von Driver Express 1.35 ab,
+  sieht man es dort. Am Druck ändert das nichts.
 
 Der Druckweg bricht mit einer Meldung ab, statt falsch zu drucken:
 
-- **Graustufen**: OJT 2.0 kennt keinen Farbmodus. Die 3600 würde mit ihrer Einstellung „Farbmodus: Farbe“ drucken.
 - **Rolle unbekannt**: Die Rolle wurde nicht vom Gerät gelesen (kein „Roll N“). Rollen neu lesen.
 - **Keine Geräteadresse**: unter „Rollen …“ eintragen.
 

@@ -136,6 +136,51 @@ def test_stream_separators():
         os.remove(path)
 
 
+def test_ticket_set():
+    """Several plans in one job: a block per data segment with its roll, the output takes all blocks as sets."""
+    ojt = submodule("ojt")
+    t = ojt.ticket_set([2, 2, 4], 2, True, "Satz")
+    assert t == (
+        b"%!*Oce\tBeginTicket 2.1\r\n"
+        b'%!*Oce\t\tJobName "Satz"\r\n'
+        b"%!*Oce\t\tBeginBlock 1\r\n%!*Oce\t\t\tsegment 1\r\n%!*Oce\t\t\tMediaSource roll 2\r\n%!*Oce\t\tEndBlock\r\n"
+        b"%!*Oce\t\tBeginBlock 2\r\n%!*Oce\t\t\tsegment 2\r\n%!*Oce\t\t\tMediaSource roll 2\r\n%!*Oce\t\tEndBlock\r\n"
+        b"%!*Oce\t\tBeginBlock 3\r\n%!*Oce\t\t\tsegment 3\r\n%!*Oce\t\t\tMediaSource roll 4\r\n%!*Oce\t\tEndBlock\r\n"
+        b"%!*Oce\t\tBeginOutput\r\n"
+        b"%!*Oce\t\t\tincludeblock 1 2 3\r\n"
+        b"%!*Oce\t\t\tCopies 2\r\n"
+        b"%!*Oce\t\t\tCollate on\r\n"
+        b"%!*Oce\t\tEndOutput\r\n"
+        b"%!*Oce\tEndTicket\r\n"
+    )
+    m = ojt.ticket_set([1, 3], 1, False, form="manual")
+    assert b"\nInputSegment 2\nMediaSource roll 3\n" in m and b"\nIncludeBlock 1 2\nCopies 1\nCollate off\n" in m
+    for bad in ([], [0], [1, 100]):
+        try:
+            ojt.ticket_set(bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+
+
+def test_stream_with_several_pdfs():
+    """One data segment per PDF; a separator after a PDF without line end starts on a new line."""
+    ojt = submodule("ojt")
+    a, b = _pdf(), _pdf(PDF.rstrip(b"\n"))
+    try:
+        t = ojt.ticket_set([2, 4])
+        assert ojt.stream([b, a], t) == (
+            b"%!*OceJobBegin%!\r\n" + t + b"%!*OceJobData%!\r\n" + PDF.rstrip(b"\n") + b"\r\n%!*OceJobData%!\r\n" + PDF
+        )
+        m = ojt.ticket_set([2, 4], form="manual")
+        assert ojt.stream([a, b], m) == (
+            b"*OceJobBegin\n" + m + b"*OceJobData\n" + PDF + b"*OceJobData\n" + PDF.rstrip(b"\n") + b"\n*OceJobEnd\n"
+        )
+    finally:
+        os.remove(a)
+        os.remove(b)
+
+
 def test_route_on_unless_switched_off():
     """The route is there unless the setting is switched off (then the core prints as without the add-on)."""
     for st, on in (({}, True), ({"ticket_route": True}, True), ({"ticket_route": False}, False)):
@@ -177,7 +222,9 @@ def test_send_puts_the_ticket_before_the_pdf():
         sent = api.entry("route: send")
         assert sent["form"] == "driver"
         assert (
-            sent["roll"] == 2 and sent["roll_device"] == "Roll 2" and "%!*Oce\t\t\tMediaSource roll 2" in sent["ticket"]
+            sent["roll"] == 2
+            and sent["roll_device"] == ["Roll 2"]
+            and "%!*Oce\t\t\tMediaSource roll 2" in sent["ticket"]
         )
     finally:
         lpd.stop()
@@ -202,6 +249,36 @@ def test_manual_form_from_the_settings():
         os.remove(path)
 
 
+def test_parts_go_as_one_job_with_sets():
+    """job.parts (proposal for the core: several plans as one job): one LPR job, one segment per plan, each on its
+    roll, copies as sets. A part without a roll number stops the print."""
+    lpd = FakeLpd()
+    api = _api(lpd.start())
+    a, b = _pdf(), _pdf(b"%PDF-1.7\n%zwei\n%%EOF\n")
+    try:
+        job = _job(a, _roll("Roll 2"), copies=2)
+        job.parts = [
+            types.SimpleNamespace(pdf_path=a, roll=_roll("Roll 2")),
+            types.SimpleNamespace(pdf_path=b, roll=_roll("Roll 4", 594)),
+        ]
+        assert api.routes["lpr-ticket"]["check"](job) == []
+        res = api.routes["lpr-ticket"]["send"](job)
+        assert res["ok"] and res["message"] == "An Rolle 2, 4 gesendet.", res
+        (got,) = lpd.wait()
+        data = got["data"]
+        assert [x[0] for x in got["control"].decode().splitlines()] == ["H", "P", "J", "N", "l", "U"]
+        assert data.count(b"%!*OceJobData%!\r\n") == 2 and data.endswith(b"%zwei\n%%EOF\n")
+        assert b"\tincludeblock 1 2\r\n%!*Oce\t\t\tCopies 2\r\n%!*Oce\t\t\tCollate on\r\n" in data
+        assert api.entry("route: send")["roll"] == [2, 4]
+        job.parts[1].roll = _roll("")
+        notes = api.routes["lpr-ticket"]["check"](job)
+        assert [n["level"] for n in notes] == ["error"]
+    finally:
+        lpd.stop()
+        os.remove(a)
+        os.remove(b)
+
+
 def test_default_queue():
     """Address without a queue (host only, as the core usually finds it): queue "lp"."""
     lpd = FakeLpd()
@@ -215,16 +292,26 @@ def test_default_queue():
         os.remove(path)
 
 
-def test_gray_is_refused():
-    """Greyscale stops the print: the ticket knows no colour mode and the device would print in colour."""
-    api = _api(1)
+def test_gray_goes_as_colormode_monochrome():
+    """Greyscale: "ColorMode monochrome" in the output block (as the ColorWave 3600 PS driver); colour: no line."""
+    lpd = FakeLpd()
+    api = _api(lpd.start())
     path = _pdf()
     try:
-        notes = api.routes["lpr-ticket"]["check"](_job(path, _roll("Roll 2"), color="gray"))
-        assert [n["level"] for n in notes] == ["error"]
-        assert "Graustufen" in notes[0]["text"]
+        job = _job(path, _roll("Roll 2"), color="gray")
+        assert api.routes["lpr-ticket"]["check"](job) == []
+        assert api.routes["lpr-ticket"]["send"](job)["ok"]
+        data = lpd.wait()[0]["data"]
+        assert b"\tCopies 1\r\n%!*Oce\t\t\tColorMode monochrome\r\n%!*Oce\t\tEndOutput\r\n" in data
+        assert api.routes["lpr-ticket"]["send"](_job(path, _roll("Roll 2")))["ok"]
+        assert b"ColorMode" not in lpd.wait(2)[1]["data"]
     finally:
+        lpd.stop()
         os.remove(path)
+    ojt = submodule("ojt")
+    assert b"\nColorMode monochrome\nEndOutput\n" in ojt.ticket(1, form="manual", gray=True)
+    assert b"\tColorMode monochrome\r\n" in ojt.ticket_set([1, 2], gray=True)
+    assert b"ColorMode" not in ojt.ticket_set([1, 2])
 
 
 def test_unknown_roll_or_address_is_refused():
