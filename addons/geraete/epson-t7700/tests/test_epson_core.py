@@ -64,10 +64,27 @@ def test_installed_loaded_and_matched():
         assert m.for_printer("Colorwave 3600-PS") == []
         assert [k for _lo, k, _l in m.routes(PRINTER)] == ["epson-ipp"]
         assert m.chosen_route(PRINTER) == (lo, "epson-ipp")
-        assert m.plan_defaults(PRINTER, "plan") == {"rotate": "short"}
-        assert m.plan_defaults(PRINTER, "poster") == {}
+        assert m.plan_defaults(PRINTER, "plan") == {} and m.plan_defaults(PRINTER, "poster") == {}
     finally:
         fake.stop()
+
+
+def test_rotation_as_hias_wants_it():
+    """With the add-on loaded the core rotates automatically (least paper, 3 mm edge may be trimmed): A2 across the
+    594 roll, A1 across the 841 roll, A0 along the 841 roll (Hias, 12.12.2026)."""
+    m, _lo = _loaded("ipp://127.0.0.1:9/ipp/print")
+    pp = core("planprint")
+    rolls = core("rolls")
+    s = pp.PlanSettings(**m.plan_defaults(PRINTER, "plan"))
+    on = [rolls.Roll(594.0, name="594"), rolls.Roll(841.0, name="841")]
+    for size, want in (
+        ((420, 594), (594, 594, 420)),  # A2: across the 594 roll
+        ((594, 841), (841, 841, 594)),  # A1: across the 841 roll
+        ((841, 1189), (841, 841, 1189)),  # A0: along the 841 roll
+        ((594.0, 420.0), (594, 594, 420)),  # A2 landscape as delivered
+    ):
+        f = pp.choose(size[0], size[1], on, s.rotate, s.edge_tol_mm)
+        assert (round(f.width_mm), round(f.across), round(f.along)) == want, (size, f)
 
 
 def test_rolls_through_the_core():
@@ -93,16 +110,16 @@ def test_rolls_through_the_core():
 
 
 def test_plan_dialog_query_asks_the_add_on():
-    """The plan dialog's background query (rolls.query_device, once the core has it) gets the add-on rolls, so the
-    calibration knows the papers. Without query_device (core 1.21.0) the dialog bypasses add-ons: skipped here."""
+    """The plan dialog's background query (rolls.live, from 1.21.1) gets the add-on rolls, so the calibration knows
+    the papers. Without it (core 1.21.0) the dialog bypasses add-ons: skipped here."""
     rolls = core("rolls")
-    if not hasattr(rolls, "query_device"):
-        print("skipped: core without rolls.query_device")
+    if not callable(getattr(rolls, "live", None)):
+        print("skipped: core without rolls.live (1.21.0)")
         return
     fake = FakeEpson(rolls=[media_col("roll-1", 914.0, "com.epson-premium-glossy")])
     try:
         _m, lo = _loaded(fake.start())
-        st = rolls.query_device(PRINTER, "127.0.0.1", force=True)
+        st = rolls.live(PRINTER, "127.0.0.1")
         assert st.origin == "addon" and [r.media for r in st.rolls] == ["Premium Glossy"], st
         assert "Premium Glossy" in lo.media
     finally:

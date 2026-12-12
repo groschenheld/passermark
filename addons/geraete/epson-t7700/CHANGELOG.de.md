@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 0.1.1
+
+Braucht weiter Passermark 1.21.0. Am Gerät noch nicht bestätigt.
+
+### Pläne
+
+- Keine eigene Vorgabe für die Lage mehr (vorher „kurze Kante quer“). Es dreht der Kern automatisch: wenigstes Papier, bis zu 3 mm Rand dürfen wegfallen, der 5-mm-Rand der Pläne bleibt weiß. Ein A2 liegt so quer auf der 594er-Rolle, ein A1 quer auf der 841er, ein A0 längs auf der 841er. „Lage“ im Dialog und gespeicherte Einstellungen gehen weiter vor.
+
 ## 0.1.0
 
 Erste Version, braucht Passermark 1.21.0 (Zusatz-API 1). Am Gerät noch nicht bestätigt.

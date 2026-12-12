@@ -6,10 +6,12 @@
 """Add-on Epson SureColor T7700D (Plan & Poster): entry point for add-on API 1.
 
 Registers:
-  * on_rolls          – rolls, width and paper read from the device over IPP (ipps, port 631)
-  * on_plan_defaults  – plans: short side across the roll (the long side runs along the roll)
+  * on_rolls          – rolls, width and paper read from the device over IPP
   * add_route         – print route "Epson IPP (Zusatz)": PWG raster straight to the device
   * add_settings      – print quality and the calibration per material
+No plan defaults: the core's automatic rotation (least paper, up to 3 mm trimmed edge) puts an A2 across a
+594 mm roll and an A1 across an 841 mm roll – what Hias wants (12.12.2026). The former default "short side
+across" (07.12.2026) prevented exactly that.
 Only the API is used – no imports from the core (pdfdruck).
 """
 
@@ -63,14 +65,6 @@ def rolls_for(api, printer: str):
     return out
 
 
-def plan_defaults(api, printer: str, kind: str):
-    """Hook on_plan_defaults: plans go with the short side across the roll (Hias, 07.12.2026: a large plan was
-    put with its long side across the roll – it must not be). Only a default; "Lage" in the dialog still rules."""
-    if kind == "plan":
-        return {"rotate": "short"}
-    return None
-
-
 SETTINGS = {
     "title": "Kalibrierung je Material",
     "table": {
@@ -118,7 +112,6 @@ def _translated(api, spec: dict) -> dict:
 def register(api):
     """Called once by the core when the add-on is loaded: register the hooks."""
     api.on_rolls(lambda printer: rolls_for(api, printer))
-    api.on_plan_defaults(lambda printer, kind: plan_defaults(api, printer, kind))
     api.add_route(
         ROUTE_KEY,
         api.tr("Epson IPP (Zusatz)"),
