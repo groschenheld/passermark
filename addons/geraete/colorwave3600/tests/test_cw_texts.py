@@ -73,7 +73,7 @@ def test_docstrings():
 
 def test_no_core_imports_and_spdx():
     """Only the API and the standard library: no import of pdfdruck; every file has the GPL SPDX head."""
-    allowed = {"__future__", "os", "re", "socket", "urllib"}
+    allowed = {"__future__", "ctypes", "os", "re", "socket", "sys", "urllib"}
     for name, tree in _sources():
         for n in ast.walk(tree):
             if isinstance(n, ast.Import):

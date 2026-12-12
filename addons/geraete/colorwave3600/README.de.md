@@ -2,12 +2,12 @@
 
 [English](README.md) · **Deutsch** · Änderungen: [CHANGELOG.de.md](CHANGELOG.de.md)
 
-Version 0.2.2 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
+Version 0.2.4 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
 
 Dieser Zusatz liest die Rollen der ColorWave 3600 selbst per SNMP aus und gibt jeder Rolle ihre Grammatur mit. Liegen
 zwei Rollen gleicher Breite drin (914 mm 160 g und 914 mm 80 g), wählt Passermark damit die 80-g-Rolle. Ab 0.2.0
 druckt der Zusatz Plan und Poster selbst über LPR und sagt dem Gerät per Océ Job Ticket, von welcher Rolle es
-drucken soll. Am Gerät ist das noch nicht bestätigt. Farbe und Qualität fasst der Zusatz nicht an; Graustufen lehnt sein Druckweg ab (siehe unten).
+drucken soll. Mit der Treiber-Form steuert die 3600 die Rollen richtig an (12.12.2026). Farbe und Qualität fasst der Zusatz nicht an; Graustufen lehnt sein Druckweg ab (siehe unten).
 Ohne installierten Zusatz ändert sich an Passermark nichts.
 
 ## Was der Zusatz anmeldet
@@ -58,11 +58,33 @@ die Daten als Block 1. Quelle: PPD-Dateien der Océ VarioPrint 2090/2100/2110 (O
   *Einstellungen …* → Haken „Druckweg … anbieten“ weg, Passermark neu starten.
 - *Einstellungen …* → „Form des Job-Tickets“: „Wie der Océ-Treiber“ (Standard) oder „Wie im Handbuch (OJT 2.0,
   wie 0.2.0)“, also die schlichte Form ohne Kennungen mit LF und `*OceJobEnd`. Gilt ab dem nächsten Druck.
-- Am Gerät mit 0.2.0, Handbuch-Form (11.12.2026): Die Drucke kamen nicht an. Warum, ist noch offen.
+- Am Gerät mit 0.2.0, Handbuch-Form (11.12.2026): Die Drucke kamen nicht an.
+- Am Gerät mit 0.2.2, Treiber-Form (12.12.2026): Die Rollen werden richtig angesteuert.
+
+### Mehrere Pläne als ein Auftrag (Sätze)
+
+Publisher Select schickt z. B. drei Pläne zweimal als **einen** Auftrag; das Gerät zeigt „Satz 1/2, Seite 1/3“.
+Passermark schickt bisher jeden Druckbogen als eigenen Auftrag. Das Job-Ticket kann es wie Publisher: ein
+Datensegment je Plan, jeder Block mit seiner Rolle, die Ausgabe nimmt alle Blöcke `Copies <Sätze>` mal,
+`Collate on` = satzweise (Beispiel 2 und „Collate“ im Programmer's Manual). Der Zusatz kann das schon
+(`job.parts`), es wirkt aber erst, wenn der Kern alle Pläne eines Drucks in einem Aufruf übergibt (siehe
+SCHNIPSEL-7, „Braucht vom Kern“). Am Gerät noch nicht geprüft.
+
+### Druckqualität (Produktionsdruck, Economy, Qualität)
+
+Das Gerät steht auf „Druckqualität: Druckassistent“ und wählt je Datei selbst, daher mal Produktionsdruck, mal
+Economy. Publisher Select setzt die Qualität im Ticket. Das Schlüsselwort dafür steht nicht im Programmer's Manual
+(OJT 2.0 kennt nur „Quality“ für Scans). Der Zusatz setzt die Qualität deshalb noch nicht; erfinden wäre riskant,
+ein unbekanntes Wort kann das ganze Ticket ungültig machen. Gleiches gilt für den Farbmodus (Graustufen).
+
+Die Wörter sollen aus dem installierten Treiber kommen: Ab 0.2.4 liest der Zusatz unter Windows einmal je Drucker
+die Beschreibungsdatei (PPD) des Treibers, nur lesend, und schreibt ihre Ticket-Zeilen ins Protokoll (`driver`).
+Océs PostScript-Treiber haben ihre Ticket-Zeilen dort (`*JCLBegin`, `*JCLOpenUI`, `%!*Oce …`).
 
 Der Druckweg bricht mit einer Meldung ab, statt falsch zu drucken:
 
 - **Graustufen**: OJT 2.0 kennt keinen Farbmodus. Die 3600 würde mit ihrer Einstellung „Farbmodus: Farbe“ drucken.
+  Ausnahme: Der Kern hat das PDF schon grau gemacht (`job.gray_pdf`, Vorschlag an den Kern).
 - **Rolle unbekannt**: Die Rolle wurde nicht vom Gerät gelesen (kein „Roll N“). Rollen neu lesen.
 - **Keine Geräteadresse**: unter „Rollen …“ eintragen.
 

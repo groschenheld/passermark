@@ -2,6 +2,22 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 0.2.4
+
+- Windows: when reading the rolls the add-on reads, once per printer, the PPD of the installed driver (read only)
+  and writes the ticket lines into the log (`driver`). Aim: find the words for print quality and colour mode in the
+  job ticket. Nothing changes at the driver or the device.
+
+## 0.2.3
+
+- Confirmed at the device (12 Dec 2026): with the driver form of the ticket the 3600 prints from the chosen roll.
+- Several plans as one job with sets prepared: if the route gets `job.parts`, everything goes as one LPR job with
+  one data segment per plan, its own roll per block, `Copies` = sets, `Collate on/off`. Takes effect only with a
+  change in the core; not checked at the device yet.
+- Message after sending names all rolls (“An Rolle 2, 4 gesendet.”). Log with `collate` and all rolls.
+- Greyscale: if the PDF from the core is already grey (`job.gray_pdf`, proposal as on the LPR route since 1.21.2),
+  the route prints it. Otherwise it still stops. Takes effect only with a change in the core.
+
 ## 0.2.2
 
 - The print route “LPR mit Rollenwahl (Job-Ticket)” is on again. Switch off in the settings.
