@@ -2,6 +2,7 @@
 # Passermark – Copyright (C) 2026 Hias
 """Page widget painting: smaller than the page image -> scaled copy (cached, large ones smoothed in the
 background); larger -> drawn directly, without an enlarged copy of the whole page (memory, crash when zooming in).
+Print preview with duplex: the back side keeps its own orientation (portrait front, landscape back).
 """
 
 import os
@@ -92,6 +93,43 @@ def test_larger_than_page_image_drawn_directly():
         assert _paint(4800, 3000, dpr=2.0) == ["drawImage"]  # device pixels count (HiDPI)
     finally:
         PW.QPainter, PW.QPixmap, PW._Smoother.get = old
+
+
+def test_duplex_back_side_in_its_own_orientation():
+    """1.21.6: portrait page 1, landscape page 2, duplex – the back side was squeezed into the front's portrait
+    shape; now it is shown landscape, next to or below the front, both at the same scale."""
+    from pdfdruck import layout
+    from pdfdruck.gui import printwidgets as PV
+
+    class R:
+        def __init__(self, x, y, w, h):
+            self.v = (x, y, w, h)
+
+    old = PV.QRectF
+    PV.QRectF = R
+    try:
+        p = PV.Preview()
+        p.width, p.height = (lambda: 700), (lambda: 500)
+        sheet = layout.Sheet(595.3, 841.9, None)
+        for side in ("below", "right", "left", "above"):
+            p.set_content(object(), sheet, False, object(), side, True)
+            f, b = (r.v for r in p._rects())
+            assert f[3] > f[2] and b[2] > b[3], (side, f, b)  # front portrait, back landscape
+            assert abs(f[2] / 595.3 - b[3] / 595.3) < 1e-6  # same scale
+            assert min(f[0], b[0]) >= 16 and max(f[0] + f[2], b[0] + b[2]) <= 700 - 16 + 1e-6
+            assert min(f[1], b[1]) >= 14 and max(f[1] + f[3], b[1] + b[3]) <= 500 - 16 + 1e-6
+            if side == "below":
+                assert b[1] >= f[1] + f[3]
+            if side == "left":
+                assert b[0] + b[2] <= f[0]
+        p.set_content(object(), sheet, True, object(), "left", None)  # no own orientation given: the front's
+        f, b = (r.v for r in p._rects())
+        assert f[2] > f[3] and b[2] > b[3]
+        p.set_content(object(), sheet, False)
+        f, b = p._rects()
+        assert b is None and f.v[3] > f.v[2]
+    finally:
+        PV.QRectF = old
 
 
 if __name__ == "__main__":

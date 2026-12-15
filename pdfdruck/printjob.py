@@ -317,11 +317,11 @@ def print_condition(printer: str, caps, values: dict):
 
 
 def adjustment(session, printer: str, caps, values: dict, quick: dict | None = None) -> str:
-    """Job value calib.ADJUST_KEY: fine correction of the print condition + quick adjustment ("" = nothing)."""
+    """Job value calib.ADJUST_KEY: fine and measured correction of the print condition + quick adjustment
+    ("" = nothing)."""
     try:
         c = print_condition(printer, caps, values)
-        v = calib.combine(calib.fine_for(c, getattr(session, "cfg", None)), quick or {})
-        return calib.encode(v, c.mode == "gray")
+        return calib.encode_lut(calib.lut_for(c, getattr(session, "cfg", None), quick or {}))
     except Exception:  # noqa: BLE001 – no calibration readable: print unchanged
         return ""
 

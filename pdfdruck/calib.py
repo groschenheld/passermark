@@ -140,24 +140,65 @@ def apply_pil(img, lut):
     return rgb.point(flat)
 
 
-def encode(v: dict, gray: bool) -> str:
-    """Values as job value (ADJUST_KEY): "" when neutral."""
-    v = values(v)
-    if is_neutral(v, gray):
-        return ""
-    return ",".join(f"{v[k]:g}" for k in KEYS) + ("," + ("1" if gray else "0"))
-
-
-def decode(text: str):
-    """Job value -> (values, gray) or None."""
+def _curve_arrays(curves, gray: bool):
+    """Measured correction curves of a condition -> (256,) for grey / (3, 256) for RGB, or None."""
+    if not isinstance(curves, dict):
+        return None
     try:
-        parts = [p.strip() for p in str(text or "").split(",")]
-        if len(parts) != 4:
+        if gray:
+            c = np.asarray(curves.get("k"), dtype=np.int64)
+            return np.clip(c, 0, 255).astype(np.uint8) if c.shape == (256,) else None
+        cs = [np.asarray(curves.get(k), dtype=np.int64) for k in ("r", "g", "b")]
+        if any(c.shape != (256,) for c in cs):
             return None
-        v = values(dict(zip(KEYS, parts[:3], strict=True)))
-        return v, parts[3] == "1"
+        return np.clip(np.stack(cs), 0, 255).astype(np.uint8)
     except (TypeError, ValueError):
         return None
+
+
+def job_lut(fine, quick, gray: bool, curves=None):
+    """The tables for one print: taste first (fine correction + quick adjustment), then the measured correction
+    (closest to the device). None if nothing changes."""
+    param = tables(combine(fine, quick), gray)
+    meas = _curve_arrays(curves, gray)
+    if meas is None:
+        return param
+    ident = np.arange(256, dtype=np.uint8)
+    if param is None:
+        param = ident if gray else np.stack([ident, ident, ident])
+    if gray:
+        out = meas[param]
+    else:
+        out = np.stack([meas[c][param[c]] for c in range(3)])
+    same = np.array_equal(out, ident) if gray else all(np.array_equal(out[c], ident) for c in range(3))
+    return None if same else out
+
+
+def encode_lut(lut) -> str:
+    """Tables as job value (ADJUST_KEY): "" = nothing to change."""
+    import base64
+
+    if lut is None:
+        return ""
+    a = np.asarray(lut, dtype=np.uint8)
+    return ("k:" if a.ndim == 1 else "rgb:") + base64.b64encode(a.tobytes()).decode("ascii")
+
+
+def decode_lut(text: str):
+    """Job value -> tables or None."""
+    import base64
+
+    t = str(text or "")
+    try:
+        if t.startswith("k:"):
+            a = np.frombuffer(base64.b64decode(t[2:]), dtype=np.uint8)
+            return a.copy() if a.shape == (256,) else None
+        if t.startswith("rgb:"):
+            a = np.frombuffer(base64.b64decode(t[4:]), dtype=np.uint8)
+            return a.reshape(3, 256).copy() if a.size == 768 else None
+    except (ValueError, TypeError):
+        return None
+    return None
 
 
 # The core renders for an add-on route that asked for it (add_route(…, calibrate=True)): run_route sets the
@@ -296,6 +337,46 @@ def save_fine(c: Condition, fine: dict, cfg=None) -> dict:
     return save(c, e, cfg, expect_rev=e["rev"])
 
 
+def chart_pdf(c: Condition, cfg=None) -> str:
+    """Where the condition's test chart (PDF) is kept – next to its entry, for everyone who measures it."""
+    return os.path.join(store(cfg)[0], c.key() + ".testsatz.pdf")
+
+
+def keep_chart(c: Condition, src: str, cfg=None) -> str:
+    """Copy the chart PDF next to the entry (atomically) -> its path."""
+    import shutil
+
+    dst = chart_pdf(c, cfg)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".cal-", suffix=".pdf", dir=os.path.dirname(dst))
+    os.close(fd)
+    try:
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, dst)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return dst
+
+
+_CHARTS: set = set()  # copies of test charts opened for printing in this session
+
+
+def mark_chart(path: str):
+    """``path`` is a test chart: printed in original size and without any correction (plan printing)."""
+    _CHARTS.add(os.path.normcase(os.path.abspath(path)))
+
+
+def is_chart(path: str) -> bool:
+    """Was ``path`` marked as a test chart?"""
+    return bool(path) and os.path.normcase(os.path.abspath(path)) in _CHARTS
+
+
+def work_dir(c: Condition) -> str:
+    """The user's folder for building and measuring the chart of ``c`` (chartread's files, resumable)."""
+    return os.path.join(_user_dir(), "messung", c.key())
+
+
 def all_conditions(cfg=None) -> list[dict]:
     """Every saved condition of the current store (for the overview)."""
     d = store(cfg)[0]
@@ -315,6 +396,15 @@ def all_conditions(cfg=None) -> list[dict]:
         except (OSError, ValueError):
             continue
     return out
+
+
+def lut_for(c: Condition, cfg=None, quick=None, migrate=None):
+    """Tables for a print on condition ``c``: its fine correction and measured correction (if switched on) plus
+    the quick adjustment of this print."""
+    fine = fine_for(c, cfg, migrate)
+    e = load(c, cfg)
+    curves = e.get("curves") if e.get("correct") else None
+    return job_lut(fine, quick or {}, c.mode == "gray", curves)
 
 
 def fine_for(c: Condition, cfg=None, migrate=None) -> dict:

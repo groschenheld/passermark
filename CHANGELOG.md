@@ -2,6 +2,14 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.6
+
+- Test charts: ArgyllCMS now generates the test strips, fitting the chosen measuring device, for example i1Pro, i1Pro3+ or ColorMunki. Quick about 250 patches, full about 950, greyscale 50 or 100. Paper A4, A3, Letter or an own roll size width by length; content grey wedge, the ramps of the three channels and red, green and blue, plus evenly spread mixed colours that ArgyllCMS adds. The window shows how many strips per page come out.
+- Measuring: "Measure strips ..." opens a terminal window; ArgyllCMS leads through strip by strip and reports a wrongly measured row; afterwards the result comes into the window by itself. For devices without strip mode there is field by field. A broken measurement can be continued.
+- The test chart belongs to the print condition: it is saved with it, so everyone measures the same chart; "new create" asks and then deletes reference and correction.
+- Printing: the print dialog stands on original size for the test chart; over plan print there is an own entry. Fixed: over plan print the chart would have got the correction; that is now prevented.
+- Fixed: the duplex preview in the print dialog always drew the back in the format of the front; mixed formats stood squeezed. The back now has its own format, front and back lie side by side or below each other in the same scale, and the printable area is drawn for each page on its own.
+
 ## 1.21.5
 
 - Print conditions: printer + material + colour or greyscale. For every condition Passermark lays down a file, without admin rights. It is looked for in this order: in the folder from the administration, new field "Calibrations:", for example a network share; in the shared print folder under kalibrierung; otherwise with the user, with the hint "saved only for you".

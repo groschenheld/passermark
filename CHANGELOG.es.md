@@ -5,6 +5,14 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.21.6
+
+- Tableros de prueba: ArgyllCMS genera ahora las tiras de prueba, ajustadas al instrumento de medición elegido, por ejemplo i1Pro, i1Pro3+ o ColorMunki. Rápido unas 250 muestras, completo unas 950, escala de grises 50 o 100. Papel A4, A3, Letter o un tamaño de rollo propio ancho por largo; contenido cuña de gris, las rampas de los tres canales y rojo, verde y azul, más colores mezclados repartidos uniformemente que ArgyllCMS añade. La ventana muestra cuántas tiras salen por página.
+- Medición: «Medir tiras ...» abre una ventana de terminal; ArgyllCMS guía tira a tira y avisa de una fila mal medida; después el resultado llega solo a la ventana. Para instrumentos sin modo de tiras existe «campo por campo». Una medición interrumpida se puede reanudar.
+- El tablero de prueba pertenece a la condición de impresión: se guarda con ella, así todos miden el mismo tablero; «crear de nuevo» pide confirmación y borra entonces referencia y corrección.
+- Impresión: el diálogo de impresión queda para el tablero de prueba en tamaño original; por la impresión de plan hay una entrada propia. Corregido: por la impresión de plan el tablero habría recibido la corrección; ahora está impedido.
+- Corregido: la vista previa dúplex del diálogo de impresión dibujaba siempre el reverso en el formato del anverso; los formatos mezclados quedaban apretados. El reverso tiene ahora su propio formato, anverso y reverso aparecen a la misma escala uno junto a otro o uno debajo del otro, y la zona imprimible se dibuja para cada página por separado.
+
 ## 1.21.5
 
 - Condiciones de impresión: impresora + material + color o escala de grises. Para cada condición Passermark crea un archivo, sin derechos de administrador. Se busca en este orden: en la carpeta de la administración, nuevo campo «Calibraciones:», por ejemplo un recurso compartido de red; en la carpeta de impresión compartida bajo kalibrierung; si no, con el usuario, con el aviso «guardado solo para ti».

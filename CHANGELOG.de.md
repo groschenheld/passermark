@@ -2,6 +2,14 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.6
+
+- Testsätze: ArgyllCMS erzeugt jetzt die Teststreifen, passend zum gewählten Messgerät, z. B. i1Pro, i1Pro3+ oder ColorMunki. Schnell rund 250 Felder, voll rund 950, Graustufen 50 oder 100. Papier A4, A3, Letter oder eine eigene Rollengröße Breite mal Länge; Inhalt Graukeil, die Verläufe der drei Kanäle und Rot, Grün und Blau, dazu gleichmäßig verteilte Mischfarben, die ArgyllCMS ergänzt. Das Fenster zeigt, wie viele Streifen je Seite herauskommen.
+- Messen: „Streifen messen …" öffnet ein Terminalfenster; ArgyllCMS führt Streifen für Streifen durch und meldet eine falsch gemessene Zeile; danach kommt das Ergebnis von selbst ins Fenster. Für Geräte ohne Streifenmodus gibt es „Feld für Feld". Eine abgebrochene Messung lässt sich fortsetzen.
+- Der Testsatz gehört zur Druckbedingung: Er wird mit ihr gespeichert, also misst jeder denselben Satz; „Neu anlegen" fragt zurück und löscht dann Referenz und Korrektur.
+- Drucken: Der Druckdialog steht beim Testsatz fest auf Originalgröße; über den Plandruck gibt es einen eigenen Eintrag. Behoben: Über den Plandruck hätte der Testsatz die Korrektur abbekommen; das ist jetzt unterbunden.
+- Behoben: Die Duplex-Vorschau im Druckdialog hat die Rückseite immer im Format der Vorderseite gezeichnet; gemischte Formate standen gequetscht. Die Rückseite hat jetzt ihr eigenes Format, Vorder- und Rückseite liegen im selben Maßstab neben- bzw. untereinander, und der bedruckbare Bereich wird je Seite eigens gezeichnet.
+
 ## 1.21.5
 
 - Druckbedingungen: Drucker + Material + Farbe oder Graustufen. Je Bedingung legt Passermark eine Datei an, ohne Admin-Rechte. Gesucht wird in dieser Reihenfolge: im Ordner aus der Verwaltung, neues Feld „Kalibrierungen:", z. B. eine Netzfreigabe; im gemeinsamen Druckordner unter kalibrierung; sonst beim Benutzer, mit dem Hinweis „nur für dich gespeichert".

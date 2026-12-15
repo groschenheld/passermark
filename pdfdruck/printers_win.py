@@ -759,11 +759,11 @@ def print_pdf(
         lut = None
         from . import calib
 
-        adj = calib.decode(values.get(calib.ADJUST_KEY, ""))
+        adj = calib.decode_lut(values.get(calib.ADJUST_KEY, ""))
         if adj is not None:  # calibration of the print condition + quick adjustment: only where we make the pixels
             if mode == "raster":
-                lut = calib.tables(*adj)
-                info["adjust"] = values.get(calib.ADJUST_KEY)
+                lut = adj
+                info["adjust"] = True
             else:
                 info["adjust_skipped"] = mode
         if mode == "raster":

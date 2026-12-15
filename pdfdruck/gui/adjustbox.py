@@ -72,6 +72,10 @@ class AdjustBox(QWidget):
         self.btn_reset = QPushButton(tr("Feinkorrektur löschen"))
         self.btn_reset.clicked.connect(self._clear)
         row2.addWidget(self.btn_reset)
+        self.btn_calib = QPushButton(tr("Kalibrieren …"))
+        self.btn_calib.setToolTip(tr("Testsatz drucken und messen – für diese Druckbedingung (Farbe → Kalibrieren …)"))
+        self.btn_calib.clicked.connect(self._calibrate)
+        row2.addWidget(self.btn_calib)
         row2.addStretch(1)
         v.addLayout(row2)
         self.lbl = QLabel()
@@ -118,17 +122,38 @@ class AdjustBox(QWidget):
         quick_set = not calib.is_neutral(self.quick(), gray)
         self.btn_save.setEnabled(self.possible and self.cond is not None and quick_set)
         self.btn_reset.setEnabled(self.cond is not None and has_fine)
+        self.btn_calib.setEnabled(self.cond is not None and self._main() is not None)
         lines = []
         if not self.possible:
             lines.append(self.reason or tr("Auf diesem Druckweg geht das PDF unverändert ans Gerät – keine Anpassung."))
         if self.cond is not None:
+            from .. import calibchart
+
             lines.append(
                 tr("Feinkorrektur {0}: {1}").format(self.cond.label(), short(fine, gray) if has_fine else tr("keine"))
             )
+            try:
+                lines.append(calibchart.badge(calib.load(self.cond, self.cfg)))
+            except Exception:  # noqa: BLE001 – unreadable: no badge
+                pass
             lines.append(calib.store_text(self.cfg))
         elif self.possible:
             lines.append(tr("Rolle bzw. Material wählen, um eine Feinkorrektur zu speichern."))
         self.lbl.setText("\n".join(lines))
+
+    def _main(self):
+        """The document window (it opens Farbe → Kalibrieren …)."""
+        w = self.window()
+        w = w.parent() if w is not None and not hasattr(w, "calib_dialog") else w
+        return w if w is not None and hasattr(w, "calib_dialog") else None
+
+    def _calibrate(self):
+        main = self._main()
+        if main is None or self.cond is None:
+            return
+        main.calib_dialog(self.cond.printer, self.cond.media, self.cond.mode == "gray", modal=True)
+        self._show()
+        self.changed.emit()
 
     def _changed(self):
         self._show()

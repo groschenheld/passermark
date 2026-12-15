@@ -69,6 +69,7 @@ class PlanSettings:
     adj_brightness: float = 0.0
     adj_contrast: float = 0.0
     adj_temperature: float = 0.0
+    calib_chart: bool = False  # this print is a calibration chart: no correction at all (1.21.6)
     title: str = ""
     dry_run: bool = False
     # poster/quality print, banner, print & cut, material
@@ -1783,10 +1784,9 @@ def run_values(session, printer: str, caps, base_vals: dict, run: Run, rolls: li
 
         vals[COLOR_OFF_KEY] = "1"
     adj = adjustment(session, printer, roll, s)
-    if adj:
-        from . import calib
+    from . import calib
 
-        vals[calib.ADJUST_KEY] = adj
+    vals[calib.ADJUST_KEY] = adj  # also "": nothing – the core adds no fine correction of its own then
     return vals, rmat
 
 
@@ -1842,14 +1842,16 @@ def _addon_migration(printer: str, media: str):
     return take
 
 
-def adjustment_values(session, printer: str, roll, s) -> dict:
-    """Fine correction of the print condition + quick adjustment of this print."""
+def adjustment_lut(session, printer: str, roll, s):
+    """Tables for this print: fine and measured correction of the print condition + quick adjustment.
+    A calibration chart (s.calib_chart) is printed without any of it."""
     from . import calib
 
+    if getattr(s, "calib_chart", False):
+        return None
     c = print_condition(printer, roll, s)
     cfg = getattr(session, "cfg", None)
-    fine = calib.fine_for(c, cfg, _addon_migration(printer, c.media) if c.media else None)
-    return calib.combine(fine, quick(s))
+    return calib.lut_for(c, cfg, quick(s), _addon_migration(printer, c.media) if c.media else None)
 
 
 def adjustment(session, printer: str, roll, s) -> str:
@@ -1857,7 +1859,7 @@ def adjustment(session, printer: str, roll, s) -> str:
     from . import calib
 
     try:
-        return calib.encode(adjustment_values(session, printer, roll, s), s.color == "gray")
+        return calib.encode_lut(adjustment_lut(session, printer, roll, s))
     except Exception:  # noqa: BLE001 – no calibration readable: print unchanged
         return ""
 
@@ -1931,7 +1933,7 @@ def _send_addon(
         from . import calib
 
         try:
-            lut = calib.tables(adjustment_values(session, printer, first.roll, s), gray)
+            lut = adjustment_lut(session, printer, first.roll, s)
         except Exception:  # noqa: BLE001 – no calibration readable: print unchanged
             lut = None
     job = types.SimpleNamespace(

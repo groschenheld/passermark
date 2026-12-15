@@ -5,6 +5,14 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.6
+
+- Teszttáblák: az ArgyllCMS készíti most a tesztcsíkokat, a választott mérőeszközhöz illően, például i1Pro, i1Pro3+ vagy ColorMunki. Gyors kb. 250 mező, teljes kb. 950, szürkeárnyalat 50 vagy 100. Papír A4, A3, Letter vagy saját tekercsméret szézség szor hossz; tartalom szürkéklinis, a három csatorna lefutásai és vörös, zöld, kék, valamint egyenletesen elosztott kevert színek, amelyeket az ArgyllCMS kiegészít. Az ablak megmutatja, hány csík jut oldalra.
+- Mérés: „Csíkok mérése ..." terminálablakot nyit; az ArgyllCMS csíkról csíkra vezet, és jelzi a rosszul mért sort; utána az eredmény magától bekerül az ablakba. Csíkmód nélküli eszközökhöz van „mezőről mezőre". Egy megszakított mérés folytatható.
+- A teszttábla a nyomtatási feltételhez tartozik: azzal együtt tárolódik, tehát mindenki ugyanazt a táblát méri; „új létrehozása” visszakérdez, majd törli a referenciát és a korrekciót.
+- Nyomtatás: a nyomtatási párbeszéd a teszttáblánál rögzítetten eredeti méretre áll; a tervnyomtatáson át külön bejegyzés van. Javítva: a tervnyomtatáson át a tábla megkapta volna a korrekciót; ez most már meg van akadályozva.
+- Javítva: a nyomtatási párbeszéd duplex-előnézete mindig a előlap formátumában rajzolta a hátlapot; a vegyes formátumok összenyomva álltak. A hátlap most saját formátumot kap, elő- és hátlap ugyanazon a mértéken egymás mellett vagy egymás alatt áll, és a nyomtatható terület laponként külön rajzolódik.
+
 ## 1.21.5
 
 - Nyomtatási feltételek: nyomtató + anyag + szín vagy szürkeárnyalat. Minden feltételhez a Passermark létrehoz egy fájlt, adminjog nélkül. Keresési sorrend: az adminisztrációból megadott mappában, új „Kalibrációk:" mező, például hálózati megosztás; a közös nyomtatási mappában a kalibrierung alatt; egyébként a felhasználónál, „csak neked elmentve" tanáccsal.

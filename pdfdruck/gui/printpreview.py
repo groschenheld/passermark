@@ -408,14 +408,16 @@ class PrintPreviewMixin:
         # duplex: show the back side of the sheet too (position depends on the flip edge)
         back_side = self._duplex_layout()
         only, rots = [self.sheet_index], [90 if sp.landscape else 0]
+        back_land = sp.landscape
         if back_side and self.sheet_index + 1 < len(self.plans):
             only.append(self.sheet_index + 1)
-            rots.append(90 if self.plans[self.sheet_index + 1].landscape else 0)
+            back_land = self.plans[self.sheet_index + 1].landscape  # mixed portrait/landscape: its own shape
+            rots.append(90 if back_land else 0)
         settings, plans = self._settings(), self.plans
 
-        def show(pms, sheet=sheet, land=sp.landscape, back_side=back_side):
+        def show(pms, sheet=sheet, land=sp.landscape, back_side=back_side, back_land=back_land):
             back = pms[1] if len(pms) > 1 else None
-            self.preview.set_content(pms[0], sheet, land, back, back_side if back is not None else None)
+            self.preview.set_content(pms[0], sheet, land, back, back_side if back is not None else None, back_land)
 
         def local():
             out = layout.impose_with(self._print_doc(), sheet, plans, settings, only=only)

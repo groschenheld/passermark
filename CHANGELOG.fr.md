@@ -5,6 +5,14 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.21.6
+
+- Baches de test : ArgyllCMS génère désormais les bandes de test, adaptées à l'instrument de mesure choisi, par exemple i1Pro, i1Pro3+ ou ColorMunki. Rapide environ 250 champs, complet environ 950, niveaux de gris 50 ou 100. Papier A4, A3, Letter ou un format de rouleau propre largeur par longueur ; contenu coin gris, les dégradés des trois canaux et rouge, vert et bleu, plus des couleurs mélangées réparties uniformément qu'ArgyllCMS ajoute. La fenêtre montre combien de bandes sortent par page.
+- Mesure : « Mesurer les bandes ... » ouvre une fenêtre de terminal ; ArgyllCMS guide bande par bande et signale une rangée mal mesurée ; ensuite le résultat arrive de lui-même dans la fenêtre. Pour les instruments sans mode bande, il existe « champ par champ ». Une mesure interrompue peut être reprise.
+- Le bache de test appartient à la condition d'impression : il est enregistré avec elle, ainsi tout le monde mesure le même bache ; « recréer » demande confirmation puis supprime référence et correction.
+- Impression : le dialogue d'impression reste pour le bache de test en taille originale ; par l'impression de plan il existe une entrée propre. Corrigé : par l'impression de plan, le bache aurait reçu la correction ; c'est désormais empêché.
+- Corrigé : l'aperçu recto verso du dialogue d'impression dessinait toujours le verso au format du recto ; les formats mêlés restaient écrasés. Le verso a désormais son propre format, recto et verso se tiennent côte à côte ou l'un sous l'autre à la même échelle, et la zone imprimable est dessinée pour chaque page séparément.
+
 ## 1.21.5
 
 - Conditions d'impression : imprimante + matériau + couleur ou niveaux de gris. Pour chaque condition, Passermark crée un fichier, sans droits d'administrateur. Recherche dans cet ordre : dans le dossier de l'administration, nouveau champ « Calibrages : », par exemple un partage réseau ; dans le dossier d'impression commun sous kalibrierung ; sinon chez l'utilisateur, avec la mention « enregistré seulement pour toi ».

@@ -1,6 +1,6 @@
 # Passermark – features and code guide
 
-State: version 1.21.5 (December 2026). Written for a reader who wants to understand the program as a whole –
+State: version 1.21.6 (December 2026). Written for a reader who wants to understand the program as a whole –
 what it does for the user and how the code is built – before reviewing or changing it.
 
 How this fits with the other documents:
@@ -326,7 +326,15 @@ Read [architecture.md](architecture.md) for the layer diagram. The three ideas t
    rights (administration folder `calibration_dir`, otherwise the shared print folder `kalibrierung`, otherwise per
    user). Fine correction + quick adjustment of one print become tone curves – applied only where Passermark makes
    the pixels: add-on routes with `calibrate=True` and Windows in raster mode (job value `calib.ADJUST_KEY`). A PDF
-   that goes to CUPS/LPR/IPP as it is gets no curve.
+   that goes to CUPS/LPR/IPP as it is gets no curve. Farbe → Kalibrieren … (`gui/calibdialog.py`,
+   `calibchart.py`, `argyll.py`, 1.21.6): a strip test chart from ArgyllCMS – quick about 250 patches, full
+   about 950 (grey 50/100): Passermark's grey wedge and channel ramps plus targen's even spread, laid out by
+   printtarg for the chosen instrument and kept as PDF next to the condition. Printed like a job, in original size
+   and without any correction (window flag `_calib_chart`, plan printing via `calib.mark_chart`), measured strip by
+   strip with chartread in a terminal window (patch by patch and resume possible) or read from a CGATS file. The
+   first measurement becomes the reference, later ones are compared with it (ΔE 2000), and per channel a correction
+   curve brings the device back to it (raster paths only; elsewhere: calibrate the device). The print dialog shows
+   the state ("Kalibriert am … · ΔE … · Prüfung fällig").
 2. **Layers.** A module imports only from its own layer or below. Everything outside `pdfdruck/gui/` and
    `app.py` runs without Qt, which is what makes the command line and most tests possible.
 3. **Processes.** pdfium is not thread-safe and heavy work must not freeze the interface, so page rendering

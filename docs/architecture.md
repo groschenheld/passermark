@@ -244,10 +244,12 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/__main__.py` | passermark [--print] [--open] [FILES …] |
 | `pdfdruck/addons.py` | Add-ons ("Addons" in the interface): device solutions that are installed only where they are needed – API 1. |
 | `pdfdruck/app.py` | Program-wide state + single instance. |
+| `pdfdruck/argyll.py` | ArgyllCMS for the strip test charts (1.21.6): targen, printtarg, chartread. |
 | `pdfdruck/autofix.py` | Repair everything that can be repaired automatically (1.20.2) – job ``autofix``. |
 | `pdfdruck/bleedgen.py` | Create bleed for customer files without it |
 | `pdfdruck/bugreport.py` | Report a bug – two ways, both only on the user's click: |
 | `pdfdruck/calib.py` | Calibration per print condition (1.21.5, step 1 of the specification ``kalibrierung-spezifikation``). |
+| `pdfdruck/calibchart.py` | Calibration with strip test charts (1.21.6): patches, measuring, check against a reference, correction curves. |
 | `pdfdruck/cfgvalidate.py` | Validation of the admin configuration – shared by the Linux helper (pkexec) and the Windows helper (UAC). |
 | `pdfdruck/checkprofile.py` | Check profiles (1.20.2): which findings of the document check are reported how, and with which limits. |
 | `pdfdruck/checkreport.py` | Check report as PDF (1.20.2) |
@@ -340,6 +342,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/gui/admindialog.py` | Management of the defaults – saved via pkexec + helper (a single password prompt). |
 | `pdfdruck/gui/autofixdialog.py` | Dialog "Alles reparieren" (1.20.2): the planned repairs for the findings of the check profile – each can be switched off –, the printing condition for RGB -> CMYK and PDF/X, and what stays to be done by hand. |
 | `pdfdruck/gui/bleeddialog.py` | Dialog "Anschnitt erzeugen": bleed for customer files without it – mirror or stretch the edges (bleedgen.py). |
+| `pdfdruck/gui/calibdialog.py` | Farbe → Kalibrieren … (1.21.6) |
 | `pdfdruck/gui/checkprofiledialog.py` | Dokument → Prüfprofile bearbeiten (1.20.2): what the check reports how strictly ("Melden") and with which limits ("Grenzwerte"). |
 | `pdfdruck/gui/colorpanel.py` | Farbe → Farbprüfung: side panel next to the soft proof. |
 | `pdfdruck/gui/colorrulesdialog.py` | Dialog "Farbregeln": black text and thin lines -> 100 % K, spot colours (rename, merge, into process colours), cut contours under one name (colorrules.py). |

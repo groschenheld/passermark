@@ -72,6 +72,7 @@ COLOR_TEST = {
     "adj_brightness": 0.0,  # quick adjustment (1.21.5): this print only as well
     "adj_contrast": 0.0,
     "adj_temperature": 0.0,
+    "calib_chart": False,
 }
 
 
@@ -1039,8 +1040,18 @@ class PlanDialog(PlanBuildMixin, QDialog):
             intent=self.cmb_cintent.currentData() or "",
             driver_color_off=self.chk_drvcolor.isEnabled() and self.chk_drvcolor.isChecked(),
             **{f"adj_{k}": v for k, v in self.adjust.quick().items()},
+            calib_chart=self._is_calib_chart(),
             **{k: self.g[k] for k in pp.OV_KEYS},
         )
+
+    def _is_calib_chart(self) -> bool:
+        """Only calibration charts in the list (Farbe → Kalibrieren …): printed without any correction."""
+        from .. import calib
+
+        if getattr(self.parent(), "_calib_chart", False):
+            return True
+        items = getattr(self, "items", None) or []
+        return bool(items) and all(calib.is_chart(getattr(it, "source", "") or "") for it in items)
 
     def _pieces(self, it, s, use):
         return pp.pieces_for(it, self.rolls, s, use, max(1, it.qty) * max(1, s.copies)) if self.rolls else []
