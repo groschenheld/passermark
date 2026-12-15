@@ -5,6 +5,13 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.21.4
+
+- Registro de cambios en el PDF resultante: cada edición de Passermark queda anotada en el PDF - reglas de color, sangrado, CMYK, reparaciones, mantener RGB, rasterizar, CutContour, imposición y todas las demás herramientas, en el programa, en la línea de comandos y en los flujos de trabajo. Una entrada dice qué se hizo, cuándo y con qué versión; de los ajustes solo aparecen los que se desvían del valor predefinido.
+- Guardado en el historial XMP estándar: Acrobat y otros programas también lo muestran, y las entradas de InDesign y otros programas se conservan. Se ve en Propiedades, en la nueva pestaña «Cambios», y en inspect.
+- Sin entrada cuando el archivo permanece sin cambios. Los PDF cifrados y los PDF con un XMP dañado se quedan como están; un trabajo nunca falla por el registro. Todavía no incluidas: las ediciones directamente en la ventana - texto y objetos, girar o borrar páginas; no pasan por trabajos.
+- La barra lateral puede separarse como ventana propia: recuerda su sitio tras el reinicio; si el monitor está desconectado, vuelve junto a la ventana principal. Iconos propios para separar y acoplar, creados al estilo de los existentes.
+
 ## 1.21.3
 
 - Series para las vías de impresión de complementos: una vía puede registrarse para series con api.add_route; Passermark la llama entonces una vez por serie, y job.parts lleva cada plan de la impresión con su PDF, rollo, orientación, cantidad y título. job.copies indica el número de series, job.collate si se ordenan por serie; las copias las hace el dispositivo, como con el controlador de impresora. Si un plan aparece dos veces en una serie, su página está dos veces en ese PDF. Las vías sin este registro siguen funcionando hoja por hoja, para ellas no cambia nada.
@@ -845,6 +852,7 @@
   con su propio lector con suma de control
 - Corregido: los datos variables usaban «una copia del documento entero por registro» sin elegir la
   distribución en lugar de «el siguiente registro en cada página»
+
 
 
 

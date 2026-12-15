@@ -265,6 +265,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/datakinds.py` | Data kinds for variable data: which columns a table needs and how the content of a code is built from them. |
 | `pdfdruck/docinfo.py` | Document information for other programs (passermark-cli inspect): pages, formats, trim and bleed and, optionally, the check results – as a plain dict (JSON). |
 | `pdfdruck/editing.py` | Edit mode: change text rows (text, font, size) and edit layers. |
+| `pdfdruck/editlog.py` | Change log in the PDF (1.21.4): what Passermark changed, kept in the document itself. |
 | `pdfdruck/editops.py` | Edit mode: the changes as named operations (no user interface). |
 | `pdfdruck/examples.py` | Bundled examples (variable data) and manuals. |
 | `pdfdruck/fastipc.py` | Hand a request to the running instance – without Qt, at the very start of the program. |

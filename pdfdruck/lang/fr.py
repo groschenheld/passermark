@@ -3813,4 +3813,13 @@ MESSAGES = {
     "Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})": "Niveaux de gris via {0} : le fichier n'a pas pu être converti en niveaux de gris – non envoyé ({1})",
     "{0}: Graustufen – die Datei ließ sich nicht in Graustufen umwandeln, nicht gesendet ({1})": "{0} : niveaux de gris – le fichier n'a pas pu être converti en niveaux de gris, non envoyé ({1})",
     "{0} Pläne": "{0} plans",
+    "Ausschießen": "Imposition",
+    "Prüfung: Korrektur": "Contrôle : correction",
+    "Änderungen": "Modifications",
+    "Wann": "Quand",
+    "Programm": "Programme",
+    "Was": "Quoi",
+    "Änderungen ({0}):": "Modifications ({0}) :",
+    "Keine Änderungen im Dokument vermerkt. Passermark trägt hier jede Bearbeitung ein (Farbregeln, Anschnitt, Reparaturen, CMYK …), auch für andere Programme lesbar.": "Aucune modification consignée dans le document. Passermark note ici chaque modification (règles de couleur, débord, réparations, CMJN …), lisible aussi par d'autres programmes.",
+    "Neueste zuerst. Gespeichert in den XMP-Metadaten des PDFs (Verlauf).": "Les plus récentes d'abord. Enregistré dans les métadonnées XMP du PDF (historique).",
 }

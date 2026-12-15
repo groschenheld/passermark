@@ -3813,4 +3813,13 @@ MESSAGES = {
     "Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})": "Greyscale via {0}: the file could not be converted to greyscale – not sent ({1})",
     "{0}: Graustufen – die Datei ließ sich nicht in Graustufen umwandeln, nicht gesendet ({1})": "{0}: greyscale – the file could not be converted to greyscale, not sent ({1})",
     "{0} Pläne": "{0} plans",
+    "Ausschießen": "Imposition",
+    "Prüfung: Korrektur": "Check: correction",
+    "Änderungen": "Changes",
+    "Wann": "When",
+    "Programm": "Program",
+    "Was": "What",
+    "Änderungen ({0}):": "Changes ({0}):",
+    "Keine Änderungen im Dokument vermerkt. Passermark trägt hier jede Bearbeitung ein (Farbregeln, Anschnitt, Reparaturen, CMYK …), auch für andere Programme lesbar.": "No changes recorded in the document. Passermark records every edit here (colour rules, bleed, repairs, CMYK …), readable by other programs too.",
+    "Neueste zuerst. Gespeichert in den XMP-Metadaten des PDFs (Verlauf).": "Newest first. Stored in the PDF's XMP metadata (history).",
 }

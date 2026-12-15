@@ -3813,4 +3813,13 @@ MESSAGES = {
     "Graustufen über {0}: Die Datei ließ sich nicht in Graustufen umwandeln – nicht gesendet ({1})": "Szürkeárnyalat ({0}): a fájlt nem sikerült szürkeárnyalatossá alakítani – nem lett elküldve ({1})",
     "{0}: Graustufen – die Datei ließ sich nicht in Graustufen umwandeln, nicht gesendet ({1})": "{0}: szürkeárnyalat – a fájlt nem sikerült szürkeárnyalatossá alakítani, nem lett elküldve ({1})",
     "{0} Pläne": "{0} terv",
+    "Ausschießen": "Kilövés",
+    "Prüfung: Korrektur": "Ellenőrzés: javítás",
+    "Änderungen": "Változások",
+    "Wann": "Mikor",
+    "Programm": "Program",
+    "Was": "Mi",
+    "Änderungen ({0}):": "Változások ({0}):",
+    "Keine Änderungen im Dokument vermerkt. Passermark trägt hier jede Bearbeitung ein (Farbregeln, Anschnitt, Reparaturen, CMYK …), auch für andere Programme lesbar.": "A dokumentumban nincs rögzített változás. A Passermark minden szerkesztést ide jegyez (színszabályok, kifutó, javítások, CMYK …), más programok számára is olvashatóan.",
+    "Neueste zuerst. Gespeichert in den XMP-Metadaten des PDFs (Verlauf).": "A legújabb elöl. A PDF XMP-metaadataiban tárolva (előzmények).",
 }

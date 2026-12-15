@@ -100,11 +100,13 @@ class PropertiesDialog(QDialog):
         v.addWidget(self.tabs, 1)
         self._file_tab()
         self.doc_w, self.pages_w, self.fonts_w, self.check_w = (QWidget(), QWidget(), QWidget(), QWidget())
+        self.hist_w = QWidget()
         for w, name in (
             (self.doc_w, tr("Dokument")),
             (self.pages_w, tr("Seiten")),
             (self.fonts_w, tr("Schriften")),
             (self.check_w, tr("Prüfung")),
+            (self.hist_w, tr("Änderungen")),
         ):
             lay = QVBoxLayout(w)
             lay.addWidget(_label(tr("Wird gelesen …")))
@@ -214,7 +216,7 @@ class PropertiesDialog(QDialog):
         super().done(r)
 
     def _failed(self, msg):
-        for w in (self.doc_w, self.pages_w, self.fonts_w, self.check_w):
+        for w in (self.doc_w, self.pages_w, self.fonts_w, self.check_w, self.hist_w):
             lay = w.layout()
             item = lay.itemAt(0)
             if item and item.widget():
@@ -231,6 +233,7 @@ class PropertiesDialog(QDialog):
         self._fill_pages(info)
         self._fill_fonts(info.get("check") or {})
         self._fill_check(info.get("check") or {})
+        self._fill_history((info.get("details") or {}).get("history") or [])
 
     @staticmethod
     def _reset(w: QWidget):
@@ -307,6 +310,35 @@ class PropertiesDialog(QDialog):
             f.addRow(tr("Umgewandelt mit:"), _label(d["converted"]))
         lay.addWidget(box)
         lay.addStretch(1)
+
+    def _fill_history(self, events: list):
+        """Change log of the document (XMP history, 1.21.4): what Passermark – and other programs – changed."""
+        lay = self._reset(self.hist_w)
+        if not events:
+            lay.addWidget(
+                _label(
+                    tr(
+                        "Keine Änderungen im Dokument vermerkt. Passermark trägt hier jede Bearbeitung ein "
+                        "(Farbregeln, Anschnitt, Reparaturen, CMYK …), auch für andere Programme lesbar."
+                    )
+                )
+            )
+            lay.addStretch(1)
+            return
+        t = _table([tr("Wann"), tr("Programm"), tr("Was")])
+        _fill(
+            t,
+            [
+                [
+                    _date(ev.get("when", "").replace("T", " ", 1)),
+                    ev.get("softwareAgent", ""),
+                    ev.get("parameters") or ev.get("action", ""),
+                ]
+                for ev in reversed(events)
+            ],
+        )
+        lay.addWidget(_label(tr("Neueste zuerst. Gespeichert in den XMP-Metadaten des PDFs (Verlauf).")))
+        lay.addWidget(t, 1)
 
     def _fill_pages(self, d):
         lay = self._reset(self.pages_w)

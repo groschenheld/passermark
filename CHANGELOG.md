@@ -2,6 +2,13 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.4
+
+- Edit log in the result PDF: every edit by Passermark is noted in the PDF - colour rules, bleed, CMYK, repairs, keeping RGB, rasterizing, CutContour, imposing and all other tools, in the program, on the command line and in workflows. An entry says what was done, when and with which version; of the settings only those that deviate from the default are listed.
+- Stored in the standard XMP history: Acrobat and other programs show it too, and entries from InDesign and other programs are kept. Shown under Properties in the new tab "Changes" and at inspect.
+- No entry when the file stays unchanged. Encrypted PDFs and PDFs with a broken XMP are left alone; a job never fails because of the log. Not yet included are edits directly in the window - text and objects, turning or deleting pages; they do not run through jobs.
+- The sidebar can be undocked into its own window: it remembers its place over the restart; when the monitor is unplugged it comes back next to the main window. Own icons for undocking and docking, built in the style of the existing ones.
+
 ## 1.21.3
 
 - Sets for add-on print routes: a route can register for sets with api.add_route; Passermark then calls it once per set, and job.parts carries every plan of the print with its PDF, roll, orientation, quantity and title. job.copies tells the number of sets, job.collate whether they are sorted; the copies are made by the device, as with the printer driver. If a plan appears twice in a set, its page is twice in that PDF. Routes without this registration keep running sheet by sheet, nothing changes for them.
@@ -1271,6 +1278,7 @@ First version of Passermark, built on pdfToolkit 1.4.0 (all features adopted).
     page
 - Independently installable alongside pdfToolkit (own paths, admin helper, polkit rule, single instance)
 - Own icon; all texts in German, English, Hungarian, Spanish, French
+
 
 
 

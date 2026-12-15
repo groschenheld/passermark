@@ -2,6 +2,13 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.4
+
+- Änderungsprotokoll im Ergebnis-PDF: Jede Bearbeitung durch Passermark wird im PDF vermerkt - Farbregeln, Anschnitt, CMYK, Reparaturen, RGB pflegen, Rastern, CutContour, Ausschießen und alle anderen Werkzeuge, im Programm, auf der Kommandozeile und in Abläufen. Ein Eintrag enthält, was gemacht wurde, wann und mit welcher Version; von den Einstellungen stehen nur die drin, die vom Standard abweichen.
+- Gespeichert im Standard-XMP-Verlauf: Acrobat und andere Programme zeigen ihn auch an, Einträge aus InDesign und anderen Programmen bleiben erhalten. Anzeige unter Eigenschaften im neuen Reiter „Änderungen" und bei inspect.
+- Kein Eintrag, wenn die Datei unverändert bleibt. Verschlüsselte PDFs und PDFs mit kaputtem XMP lässt es in Ruhe; ein Auftrag scheitert nie am Protokoll. Noch nicht drin sind Bearbeitungen direkt im Fenster - Text und Objekte, Seiten drehen oder löschen; sie laufen nicht über Aufträge.
+- Die Seitenleiste lässt sich als eigenes Fenster auslagern: Sie merkt sich ihren Platz über den Neustart; ist der Monitor abgesteckt, kommt sie wieder neben das Hauptfenster. Eigene Symbole fürs Auslagern und Andocken, im Stil der vorhandenen gebaut.
+
 ## 1.21.3
 
 - Sätze für Addon-Druckwege: Ein Druckweg kann sich mit api.add_route für Sätze anmelden; Passermark ruft ihn dann je Satz einmal auf, und in job.parts liegt je Plan das PDF mit Rolle, Lage, Menge und Titel. job.copies nennt die Zahl der Sätze, job.collate, ob satzweise sortiert wird; die Kopien macht das Gerät, wie beim Druckertreiber. Kommt ein Plan in einem Satz doppelt vor, steht die Seite auch doppelt in dessen PDF. Druckwege ohne diese Anmeldung laufen weiterhin je Druckbogen, für sie ändert sich nichts.
@@ -1264,6 +1271,7 @@ Erste Version von Passermark, aufgebaut auf pdfToolkit 1.4.0 (alle Funktionen ü
   - Beschneiden auf Zielformat mit beidseitig gleichem Überstand, Hoch-/Querformat folgt der Seite
 - Eigenständig installierbar neben pdfToolkit (eigene Pfade, Admin-Helfer, Polkit-Regel, Einzelinstanz)
 - Eigenes Icon; alle Texte in Deutsch, Englisch, Ungarisch, Spanisch, Französisch
+
 
 
 

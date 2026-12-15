@@ -82,6 +82,8 @@ _FILES = {
     "sidebar": ("seitenleiste_schliessen", False),
     "sidebar_open": ("seitenleiste_oeffnen", False),
     "sidebar_close": ("seitenleiste_schliessen", False),
+    "sidebar_detach": ("seitenleiste_auslagern", False),
+    "sidebar_dock": ("seitenleiste_andocken", False),
     "win_min": ("minimieren", False),
     "win_max": ("vergroessern", False),
     "win_close": ("schliessen", False),

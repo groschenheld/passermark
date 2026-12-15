@@ -5,6 +5,13 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.21.4
+
+- Journal des modifications dans le PDF résultat : chaque retouche de Passermark est notée dans le PDF - règles de couleur, fond perdu, CMJN, réparations, maintien du RVB, rastérisation, CutContour, imposition et tous les autres outils, dans le programme, en ligne de commande et dans les flux. Une entrée dit ce qui a été fait, quand et avec quelle version ; des réglages, seuls ceux qui s'écartent du défaut figurent.
+- Enregistré dans l'historique XMP standard : Acrobat et d'autres programmes l'affichent aussi, et les entrées d'InDesign et d'autres programmes sont conservées. Affiché dans Propriétés, dans le nouvel onglet « Modifications », et à inspect.
+- Aucune entrée quand le fichier reste inchangé. Les PDF chiffrés et les PDF au XMP cassé sont laissés tranquilles ; un travail n'échoue jamais à cause du journal. Pas encore incluses : les retouches directement dans la fenêtre - texte et objets, tourner ou supprimer des pages ; elles ne passent pas par des travaux.
+- La barre latérale peut se détacher en fenêtre propre : elle retient sa place après le redémarrage ; si l'écran est débranché, elle revient à côté de la fenêtre principale. Icônes propres au détachement et à l'arrimage, créées dans le style des existantes.
+
 ## 1.21.3
 
 - Jeux pour les voies d'impression d'extensions : une voie peut s'enregistrer pour les jeux avec api.add_route ; Passermark l'appelle alors une fois par jeu, et job.parts porte chaque plan de l'impression avec son PDF, son rouleau, son orientation, sa quantité et son titre. job.copies donne le nombre de jeux, job.collate s'ils sont triés par jeu ; les copies sont faites par l'appareil, comme avec le pilote d'imprimante. Si un plan apparaît deux fois dans un jeu, sa page est deux fois dans ce PDF. Les voies sans cet enregistrement continuent feuille par feuille, rien ne change pour elles.
@@ -850,6 +857,7 @@
   avec son propre lecteur avec somme de contrôle
 - Corrigé : les données variables prenaient « une copie du document entier par enregistrement » sans choisir
   la distribution au lieu de « l'enregistrement suivant sur chaque page »
+
 
 
 

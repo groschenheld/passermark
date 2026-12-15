@@ -659,4 +659,12 @@ def run_job(
                     ", ".join(str(b) for b in bad[:5]) + (" …" if len(bad) > 5 else ""), n
                 )
             )
-    return JOBS[kind][1](src, dst, s, options or {}, progress, cancel)
+    res = JOBS[kind][1](src, dst, s, options or {}, progress, cancel)
+    if (options or {}).get("log_changes", True) and str(dst).lower().endswith(".pdf") and os.path.isfile(dst):
+        import filecmp
+
+        from . import editlog  # 1.21.4: what Passermark changed, in the PDF's XMP history
+
+        if not filecmp.cmp(src, dst, shallow=False):  # passed through unchanged: nothing to note
+            editlog.record(dst, editlog.describe(kind, s, options))
+    return res

@@ -5,6 +5,13 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.4
+
+- Módosításnapló az eredmény-PDF-ben: a Passermark minden módosítása bejegyzésre kerül a PDF-be - színszabályok, levágás, CMYK, javítások, RGB megtartása, raszterezés, CutContour, kitevés és az összes többi eszköz, a programban, a parancssorban és a folyamatokban. Egy bejegyzés megmondja, mi történt, mikor és melyik verzióval; a beállítások közül csak az alaptól eltérők szerepelnek.
+- A szabványos XMP-előzményekben tárolva: az Acrobat és más programok is megjelenítik, az InDesignból és más programokból származó bejegyzések megmaradnak. Megjelenítés a Tulajdonságok új „Módosítások" fülén és az inspectnél.
+- Ha a fájl változatlan marad, nincs bejegyzés. A titkosított PDF-eket és a sérült XMP-jű PDF-eket békén hagyja; egy munka sosem hiúsul meg a napló miatt. Még nincs benne: a közvetlen ablakbeli szerkesztések - szöveg és objektumok, oldalak forgatása vagy törlése; ezek nem mennek munkákon át.
+- Az oldalsáv külön ablakként kiemelhető: emlékszik a helyére újraindítás után is; ha a monitor ki van húzva, a főablak mellé kerül vissza. Saját ikonok a kiemeléshez és a rögzítéshez, a meglévők stílusában készítve.
+
 ## 1.21.3
 
 - Szettek a bővítmények nyomtatási útjaihoz: egy út regisztrálhat szettekre az api.add_route-tal; a Passermark ekkor szettenként egyszer hívja, és a job.parts a nyomtatás minden tervét tartalmazza a PDF-jével, tekercsével, fektetésével, mennyiségével és címével. A job.copies a szettek számát adja meg, a job.collate, hogy szettenként rendezve történik-e; a másolatokat az eszköz készíti, ahogy a nyomtató-illesztőnél. Ha egy terv kétszer szerepel egy szettben, az oldala kétszer van abban a PDF-ben. A regisztráció nélküli utak továbbra is ívenként futnak, számukra semmi nem változik.
@@ -832,6 +839,7 @@
   Code 128 saját olvasóval, ellenőrző összeggel
 - Javítva: a változó adatok az elosztás kiválasztása nélkül „rekordonként a teljes dokumentum másolatát”
   használták a „minden lapon a következő rekord” helyett
+
 
 
 
