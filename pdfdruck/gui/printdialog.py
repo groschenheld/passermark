@@ -989,6 +989,13 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
             from .. import printers as _printers
 
             values = dict(values, **{_printers.COLOR_OFF_KEY: "1"})
+        box = getattr(self, "adjust", None)
+        if box is not None and box.possible:  # fine correction + quick adjustment of this print (calib.py)
+            from .. import calib
+
+            values = dict(
+                values, **{calib.ADJUST_KEY: printjob.adjustment(self.s, name, self.caps, values, box.quick())}
+            )
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         pump = _print_pump()
         try:

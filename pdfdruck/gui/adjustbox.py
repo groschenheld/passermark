@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Passermark – Copyright (C) 2026 Hias
+# This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+# License, version 3 or (at your option) any later version.
+# It is provided WITHOUT ANY WARRANTY. See the file LICENSE.
+"""Quick adjustment for one print (1.21.5, calib.py): brightness, contrast, colour temperature.
+
+Used in the print dialog and in plan/poster printing. The values add to the fine correction of the print condition
+(device + material + colour/grey) and are reset after printing. "Für dieses Material speichern" keeps the sum as the
+new fine correction. Only active where Passermark makes the pixels itself – otherwise the reason is shown.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget
+
+from .. import calib
+from ..l10n import tr
+
+
+def short(v: dict, gray: bool = False) -> str:
+    """ "H +5 · K −3 · T +10" – only what is not 0."""
+    v = calib.values(v)
+    names = (("brightness", tr("H")), ("contrast", tr("K"))) + (() if gray else (("temperature", tr("T")),))
+    out = [f"{n} {v[k]:+g}".replace("-", "−") for k, n in names if abs(v[k]) > 1e-9]
+    return " · ".join(out)
+
+
+class AdjustBox(QWidget):
+    """Three small number fields plus a save button and a line saying what applies."""
+
+    changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.cond = None
+        self.cfg = None
+        self.possible = False
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        self.spins = {}
+        for key, text, tip in (
+            ("brightness", tr("Helligkeit"), tr("+ heller, − dunkler (Papierweiß und Vollschwarz bleiben)")),
+            ("contrast", tr("Kontrast"), tr("+ steiler, − flacher")),
+            (
+                "temperature",
+                tr("Temperatur"),
+                tr("+ wärmer (mehr Rot), − kälter (mehr Blau); bei Graustufen ohne Wirkung"),
+            ),
+        ):
+            sp = QSpinBox()
+            sp.setRange(-calib.LIMIT, calib.LIMIT)
+            sp.setPrefix(text + " ")
+            sp.setToolTip(tip)
+            sp.valueChanged.connect(lambda _v: self._changed())
+            row.addWidget(sp)
+            self.spins[key] = sp
+        row.addStretch(1)
+        v.addLayout(row)
+        row2 = QHBoxLayout()
+        self.btn_save = QPushButton(tr("Für dieses Material speichern"))
+        self.btn_save.setToolTip(
+            tr(
+                "Übernimmt die Werte als Feinkorrektur für Drucker + Material + Farbe/Graustufen – gilt dann bei "
+                "jedem Druck darauf, auch für die anderen am Gerät."
+            )
+        )
+        self.btn_save.clicked.connect(self._save)
+        row2.addWidget(self.btn_save)
+        self.btn_reset = QPushButton(tr("Feinkorrektur löschen"))
+        self.btn_reset.clicked.connect(self._clear)
+        row2.addWidget(self.btn_reset)
+        row2.addStretch(1)
+        v.addLayout(row2)
+        self.lbl = QLabel()
+        self.lbl.setWordWrap(True)
+        v.addWidget(self.lbl)
+        self.set_context(None, False, "")
+
+    # ------------------------------------------------------------------ #
+    def quick(self) -> dict:
+        """The quick adjustment of this print (0 where nothing is set or it cannot work)."""
+        if not self.possible:
+            return calib.values({})
+        return {k: float(sp.value()) for k, sp in self.spins.items()}
+
+    def reset(self):
+        """Back to 0 (after printing): the quick adjustment is never remembered."""
+        for sp in self.spins.values():
+            sp.blockSignals(True)
+            sp.setValue(0)
+            sp.blockSignals(False)
+        self._show()
+
+    def set_context(self, cond, possible: bool, reason: str, cfg=None):
+        """cond: calib.Condition or None (no material known); possible: Passermark makes the pixels on this way."""
+        self.cond, self.possible, self.reason, self.cfg = cond, bool(possible), reason, cfg
+        for sp in self.spins.values():
+            sp.setEnabled(self.possible)
+        self.spins["temperature"].setEnabled(self.possible and not (cond is not None and cond.mode == "gray"))
+        self._show()
+
+    # ------------------------------------------------------------------ #
+    def _fine(self) -> dict:
+        if self.cond is None:
+            return calib.values({})
+        try:
+            return calib.load(self.cond, self.cfg)["fine"]
+        except Exception:  # noqa: BLE001 – unreadable: as if nothing were saved
+            return calib.values({})
+
+    def _show(self):
+        gray = self.cond is not None and self.cond.mode == "gray"
+        fine = self._fine()
+        has_fine = not calib.is_neutral(fine, gray)
+        quick_set = not calib.is_neutral(self.quick(), gray)
+        self.btn_save.setEnabled(self.possible and self.cond is not None and quick_set)
+        self.btn_reset.setEnabled(self.cond is not None and has_fine)
+        lines = []
+        if not self.possible:
+            lines.append(self.reason or tr("Auf diesem Druckweg geht das PDF unverändert ans Gerät – keine Anpassung."))
+        if self.cond is not None:
+            lines.append(
+                tr("Feinkorrektur {0}: {1}").format(self.cond.label(), short(fine, gray) if has_fine else tr("keine"))
+            )
+            lines.append(calib.store_text(self.cfg))
+        elif self.possible:
+            lines.append(tr("Rolle bzw. Material wählen, um eine Feinkorrektur zu speichern."))
+        self.lbl.setText("\n".join(lines))
+
+    def _changed(self):
+        self._show()
+        self.changed.emit()
+
+    def _save(self):
+        from .objectsdialog import show_error
+
+        if self.cond is None:
+            return
+        try:
+            calib.save_fine(self.cond, calib.combine(self._fine(), self.quick()), self.cfg)
+        except Exception as e:  # noqa: BLE001 – shown to the user
+            show_error(self, tr("Kalibrierung"), e)
+            return
+        self.reset()
+        self.changed.emit()
+
+    def _clear(self):
+        from .objectsdialog import show_error
+
+        if self.cond is None:
+            return
+        try:
+            calib.save_fine(self.cond, {}, self.cfg)
+        except Exception as e:  # noqa: BLE001 – shown to the user
+            show_error(self, tr("Kalibrierung"), e)
+            return
+        self._show()
+        self.changed.emit()

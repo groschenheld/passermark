@@ -249,6 +249,7 @@ class PlanBuildMixin:
         f.addRow(tr("Reihenfolge:"), self.cmb_order)
         self.cmb_color = QComboBox()
         fill_combo(self.cmb_color, [(k, tr(t)) for k, t in COLOR_TEXT.items()], s0.color)
+        self.cmb_color.currentIndexChanged.connect(self._update_adjust)
         f.addRow(tr("Farbe:"), self.cmb_color)
         self.cmb_qmode = QComboBox()
         fill_combo(self.cmb_qmode, [(k, tr(t)) for k, t in QMODE_TEXT.items()], pp.quality_mode_of(s0))
@@ -282,6 +283,10 @@ class PlanBuildMixin:
             )
         )
         f.addRow("", self.chk_drvcolor)
+        from .adjustbox import AdjustBox  # quick adjustment, this print only (1.21.5, calib.py)
+
+        self.adjust = AdjustBox()
+        f.addRow(tr("Anpassung:"), self.adjust)
 
     def _build_media_rows(self, f):
         """Material, roll and where on the roll the drawing sits."""
@@ -304,6 +309,7 @@ class PlanBuildMixin:
         self.cmb_roll.setToolTip(
             tr("Auf diese Rolle drucken – „Automatisch“ wählt nach Material bzw. Grammatur die schmälste passende")
         )
+        self.cmb_roll.currentIndexChanged.connect(self._update_adjust)
         f.addRow(tr("Rolle:"), self.cmb_roll)
         self.cmb_align = QComboBox()
         fill_combo(self.cmb_align, [(k, tr(t)) for k, t in ALIGN_TEXT.items()], s0.align)

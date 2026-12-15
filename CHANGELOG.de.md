@@ -2,6 +2,15 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.5
+
+- Druckbedingungen: Drucker + Material + Farbe oder Graustufen. Je Bedingung legt Passermark eine Datei an, ohne Admin-Rechte. Gesucht wird in dieser Reihenfolge: im Ordner aus der Verwaltung, neues Feld „Kalibrierungen:", z. B. eine Netzfreigabe; im gemeinsamen Druckordner unter kalibrierung; sonst beim Benutzer, mit dem Hinweis „nur für dich gespeichert".
+- „Anpassung" im Druckdialog und im Plan-/Posterfenster: Helligkeit, Kontrast, Temperatur für diesen einen Druck; danach steht alles wieder auf 0.
+- „Für dieses Material speichern" macht daraus die Feinkorrektur der Druckbedingung; sie gilt dann bei jedem Druck auf diesem Material, für alle.
+- Wirkt nur, wo Passermark selbst rastert: Addon-Druckwege und Windows im Rastermodus. Auf den anderen Wegen ist das Feld ausgegraut, und darunter steht der Grund.
+- Addons können ihre Kalibrierung abgeben: mit calibrate bei api.add_route anmelden und in addon.json die Version 1.21.5 verlangen; der Kern übernimmt die gespeicherten Werte beim ersten Druck je Material; eigene Kurve und Einstellungstabelle im Addon entfallen.
+- Bestehende gemeinsame Druckordner laufen weiter; einmal die Einrichtung des gemeinsamen Ordners ausführen, damit der Ordner kalibrierung angelegt wird.
+
 ## 1.21.4
 
 - Änderungsprotokoll im Ergebnis-PDF: Jede Bearbeitung durch Passermark wird im PDF vermerkt - Farbregeln, Anschnitt, CMYK, Reparaturen, RGB pflegen, Rastern, CutContour, Ausschießen und alle anderen Werkzeuge, im Programm, auf der Kommandozeile und in Abläufen. Ein Eintrag enthält, was gemacht wurde, wann und mit welcher Version; von den Einstellungen stehen nur die drin, die vom Standard abweichen.

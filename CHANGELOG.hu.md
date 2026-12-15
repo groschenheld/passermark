@@ -5,6 +5,15 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.5
+
+- Nyomtatási feltételek: nyomtató + anyag + szín vagy szürkeárnyalat. Minden feltételhez a Passermark létrehoz egy fájlt, adminjog nélkül. Keresési sorrend: az adminisztrációból megadott mappában, új „Kalibrációk:" mező, például hálózati megosztás; a közös nyomtatási mappában a kalibrierung alatt; egyébként a felhasználónál, „csak neked elmentve" tanáccsal.
+- „Igazítás" a nyomtatási párbeszédben és a terv-/plakát ablakban: fényerő, kontraszt, hőmérséklet erre az egy nyomtatásra; utána minden újra 0-ra áll.
+- „Mentés erre az anyagra" az igazításból a nyomtatási feltétel finomkorrekciója lesz; ettől kezdve erre az anyagra történő minden nyomtatásnál érvényes, mindenki számára.
+- Csak ott hat, ahol a Passermark maga raszterez: bővítmények nyomtatási útjai és a Windows raszteres módban. A többi úton a mező szürkített, alatta az okkal.
+- A bővítmények átadhatják kalibrációjukat: calibrate-tal regisztrálni az api.add_route-nál, és az 1.21.5-ös verziót kérni az addon.json-ban; a mag az első anyagonkénti nyomtatásnál átveszi a tárolt értékeket; a bővítmény saját görbéje és beállítástáblája feleslegessé válik.
+- A meglévő közös nyomtatási mappák tovább működnek; a közös mappa beállítását még egyszer lefuttatni, hogy a kalibrierung mappa létrejöjjön.
+
 ## 1.21.4
 
 - Módosításnapló az eredmény-PDF-ben: a Passermark minden módosítása bejegyzésre kerül a PDF-be - színszabályok, levágás, CMYK, javítások, RGB megtartása, raszterezés, CutContour, kitevés és az összes többi eszköz, a programban, a parancssorban és a folyamatokban. Egy bejegyzés megmondja, mi történt, mikor és melyik verzióval; a beállítások közül csak az alaptól eltérők szerepelnek.

@@ -65,7 +65,14 @@ def _std_key(kind: str) -> str:
 
 
 # colour choices for tests: this print only – never remembered, every window starts with the setting
-COLOR_TEST = {"profile": "admin", "intent": "", "driver_color_off": False}
+COLOR_TEST = {
+    "profile": "admin",
+    "intent": "",
+    "driver_color_off": False,
+    "adj_brightness": 0.0,  # quick adjustment (1.21.5): this print only as well
+    "adj_contrast": 0.0,
+    "adj_temperature": 0.0,
+}
 
 
 def _clean(s: pp.PlanSettings) -> dict:
@@ -314,6 +321,33 @@ class PlanDialog(PlanBuildMixin, QDialog):
             self.chk_drvcolor.setChecked(False)
         for w in (self.cmb_cprof, self.cmb_cintent):
             w.setEnabled(on)
+        self._update_adjust()
+
+    def _chosen_roll(self):
+        """The roll picked in the window (None = automatic or none known)."""
+        key = self.cmb_roll.currentData() if getattr(self, "cmb_roll", None) is not None else ""
+        if not key:
+            return self.rolls[0] if len(self.rolls) == 1 else None
+        return next((r for r in self.rolls if pp.roll_key(r) == key), None)
+
+    def _update_adjust(self, *_a):
+        """Quick adjustment (calib.py): where it works and which print condition a "save" goes to."""
+        import types
+
+        box = getattr(self, "adjust", None)
+        if box is None:
+            return
+        try:
+            folder = not self.printer or pp.is_folder(self.printer)
+            ok, why = pp.adjust_possible(self.session, self.printer, None if folder else self.caps)
+            roll = self._chosen_roll()
+            s = types.SimpleNamespace(color=self.cmb_color.currentData() or "")
+            cond = (
+                pp.print_condition(self.printer, roll, s) if (roll is not None and roll.media and not folder) else None
+            )
+            box.set_context(cond, ok, why, self.session.cfg)
+        except Exception:  # noqa: BLE001 – window still being built: stays as it is
+            pass
 
     def _reset_color_test(self):
         """Back to the setting (after printing and with the default)."""
@@ -322,6 +356,8 @@ class PlanDialog(PlanBuildMixin, QDialog):
         self.cmb_cprof.setCurrentIndex(max(0, self.cmb_cprof.findData("admin")))
         self.cmb_cintent.setCurrentIndex(0)
         self.chk_drvcolor.setChecked(False)
+        if getattr(self, "adjust", None) is not None:
+            self.adjust.reset()
 
     def _fill_media(self):
         cur = self.cmb_media.currentData() if self.cmb_media.count() else self.s0.media
@@ -390,6 +426,7 @@ class PlanDialog(PlanBuildMixin, QDialog):
         i = self.cmb_roll.findData(cur or "")
         self.cmb_roll.setCurrentIndex(max(0, i))
         self.cmb_roll.blockSignals(False)
+        self._update_adjust()
 
     def _roll_text(self):
         self._fill_rolls()
@@ -1001,6 +1038,7 @@ class PlanDialog(PlanBuildMixin, QDialog):
             profile=self.cmb_cprof.currentData() or "admin",
             intent=self.cmb_cintent.currentData() or "",
             driver_color_off=self.chk_drvcolor.isEnabled() and self.chk_drvcolor.isChecked(),
+            **{f"adj_{k}": v for k, v in self.adjust.quick().items()},
             **{k: self.g[k] for k in pp.OV_KEYS},
         )
 

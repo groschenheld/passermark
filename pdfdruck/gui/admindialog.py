@@ -254,7 +254,7 @@ class AdminDialog(QDialog):
         self.btn_shared = QPushButton(tr("Gemeinsamen Druckordner einrichten …"))
         self.btn_shared.setToolTip(
             tr(
-                "Legt {0} mit hotfolder, ausgabe und archiv an, Gruppe {1}, und nimmt dich in "
+                "Legt {0} mit hotfolder, ausgabe, archiv und kalibrierung an, Gruppe {1}, und nimmt dich in "
                 "die Gruppe auf – Dienste (Watcher, Passerlink, PassCount) dürfen dort schreiben, "
                 "anders als in Home-Ordnern"
             ).format(shared.root(), shared.GROUP)
@@ -266,6 +266,25 @@ class AdminDialog(QDialog):
         sbox.addLayout(srow)
         f.addRow(tr("Gemeinsamer Druckordner:"), sbox)
         self._shared_text()
+        crow = QHBoxLayout()  # calibration of the print conditions (calib.py, 1.21.5)
+        self.ed_calib = QLineEdit(str(self.cfg.get("calibration_dir", "") or ""))
+        self.ed_calib.setPlaceholderText(tr("leer = gemeinsamer Druckordner (kalibrierung), sonst je Benutzer"))
+        self.ed_calib.setToolTip(
+            tr(
+                "Wo die Kalibrierungen der Druckbedingungen liegen (Gerät + Material + Farbe/Graustufen). Eine "
+                "Netzfreigabe, damit mehrere PCs, die auf dasselbe Gerät drucken, dieselbe Kalibrierung nutzen. "
+                "Benutzer brauchen dort Schreibrechte."
+            )
+        )
+        b_cal = QPushButton(tr("Wählen …"))
+        b_cal.clicked.connect(
+            lambda: (lambda d: d and self.ed_calib.setText(os.path.normpath(d)))(
+                lastdir.getExistingDirectory(self, tr("Ordner für die Kalibrierungen"))
+            )
+        )
+        crow.addWidget(self.ed_calib, 1)
+        crow.addWidget(b_cal)
+        f.addRow(tr("Kalibrierungen:"), crow)
 
     def _general_print_log(self, f):
         """Print log for everyone, plus the note on the available office converters."""
@@ -429,6 +448,11 @@ class AdminDialog(QDialog):
         br["enabled"] = self.chk_reports.isChecked()
         self.cfg["bug_reports"] = br
         self.cfg["workflow_dirs"] = [self.lst_wfdirs.item(i).text() for i in range(self.lst_wfdirs.count())]
+        cal = self.ed_calib.text().strip()
+        if cal:
+            self.cfg["calibration_dir"] = cal
+        else:
+            self.cfg.pop("calibration_dir", None)
         self.cfg["print_log"] = {
             "force": self.chk_plog.isChecked(),
             "dir": self.ed_plog.text().strip(),

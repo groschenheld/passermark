@@ -5,6 +5,15 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.21.5
+
+- Condiciones de impresión: impresora + material + color o escala de grises. Para cada condición Passermark crea un archivo, sin derechos de administrador. Se busca en este orden: en la carpeta de la administración, nuevo campo «Calibraciones:», por ejemplo un recurso compartido de red; en la carpeta de impresión compartida bajo kalibrierung; si no, con el usuario, con el aviso «guardado solo para ti».
+- «Ajuste» en el diálogo de impresión y en la ventana de plan y póster: brillo, contraste, temperatura para esta única impresión; después todo vuelve a 0.
+- «Guardar para este material» convierte el ajuste en la corrección fina de la condición de impresión; rige entonces en cada impresión sobre este material, para todos.
+- Solo actúa donde Passermark rasteriza ella misma: vías de impresión de complementos y Windows en modo ráster. En las demás vías el campo está en gris, con el motivo debajo.
+- Los complementos pueden entregar su calibración: registrarse con calibrate en api.add_route y exigir la versión 1.21.5 en addon.json; el núcleo toma los valores guardados en la primera impresión por material; la curva propia y la tabla de ajustes del complemento dejan de hacer falta.
+- Las carpetas de impresión compartidas existentes siguen funcionando; ejecutar una vez más la configuración de la carpeta compartida para que se cree la carpeta kalibrierung.
+
 ## 1.21.4
 
 - Registro de cambios en el PDF resultante: cada edición de Passermark queda anotada en el PDF - reglas de color, sangrado, CMYK, reparaciones, mantener RGB, rasterizar, CutContour, imposición y todas las demás herramientas, en el programa, en la línea de comandos y en los flujos de trabajo. Una entrada dice qué se hizo, cuándo y con qué versión; de los ajustes solo aparecen los que se desvían del valor predefinido.

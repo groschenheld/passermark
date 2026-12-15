@@ -2,6 +2,15 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.5
+
+- Print conditions: printer + material + colour or greyscale. For every condition Passermark lays down a file, without admin rights. It is looked for in this order: in the folder from the administration, new field "Calibrations:", for example a network share; in the shared print folder under kalibrierung; otherwise with the user, with the hint "saved only for you".
+- "Adjustment" in the print dialog and in the plan/poster window: brightness, contrast, temperature for this one print; afterwards everything stands at 0 again.
+- "Save for this material" turns the adjustment into the fine correction of the print condition; it then applies to every print on this material, for everyone.
+- Works only where Passermark rasters itself: add-on print routes and Windows in raster mode. On the other ways the field is greyed out, with the reason underneath.
+- Add-ons can hand their calibration over: register with calibrate at api.add_route and ask for version 1.21.5 in addon.json; the core takes over the stored values at the first print per material; the add-on no longer needs its own curve and settings table.
+- Existing shared folders keep working; run the setup of the shared folder once again so that the folder kalibrierung is created.
+
 ## 1.21.4
 
 - Edit log in the result PDF: every edit by Passermark is noted in the PDF - colour rules, bleed, CMYK, repairs, keeping RGB, rasterizing, CutContour, imposing and all other tools, in the program, on the command line and in workflows. An entry says what was done, when and with which version; of the settings only those that deviate from the default are listed.

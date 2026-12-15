@@ -5,6 +5,15 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.21.5
+
+- Conditions d'impression : imprimante + matériau + couleur ou niveaux de gris. Pour chaque condition, Passermark crée un fichier, sans droits d'administrateur. Recherche dans cet ordre : dans le dossier de l'administration, nouveau champ « Calibrages : », par exemple un partage réseau ; dans le dossier d'impression commun sous kalibrierung ; sinon chez l'utilisateur, avec la mention « enregistré seulement pour toi ».
+- « Ajustement » dans le dialogue d'impression et dans la fenêtre plan et affiche : luminosité, contraste, température pour cette seule impression ; ensuite tout revient à 0.
+- « Enregistrer pour ce matériau » transforme l'ajustement en correction fine de la condition d'impression ; elle vaut alors à chaque impression sur ce matériau, pour tous.
+- Agit seulement là où Passermark rastérise elle-même : voies d'impression d'extensions et Windows en mode raster. Sur les autres voies, le champ est grisé, avec la raison dessous.
+- Les extensions peuvent remettre leur calibrage : s'enregistrer avec calibrate à api.add_route et exiger la version 1.21.5 dans addon.json ; le noyau reprend les valeurs enregistrées à la première impression par matériau ; la courbe propre et la table de réglages de l'extension deviennent superflues.
+- Les dossiers d'impression communs existants continuent de fonctionner ; relancer une fois la configuration du dossier commun pour que le dossier kalibrierung soit créé.
+
 ## 1.21.4
 
 - Journal des modifications dans le PDF résultat : chaque retouche de Passermark est notée dans le PDF - règles de couleur, fond perdu, CMJN, réparations, maintien du RVB, rastérisation, CutContour, imposition et tous les autres outils, dans le programme, en ligne de commande et dans les flux. Une entrée dit ce qui a été fait, quand et avec quelle version ; des réglages, seuls ceux qui s'écartent du défaut figurent.

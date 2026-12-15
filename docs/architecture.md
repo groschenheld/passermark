@@ -247,6 +247,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/autofix.py` | Repair everything that can be repaired automatically (1.20.2) – job ``autofix``. |
 | `pdfdruck/bleedgen.py` | Create bleed for customer files without it |
 | `pdfdruck/bugreport.py` | Report a bug – two ways, both only on the user's click: |
+| `pdfdruck/calib.py` | Calibration per print condition (1.21.5, step 1 of the specification ``kalibrierung-spezifikation``). |
 | `pdfdruck/cfgvalidate.py` | Validation of the admin configuration – shared by the Linux helper (pkexec) and the Windows helper (UAC). |
 | `pdfdruck/checkprofile.py` | Check profiles (1.20.2): which findings of the document check are reported how, and with which limits. |
 | `pdfdruck/checkreport.py` | Check report as PDF (1.20.2) |
@@ -335,6 +336,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | Module | Purpose |
 |---|---|
 | `pdfdruck/gui/addondialog.py` | Add-ons in the interface: the window *Addons …* (installed, available from GitHub, install, update, switch, settings, remove), the settings window built from an add-on's description, the badge in the plan/poster window and the note about add-on updates after the update check. |
+| `pdfdruck/gui/adjustbox.py` | Quick adjustment for one print (1.21.5, calib.py): brightness, contrast, colour temperature. |
 | `pdfdruck/gui/admindialog.py` | Management of the defaults – saved via pkexec + helper (a single password prompt). |
 | `pdfdruck/gui/autofixdialog.py` | Dialog "Alles reparieren" (1.20.2): the planned repairs for the findings of the check profile – each can be switched off –, the printing condition for RGB -> CMYK and PDF/X, and what stays to be done by hand. |
 | `pdfdruck/gui/bleeddialog.py` | Dialog "Anschnitt erzeugen": bleed for customer files without it – mirror or stretch the edges (bleedgen.py). |

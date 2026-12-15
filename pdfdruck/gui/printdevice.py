@@ -556,9 +556,27 @@ class PrintDeviceMixin:
             v.addWidget(box)
         v.addStretch()
 
+    def _update_adjust(self):
+        """Quick adjustment (calib.py): does it work on this way, which print condition does "save" go to."""
+        from .. import printjob
+
+        box = getattr(self, "adjust", None)
+        if box is None or getattr(self, "caps", None) is None:
+            return
+        try:
+            if self._is_pdf_target():
+                box.set_context(None, False, tr("PDF-Ausgabe: Die Farben bleiben unverändert."))
+                return
+            name = self.caps.name
+            ok, why = printjob.adjust_possible(self.s, name, self.caps)
+            box.set_context(printjob.print_condition(name, self.caps, self.values), ok, why, self.s.cfg)
+        except Exception:  # noqa: BLE001 – dialog still being built: stays as it is
+            pass
+
     def _option_changed(self, cb):
         key = cb.property("key")
         self.values[key] = cb.currentData()
+        self._update_adjust()
         if self.caps and key == self.caps.roles.get("pagesize"):
             if getattr(self, "_bl_want", False) and not self.caps.is_borderless(self.values):
                 vals, ok = self.caps.set_borderless(self.values, True)  # other size: borderless stays on
@@ -669,6 +687,10 @@ class PrintDeviceMixin:
         self._preview_timer.start()
 
     def _profile_note(self):
+        self._update_adjust()
+        self._profile_note_text()
+
+    def _profile_note_text(self):
         p = config.profile_by_id(self.cfg, self.cmb_profile.currentData() or "")
         from .. import colorlab
 

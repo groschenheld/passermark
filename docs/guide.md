@@ -1,6 +1,6 @@
 # Passermark – features and code guide
 
-State: version 1.21.4 (December 2026). Written for a reader who wants to understand the program as a whole –
+State: version 1.21.5 (December 2026). Written for a reader who wants to understand the program as a whole –
 what it does for the user and how the code is built – before reviewing or changing it.
 
 How this fits with the other documents:
@@ -322,6 +322,11 @@ Read [architecture.md](architecture.md) for the layer diagram. The three ideas t
    same settings, which serialise to JSON (`core.settings_from_dict` / `settings_to_dict`). Every job leaves an
    entry in the output's XMP history (`xmpMM:History`, `editlog.py`, 1.21.4): what was done, with the settings
    that differ from the defaults; shown under Properties → "Änderungen" and in `inspect`.
+   Calibration per print condition (`calib.py`, 1.21.5): printer + material + colour/grey, stored without admin
+   rights (administration folder `calibration_dir`, otherwise the shared print folder `kalibrierung`, otherwise per
+   user). Fine correction + quick adjustment of one print become tone curves – applied only where Passermark makes
+   the pixels: add-on routes with `calibrate=True` and Windows in raster mode (job value `calib.ADJUST_KEY`). A PDF
+   that goes to CUPS/LPR/IPP as it is gets no curve.
 2. **Layers.** A module imports only from its own layer or below. Everything outside `pdfdruck/gui/` and
    `app.py` runs without Qt, which is what makes the command line and most tests possible.
 3. **Processes.** pdfium is not thread-safe and heavy work must not freeze the interface, so page rendering
