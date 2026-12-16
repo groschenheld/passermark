@@ -16,6 +16,34 @@ from PySide6.QtWidgets import QMainWindow
 from ..l10n import tr
 
 LEFT = Qt.DockWidgetArea.LeftDockWidgetArea
+SETTING = "sidebar_window"  # user settings: where the window was (1.21.4) – also after a restart
+
+
+def saved_geometry():
+    """Geometry of the sidebar window from the last session (bytes for restoreGeometry) or None."""
+    import base64
+
+    from .. import l10n
+
+    try:
+        raw = (l10n.load_settings().get(SETTING) or {}).get("geometry")
+        return base64.b64decode(raw) if isinstance(raw, str) and raw else None
+    except Exception:  # noqa: BLE001 – broken entry: place it beside the window as the first time
+        return None
+
+
+def save_geometry(geom) -> None:
+    """Remember the geometry of the sidebar window for the next start."""
+    import base64
+
+    from .. import l10n
+
+    try:
+        st = l10n.load_settings()
+        st[SETTING] = {"geometry": base64.b64encode(bytes(geom)).decode("ascii")}
+        l10n.save_settings(st)
+    except Exception:  # noqa: BLE001 – remembering is a convenience
+        pass
 
 
 def frame_of(win):
@@ -99,7 +127,7 @@ class SidebarWindow(QMainWindow):
         self.held = []  # its panels, in tab order
         self.active = False  # sidebar is out (also while no document is in front)
         self._keys = []  # its keyboard shortcuts, so they also work in this window
-        self._geom = None
+        self._geom = saved_geometry()
         self._width = 0
         self._busy = False
         self._watched = set()
@@ -117,17 +145,24 @@ class SidebarWindow(QMainWindow):
         self.raise_()
         refresh(self.frame)
 
+    def _remember(self):
+        """Keep the window's place for this session and the next start."""
+        self._geom = self.saveGeometry()
+        save_geometry(self._geom)
+
     def dock(self):
         """Back into the document window (button pressed again or window closed)."""
         if self.isVisible():
-            self._geom = self.saveGeometry()
+            self._remember()
         self.active = False
         self.give_back()
         self.hide()
         refresh(self.frame)
 
     def shutdown(self):
-        """The frame closes: panels home, window gone."""
+        """The frame closes: panels home, window gone (its place is remembered for the next start)."""
+        if self.active and self.isVisible():
+            self._remember()
         self.active = False
         self.give_back()
         self.hide()
@@ -201,8 +236,9 @@ class SidebarWindow(QMainWindow):
             self.raise_()
 
     def _place(self):
-        """First time beside the frame (left of it if there is room), later where it was."""
-        if self._geom is not None and self.restoreGeometry(self._geom):
+        """First time beside the frame (left of it if there is room), later where it was – also after a restart.
+        A place no longer on any screen (monitor unplugged) counts as none."""
+        if self._geom is not None and self.restoreGeometry(self._geom) and self._on_screen():
             return
         fr = self.frame.frameGeometry()
         scr = self.frame.screen().availableGeometry()
@@ -213,9 +249,15 @@ class SidebarWindow(QMainWindow):
             x = fr.left() + 40
         self.setGeometry(x, max(fr.top(), scr.top() + 30), w, h)
 
+    def _on_screen(self) -> bool:
+        from PySide6.QtGui import QGuiApplication
+
+        g = self.frameGeometry()
+        return any(s.availableGeometry().intersects(g) for s in QGuiApplication.screens())
+
     def closeEvent(self, e):
         if self.active:  # the window's own close button: dock back
-            self._geom = self.saveGeometry()
+            self._remember()
             self.active = False
             self.give_back()
             refresh(self.frame)

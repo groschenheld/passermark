@@ -85,6 +85,12 @@ def inspect(
             pass
         out["metadata"] = meta
         out["details"] = _details(pdf)
+        try:
+            from . import editlog
+
+            out["details"]["history"] = editlog.history(pdf)
+        except Exception:  # noqa: BLE001 – unreadable XMP: no history
+            out["details"]["history"] = []
         if pdf.is_encrypted:  # page_info needs a readable copy
             buf = io.BytesIO()
             pdf.save(buf)
@@ -332,4 +338,11 @@ def text_summary(d: dict) -> str:
             lines.append(
                 "  " + tr("Prüfbericht: {0} ({1} Seiten, {2} markiert)").format(r["file"], r["pages"], r["marked"])
             )
+    hist = (d.get("details") or {}).get("history") or []
+    if hist:
+        lines.append("  " + tr("Änderungen ({0}):").format(len(hist)))
+        for ev in hist[-10:]:
+            who = ev.get("softwareAgent") or "?"
+            what = ev.get("parameters") or ev.get("action") or ""
+            lines.append(f"    {ev.get('when', '')}  {who}  {what}")
     return "\n".join(lines)

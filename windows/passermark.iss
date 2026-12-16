@@ -92,10 +92,11 @@ Source: "..\dist\passermark\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreve
 Name: "{commonappdata}\Passermark"
 Name: "{commonappdata}\Passermark\icc"
 Name: "{commonappdata}\Passermark\workflows"
-; gemeinsamer Druckordner (Passermark, Passerlink, PassCount …): nur diese drei für Benutzer beschreibbar
+; gemeinsamer Druckordner (Passermark, Passerlink, PassCount …): nur diese Unterordner für Benutzer beschreibbar
 Name: "{commonappdata}\Passermark\hotfolder"; Flags: uninsneveruninstall
 Name: "{commonappdata}\Passermark\ausgabe"; Flags: uninsneveruninstall
 Name: "{commonappdata}\Passermark\archiv"; Flags: uninsneveruninstall
+Name: "{commonappdata}\Passermark\kalibrierung"; Flags: uninsneveruninstall
 
 [Icons]
 Name: "{group}\Passermark"; Filename: "{app}\passermark.exe"
@@ -111,10 +112,11 @@ Name: "addtopath"; Description: "{cm:AddPath}"; Flags: unchecked
 ; Admin defaults: only Administrators and SYSTEM may write, users read-only (SIDs = language-independent)
 Filename: "{sys}\icacls.exe"; Parameters: """{commonappdata}\Passermark"" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX"; Flags: runhidden waituntilterminated
 ; shared print folder: users on this PC and the service accounts (Local/Network Service) may modify – only these
-; three subfolders (after the line above, which keeps the rest read-only); remote clients go through Passerlink
+; subfolders (after the line above, which keeps the rest read-only); remote clients go through Passerlink
 Filename: "{sys}\icacls.exe"; Parameters: """{commonappdata}\Passermark\hotfolder"" /grant *S-1-5-32-545:(OI)(CI)M *S-1-5-19:(OI)(CI)M *S-1-5-20:(OI)(CI)M"; Flags: runhidden waituntilterminated
 Filename: "{sys}\icacls.exe"; Parameters: """{commonappdata}\Passermark\ausgabe"" /grant *S-1-5-32-545:(OI)(CI)M *S-1-5-19:(OI)(CI)M *S-1-5-20:(OI)(CI)M"; Flags: runhidden waituntilterminated
 Filename: "{sys}\icacls.exe"; Parameters: """{commonappdata}\Passermark\archiv"" /grant *S-1-5-32-545:(OI)(CI)M *S-1-5-19:(OI)(CI)M *S-1-5-20:(OI)(CI)M"; Flags: runhidden waituntilterminated
+Filename: "{sys}\icacls.exe"; Parameters: """{commonappdata}\Passermark\kalibrierung"" /grant *S-1-5-32-545:(OI)(CI)M *S-1-5-19:(OI)(CI)M *S-1-5-20:(OI)(CI)M"; Flags: runhidden waituntilterminated
 Filename: "{app}\passermark.exe"; Description: "{cm:Launch}"; Flags: postinstall nowait skipifsilent unchecked
 ; update from within Passermark (silent, /AUTOUPDATE – pdfdruck/updates.py): start it again, as the user, not as admin
 Filename: "{app}\passermark.exe"; Flags: nowait runasoriginaluser; Check: IsAutoUpdate

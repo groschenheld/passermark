@@ -535,8 +535,9 @@ def _pump():
             pass
 
 
-def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jpeg):
-    """Rasterize the page in horizontal strips and hand it to the driver (BGR DIB or JPEG, if possible)."""
+def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jpeg, lut=None):
+    """Rasterize the page in horizontal strips and hand it to the driver (BGR DIB or JPEG, if possible).
+    lut: calibration curves of this job (calib.py, 1.21.5) – applied to every strip."""
     import ctypes
     import io as _io
 
@@ -561,6 +562,10 @@ def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jp
             .to_pil()
             .convert("RGB")
         )
+        if lut is not None:
+            from . import calib
+
+            img = calib.apply_pil(img, lut)
         dy0 = int(round(y_pt * dpy / 72.0))
         dy1 = int(round(y2 * dpy / 72.0))
         dw = int(round(w_pt * dpx / 72.0))
@@ -751,6 +756,16 @@ def print_pdf(
         raster_dpi = dpi_setting or (600 if use_jpeg else 300)
         raster_dpi = max(150, min(raster_dpi, max(dpx, dpy)))
         info.update(mode=mode, use_jpeg=use_jpeg, raster_dpi=raster_dpi)
+        lut = None
+        from . import calib
+
+        adj = calib.decode_lut(values.get(calib.ADJUST_KEY, ""))
+        if adj is not None:  # calibration of the print condition + quick adjustment: only where we make the pixels
+            if mode == "raster":
+                lut = adj
+                info["adjust"] = True
+            else:
+                info["adjust_skipped"] = mode
         if mode == "raster":
             for fn, args in (("SetStretchBltMode", (hdc, HALFTONE)), ("SetBrushOrgEx", (hdc, 0, 0, None))):
                 f = getattr(gdi, fn, None)
@@ -767,7 +782,7 @@ def print_pdf(
             w, h = page.get_size()
             try:
                 if mode == "raster":
-                    st = _raster_page(gdi, hdc, page, w, h, (dpx, dpy), ox, oy, raster_dpi, use_jpeg)
+                    st = _raster_page(gdi, hdc, page, w, h, (dpx, dpy), ox, oy, raster_dpi, use_jpeg, lut)
                     info["bands"] += (st or {}).get("bands", 0)
                 else:
                     sx, sy = int(round(w * dpx / 72.0)), int(round(h * dpy / 72.0))

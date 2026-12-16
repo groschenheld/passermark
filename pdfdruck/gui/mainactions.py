@@ -300,8 +300,13 @@ class MainActionsMixin:
         m.addAction(self.a_rgbcare)
         m.addSeparator()
         self.a_materials = A(tr("Papiere und Messungen …"), lambda: self.materials_dialog(), None, "material")
+        self.a_calib = A(tr("Kalibrieren …"), lambda: self.calib_dialog(), None, "measure")
+        self.a_calib.setToolTip(
+            tr("Testsatz drucken und messen: Druckbedingung prüfen und korrigieren (Drucker + Material + Farbe/Grau)")
+        )
         self.a_std_profiles = A(tr("Standardprofile holen …"), lambda: self.standard_profiles(), None, "color")
         m.addAction(self.a_materials)
+        m.addAction(self.a_calib)
         m.addAction(self.a_std_profiles)
         m.addSeparator()
         m.addAction(A(tr("Farbmanagement kurz erklärt"), self._color_help, None, "info"))

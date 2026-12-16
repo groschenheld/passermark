@@ -5,6 +5,30 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.21.6
+
+- Baches de test : ArgyllCMS génère désormais les bandes de test, adaptées à l'instrument de mesure choisi, par exemple i1Pro, i1Pro3+ ou ColorMunki. Rapide environ 250 champs, complet environ 950, niveaux de gris 50 ou 100. Papier A4, A3, Letter ou un format de rouleau propre largeur par longueur ; contenu coin gris, les dégradés des trois canaux et rouge, vert et bleu, plus des couleurs mélangées réparties uniformément qu'ArgyllCMS ajoute. La fenêtre montre combien de bandes sortent par page.
+- Mesure : « Mesurer les bandes ... » ouvre une fenêtre de terminal ; ArgyllCMS guide bande par bande et signale une rangée mal mesurée ; ensuite le résultat arrive de lui-même dans la fenêtre. Pour les instruments sans mode bande, il existe « champ par champ ». Une mesure interrompue peut être reprise.
+- Le bache de test appartient à la condition d'impression : il est enregistré avec elle, ainsi tout le monde mesure le même bache ; « recréer » demande confirmation puis supprime référence et correction.
+- Impression : le dialogue d'impression reste pour le bache de test en taille originale ; par l'impression de plan il existe une entrée propre. Corrigé : par l'impression de plan, le bache aurait reçu la correction ; c'est désormais empêché.
+- Corrigé : l'aperçu recto verso du dialogue d'impression dessinait toujours le verso au format du recto ; les formats mêlés restaient écrasés. Le verso a désormais son propre format, recto et verso se tiennent côte à côte ou l'un sous l'autre à la même échelle, et la zone imprimable est dessinée pour chaque page séparément.
+
+## 1.21.5
+
+- Conditions d'impression : imprimante + matériau + couleur ou niveaux de gris. Pour chaque condition, Passermark crée un fichier, sans droits d'administrateur. Recherche dans cet ordre : dans le dossier de l'administration, nouveau champ « Calibrages : », par exemple un partage réseau ; dans le dossier d'impression commun sous kalibrierung ; sinon chez l'utilisateur, avec la mention « enregistré seulement pour toi ».
+- « Ajustement » dans le dialogue d'impression et dans la fenêtre plan et affiche : luminosité, contraste, température pour cette seule impression ; ensuite tout revient à 0.
+- « Enregistrer pour ce matériau » transforme l'ajustement en correction fine de la condition d'impression ; elle vaut alors à chaque impression sur ce matériau, pour tous.
+- Agit seulement là où Passermark rastérise elle-même : voies d'impression d'extensions et Windows en mode raster. Sur les autres voies, le champ est grisé, avec la raison dessous.
+- Les extensions peuvent remettre leur calibrage : s'enregistrer avec calibrate à api.add_route et exiger la version 1.21.5 dans addon.json ; le noyau reprend les valeurs enregistrées à la première impression par matériau ; la courbe propre et la table de réglages de l'extension deviennent superflues.
+- Les dossiers d'impression communs existants continuent de fonctionner ; relancer une fois la configuration du dossier commun pour que le dossier kalibrierung soit créé.
+
+## 1.21.4
+
+- Journal des modifications dans le PDF résultat : chaque retouche de Passermark est notée dans le PDF - règles de couleur, fond perdu, CMJN, réparations, maintien du RVB, rastérisation, CutContour, imposition et tous les autres outils, dans le programme, en ligne de commande et dans les flux. Une entrée dit ce qui a été fait, quand et avec quelle version ; des réglages, seuls ceux qui s'écartent du défaut figurent.
+- Enregistré dans l'historique XMP standard : Acrobat et d'autres programmes l'affichent aussi, et les entrées d'InDesign et d'autres programmes sont conservées. Affiché dans Propriétés, dans le nouvel onglet « Modifications », et à inspect.
+- Aucune entrée quand le fichier reste inchangé. Les PDF chiffrés et les PDF au XMP cassé sont laissés tranquilles ; un travail n'échoue jamais à cause du journal. Pas encore incluses : les retouches directement dans la fenêtre - texte et objets, tourner ou supprimer des pages ; elles ne passent pas par des travaux.
+- La barre latérale peut se détacher en fenêtre propre : elle retient sa place après le redémarrage ; si l'écran est débranché, elle revient à côté de la fenêtre principale. Icônes propres au détachement et à l'arrimage, créées dans le style des existantes.
+
 ## 1.21.3
 
 - Jeux pour les voies d'impression d'extensions : une voie peut s'enregistrer pour les jeux avec api.add_route ; Passermark l'appelle alors une fois par jeu, et job.parts porte chaque plan de l'impression avec son PDF, son rouleau, son orientation, sa quantité et son titre. job.copies donne le nombre de jeux, job.collate s'ils sont triés par jeu ; les copies sont faites par l'appareil, comme avec le pilote d'imprimante. Si un plan apparaît deux fois dans un jeu, sa page est deux fois dans ce PDF. Les voies sans cet enregistrement continuent feuille par feuille, rien ne change pour elles.
@@ -850,6 +874,7 @@
   avec son propre lecteur avec somme de contrôle
 - Corrigé : les données variables prenaient « une copie du document entier par enregistrement » sans choisir
   la distribution au lieu de « l'enregistrement suivant sur chaque page »
+
 
 
 

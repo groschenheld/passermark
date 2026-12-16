@@ -837,10 +837,13 @@ class _Raster:
 
     @staticmethod
     def render_bands(pdf_path, page, dpi, gray, crisp, band_rows, crop_mm=None, rotate=0):
-        """Yield the page as uint8 numpy strips (rows, width, 1|3), top to bottom; width = page width at dpi."""
-        from . import pwgraster
+        """Yield the page as uint8 numpy strips (rows, width, 1|3), top to bottom; width = page width at dpi.
+        For a route with calibrate=True the core's calibration of this job is already applied (1.21.5)."""
+        from . import calib, pwgraster
 
-        yield from pwgraster.render_bands(pdf_path, int(page), int(dpi), bool(gray), bool(crisp), int(band_rows))
+        lut = calib.current()
+        for band in pwgraster.render_bands(pdf_path, int(page), int(dpi), bool(gray), bool(crisp), int(band_rows)):
+            yield calib.apply(band, lut)
 
 
 class Api:
@@ -901,10 +904,23 @@ class Api:
         """Hook: fn(printer, kind) -> dict | None – defaults for the plan/poster window."""
         self._l.hooks["plan_defaults"] = fn
 
-    def add_route(self, key: str, label: str, send, check=None, sets: bool = False, gray_pdf: bool = False, **_more):
+    def add_route(
+        self,
+        key: str,
+        label: str,
+        send,
+        check=None,
+        sets: bool = False,
+        gray_pdf: bool = False,
+        calibrate: bool = False,
+        **_more,
+    ):
         """Own print route for plan and poster: send(job) -> RouteResult, check(job) -> [Notice].
         sets=True (1.21.3): all plans of one set in ONE call (job.parts), copies/collate done by the device.
         gray_pdf=True (1.21.3): for greyscale the core hands over PDFs already made grey (job.gray_pdf = True).
+        calibrate=True (1.21.5): the core applies its calibration (fine correction of the print condition + quick
+        adjustment of this print) to every strip of api.raster.render_bands; job.calibrated = True. The add-on then
+        must not apply its own curves.
         Unknown keywords are ignored – an add-on may name options of newer cores."""
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", str(key)):
             raise AddonError(f"route key {key!r}")
@@ -914,6 +930,7 @@ class Api:
             "check": check,
             "sets": bool(sets),
             "gray_pdf": bool(gray_pdf),
+            "calibrate": bool(calibrate),
         }
 
     def add_settings(self, spec: dict):

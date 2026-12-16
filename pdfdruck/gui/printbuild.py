@@ -975,6 +975,10 @@ class PrintBuildMixin:
         )
         f.addRow("", self.chk_drvcolor)
         f.addRow("", self.lbl_profile_note)
+        from .adjustbox import AdjustBox  # quick adjustment, this print only (1.21.5, calib.py)
+
+        self.adjust = AdjustBox()
+        f.addRow(tr("Anpassung:"), self.adjust)
         self.color_form = f
 
     def _build_extra_sections(self):

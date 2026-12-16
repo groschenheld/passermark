@@ -64,6 +64,12 @@ class PlanSettings:
     profile: str = "admin"  # colour profile as for printing: admin | none | profile id (window: this print only)
     intent: str = ""
     driver_color_off: bool = False  # switch the driver's own colour adjustment off (window: this print only)
+    # quick adjustment for this print (1.21.5, calib.py): adds to the fine correction of the print condition;
+    # only where Passermark makes the pixels (add-on route with calibrate, Windows raster printing)
+    adj_brightness: float = 0.0
+    adj_contrast: float = 0.0
+    adj_temperature: float = 0.0
+    calib_chart: bool = False  # this print is a calibration chart: no correction at all (1.21.6)
     title: str = ""
     dry_run: bool = False
     # poster/quality print, banner, print & cut, material
@@ -1777,7 +1783,85 @@ def run_values(session, printer: str, caps, base_vals: dict, run: Run, rolls: li
         from .printers import COLOR_OFF_KEY
 
         vals[COLOR_OFF_KEY] = "1"
+    adj = adjustment(session, printer, roll, s)
+    from . import calib
+
+    vals[calib.ADJUST_KEY] = adj  # also "": nothing – the core adds no fine correction of its own then
     return vals, rmat
+
+
+def adjust_possible(session, printer: str, caps) -> tuple[bool, str]:
+    """Can the calibration work for plans/posters on this printer? Add-on route: only if it asked the core to
+    calibrate (add_route(…, calibrate=True)); otherwise as for normal printing (printjob.adjust_possible)."""
+    from . import printjob
+
+    if not printer or is_folder(printer):
+        return False, tr("Ausgabe-Ordner: Die Datei bleibt unverändert.")
+    via = addon_route(printer)
+    if via is not None:
+        from . import addons
+
+        if addons.manager().route_option(via[0], via[1], "calibrate"):
+            return True, ""
+        return False, tr("Der Druckweg des Addons „{0}“ übernimmt die Kalibrierung des Kerns nicht.").format(
+            via[0].manifest.name
+        )
+    return printjob.adjust_possible(session, printer, caps)
+
+
+def quick(s) -> dict:
+    """The quick adjustment of this print from the settings."""
+    return {
+        "brightness": getattr(s, "adj_brightness", 0.0),
+        "contrast": getattr(s, "adj_contrast", 0.0),
+        "temperature": getattr(s, "adj_temperature", 0.0),
+    }
+
+
+def print_condition(printer: str, roll, s):
+    """Print condition of a plan/poster print: printer, the roll's media, colour or grey (calib.py)."""
+    from . import calib
+
+    return calib.condition(printer, getattr(roll, "media", "") if roll is not None else "", s.color == "gray")
+
+
+def _addon_migration(printer: str, media: str):
+    """Values from the calibration table of the add-on of this printer (taken over once, 1.21.5)."""
+
+    def take():
+        from . import addons
+
+        for one in addons.manager().for_printer(printer):
+            if not any((r or {}).get("calibrate") for r in one.routes.values()):
+                continue  # the add-on still applies its own table – taking it over would correct twice
+            table = (addons.settings_of(one.manifest.id) or {}).get("table") or {}
+            if isinstance(table, dict) and isinstance(table.get(media), dict):
+                return table[media]
+        return None
+
+    return take
+
+
+def adjustment_lut(session, printer: str, roll, s):
+    """Tables for this print: fine and measured correction of the print condition + quick adjustment.
+    A calibration chart (s.calib_chart) is printed without any of it."""
+    from . import calib
+
+    if getattr(s, "calib_chart", False):
+        return None
+    c = print_condition(printer, roll, s)
+    cfg = getattr(session, "cfg", None)
+    return calib.lut_for(c, cfg, quick(s), _addon_migration(printer, c.media) if c.media else None)
+
+
+def adjustment(session, printer: str, roll, s) -> str:
+    """Job value for raster printing (calib.ADJUST_KEY); "" when nothing changes."""
+    from . import calib
+
+    try:
+        return calib.encode_lut(adjustment_lut(session, printer, roll, s))
+    except Exception:  # noqa: BLE001 – no calibration readable: print unchanged
+        return ""
 
 
 def addon_route(printer: str):
@@ -1817,7 +1901,9 @@ def _part(path: str, run: Run, roll, title: str, rmat) -> object:
     )
 
 
-def _send_addon(via, parts: list, printer: str, copies: int, title: str, s, cancel=None, sets: bool = False):
+def _send_addon(
+    via, parts: list, printer: str, copies: int, title: str, s, cancel=None, sets: bool = False, session=None
+):
     """Hand print pages to the add-on route (check, then send). parts = [_part]; one part = one print page as
     before, sets=True: all pages of one set in one job (job.parts). Greyscale for a route with gray_pdf=True: the
     PDFs are made grey first (colorconv.to_gray) – if that fails, nothing is sent. Raises RuntimeError."""
@@ -1842,6 +1928,14 @@ def _send_addon(via, parts: list, printer: str, copies: int, title: str, s, canc
             p.pdf_path = grey
         gray_pdf = True
     first = parts[0]
+    lut = None
+    if addons.manager().route_option(lo, key, "calibrate"):
+        from . import calib
+
+        try:
+            lut = adjustment_lut(session, printer, first.roll, s)
+        except Exception:  # noqa: BLE001 – no calibration readable: print unchanged
+            lut = None
     job = types.SimpleNamespace(
         pdf_path=first.pdf_path,
         printer=printer,
@@ -1852,14 +1946,18 @@ def _send_addon(via, parts: list, printer: str, copies: int, title: str, s, canc
         parts=parts if sets else None,
         color="gray" if gray else "color",
         gray_pdf=gray_pdf,
+        calibrated=lut is not None,
         kind=s.kind if s.kind in KINDS else "plan",
         title=title,
         material=first.material,
         progress=lambda f: None,
         cancelled=cancel or (lambda: False),
     )
+    from . import calib
+
     try:
-        res = addons.manager().run_route(lo, key, job)
+        with calib.active(lut):
+            res = addons.manager().run_route(lo, key, job)
     except addons.AddonError as e:
         raise RuntimeError(f"{lo.manifest.name}: {e}") from e
     return res.job_id if res.job_id is not None else "ok"
@@ -1885,7 +1983,7 @@ def submit_set(
             done.append((run, roll, vals))
         title = s.title or (runs[0].label if len(runs) == 1 else tr("{0} Pläne").format(len(runs)))
         try:
-            jid = _send_addon(via, parts, printer, max(1, int(s.copies)), title, s, cancel, sets=True)
+            jid = _send_addon(via, parts, printer, max(1, int(s.copies)), title, s, cancel, True, session)
         except Exception as e:
             err = str(e)
             raise
@@ -1947,7 +2045,9 @@ def submit_run(
         if via is not None:  # an add-on prints this printer's plans/posters itself (addons.py)
             write_run(run, s, job)
             try:
-                jid = _send_addon(via, [_part(job, run, roll, title, rmat)], printer, n, title, s, cancel)
+                jid = _send_addon(
+                    via, [_part(job, run, roll, title, rmat)], printer, n, title, s, cancel, False, session
+                )
             except Exception as e:
                 err = str(e)
                 raise

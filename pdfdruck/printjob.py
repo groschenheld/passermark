@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import tempfile
 
-from . import colorconv, config, layout, printers, printroute
+from . import calib, colorconv, config, layout, printers, printroute
 from .l10n import tr
 
 log = logging.getLogger(__name__)
@@ -294,6 +294,62 @@ def _submit(doc, title, session, printer, pages, settings, copies, collate, reve
             doc.close()
 
 
+def media_text(caps, values: dict) -> str:
+    """Media type of the job as the driver shows it (print condition, calib.py)."""
+    key = (getattr(caps, "roles", None) or {}).get("mediatype")
+    if not key:
+        return ""
+    v = (values or {}).get(key)
+    opt = (getattr(caps, "options", None) or {}).get(key)
+    if v is None and opt is not None:
+        v = opt.default
+    if v is None:
+        return ""
+    for c in getattr(opt, "choices", None) or []:
+        if str(c.value) == str(v):
+            return c.text or str(v)
+    return str(v)
+
+
+def print_condition(printer: str, caps, values: dict):
+    """Print condition of a normal print: printer, media type of the driver, colour or grey."""
+    return calib.condition(printer, media_text(caps, values), printers.wants_gray(caps, values))
+
+
+def adjustment(session, printer: str, caps, values: dict, quick: dict | None = None) -> str:
+    """Job value calib.ADJUST_KEY: fine and measured correction of the print condition + quick adjustment
+    ("" = nothing)."""
+    try:
+        c = print_condition(printer, caps, values)
+        return calib.encode_lut(calib.lut_for(c, getattr(session, "cfg", None), quick or {}))
+    except Exception:  # noqa: BLE001 – no calibration readable: print unchanged
+        return ""
+
+
+def adjust_possible(session, printer: str, caps) -> tuple[bool, str]:
+    """Can a calibration curve work on the way this printer prints? (calib.py) -> (yes, reason if not).
+    Only where Passermark makes the pixels itself: Windows in raster mode. A PDF to CUPS/IPP/LPR stays as it is."""
+    if caps is None:
+        return False, tr("Ausgabe-Ordner: Die Datei bleibt unverändert.")
+    route = printroute.route_for(getattr(session, "cfg", {}) or {}, printer)
+    if route.direct:
+        return False, tr("Direktdruck: Das PDF geht unverändert ans Gerät – keine Anpassung möglich.")
+    if caps.backend == "win":
+        from .printers_win import print_settings
+
+        mode = print_settings()[0]
+        if mode in ("auto", "raster", "raster_jpeg"):
+            return True, ""
+        return False, tr(
+            "Windows-Druckmethode „{0}“: Passermark rastert nicht selbst – Anpassung nur mit der Methode Raster "
+            "(Datei → Einstellungen)."
+        ).format(mode)
+    return False, tr(
+        "Das PDF geht unverändert an den Treiber – eine Kurve lässt sich hier nicht anbringen (kommt mit dem "
+        "eigenen Profil)."
+    )
+
+
 def send_prepared(
     session,
     printer: str,
@@ -324,6 +380,10 @@ def send_prepared(
             off = printers.color_off_option(caps)
             if off:
                 opts[off[0]] = off[1]
+        if caps.backend == "win" and calib.ADJUST_KEY not in values:  # normal printing: fine correction (1.21.5)
+            adj = adjustment(session, printer, caps, values)
+            if adj:
+                values = dict(values, **{calib.ADJUST_KEY: adj})
         route = printroute.route_for(session.cfg, printer)
         if route.direct:  # set up for this printer: straight to the device – no driver, no silent fallback
             gray = printers.wants_gray(caps, values)

@@ -187,6 +187,9 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
         follow_minimum(self.general, self._general_area)
         fit_width(self)
         self._load_printers()
+        if getattr(parent, "_calib_chart", False):  # test chart: original size, the instrument needs its patch size
+            self.rb_actual.setChecked(True)
+            self._sync_enabled()
 
     def _fill_sr2_formats(self):
         """List of target sizes for step 2: the sizes of the chosen device + custom measures."""
@@ -989,6 +992,15 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
             from .. import printers as _printers
 
             values = dict(values, **{_printers.COLOR_OFF_KEY: "1"})
+        box = getattr(self, "adjust", None)
+        from .. import calib
+
+        if getattr(self.parent(), "_calib_chart", False):  # calibration chart: no correction at all (1.21.6)
+            values = dict(values, **{calib.ADJUST_KEY: ""})
+        elif box is not None and box.possible:  # fine correction + quick adjustment of this print (calib.py)
+            values = dict(
+                values, **{calib.ADJUST_KEY: printjob.adjustment(self.s, name, self.caps, values, box.quick())}
+            )
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         pump = _print_pump()
         try:

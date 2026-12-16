@@ -9,7 +9,7 @@
              root:passermark 2770 (setgid), ACL + default ACL per program user (works without logging in again);
              services passermark*/passerlink*/passcount* are found and get a systemd drop-in (SupplementaryGroups,
              ReadWritePaths=/srv/passermark, UMask=0007) and a restart. Remote clients go through Passerlink.
-    Windows: %ProgramData%\\Passermark\\{hotfolder,ausgabe,archiv}, users may modify ONLY these three subfolders –
+    Windows: %ProgramData%\\Passermark\\{hotfolder,ausgabe,archiv,kalibrierung}, users may modify ONLY these subfolders –
              %ProgramData%\\Passermark itself stays read-only for users (admin defaults, profiles, workflows).
 
 Setting up needs root (Linux: root helper passermark-admin shared-folder, via pkexec) or the installer (Windows).
@@ -25,6 +25,9 @@ import sys
 from .platform import IS_WIN
 
 SUBDIRS = ("hotfolder", "ausgabe", "archiv")
+# also created by the helper/installer, but not required for "set up" (older setups lack it, calib.py then keeps
+# the print conditions per user): kalibrierung = calibration of the print conditions (1.21.5)
+EXTRA_SUBDIRS = ("kalibrierung",)
 GROUP = "passermark"
 
 

@@ -446,6 +446,11 @@ def test_sidebar_window():
     assert not sb.active and sb.owner is None and not sidebarwin.is_floating(a)
     sb.shutdown()
     assert frame._pm_sidebar is None
+    # 1.21.4: the place of the window is kept over a restart (user settings)
+    os.environ["XDG_CONFIG_HOME"] = os.environ["APPDATA"] = tempfile.mkdtemp()  # never the real settings
+    sidebarwin.save_geometry(b"\x01\xd9\xd0\xcb geometry")
+    assert bytes(sidebarwin.saved_geometry()) == b"\x01\xd9\xd0\xcb geometry"
+    assert bytes(sidebarwin.SidebarWindow(frame)._geom) == b"\x01\xd9\xd0\xcb geometry"
 
 
 if __name__ == "__main__":

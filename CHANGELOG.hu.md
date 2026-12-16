@@ -5,6 +5,30 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.6
+
+- Teszttáblák: az ArgyllCMS készíti most a tesztcsíkokat, a választott mérőeszközhöz illően, például i1Pro, i1Pro3+ vagy ColorMunki. Gyors kb. 250 mező, teljes kb. 950, szürkeárnyalat 50 vagy 100. Papír A4, A3, Letter vagy saját tekercsméret szézség szor hossz; tartalom szürkéklinis, a három csatorna lefutásai és vörös, zöld, kék, valamint egyenletesen elosztott kevert színek, amelyeket az ArgyllCMS kiegészít. Az ablak megmutatja, hány csík jut oldalra.
+- Mérés: „Csíkok mérése ..." terminálablakot nyit; az ArgyllCMS csíkról csíkra vezet, és jelzi a rosszul mért sort; utána az eredmény magától bekerül az ablakba. Csíkmód nélküli eszközökhöz van „mezőről mezőre". Egy megszakított mérés folytatható.
+- A teszttábla a nyomtatási feltételhez tartozik: azzal együtt tárolódik, tehát mindenki ugyanazt a táblát méri; „új létrehozása” visszakérdez, majd törli a referenciát és a korrekciót.
+- Nyomtatás: a nyomtatási párbeszéd a teszttáblánál rögzítetten eredeti méretre áll; a tervnyomtatáson át külön bejegyzés van. Javítva: a tervnyomtatáson át a tábla megkapta volna a korrekciót; ez most már meg van akadályozva.
+- Javítva: a nyomtatási párbeszéd duplex-előnézete mindig a előlap formátumában rajzolta a hátlapot; a vegyes formátumok összenyomva álltak. A hátlap most saját formátumot kap, elő- és hátlap ugyanazon a mértéken egymás mellett vagy egymás alatt áll, és a nyomtatható terület laponként külön rajzolódik.
+
+## 1.21.5
+
+- Nyomtatási feltételek: nyomtató + anyag + szín vagy szürkeárnyalat. Minden feltételhez a Passermark létrehoz egy fájlt, adminjog nélkül. Keresési sorrend: az adminisztrációból megadott mappában, új „Kalibrációk:" mező, például hálózati megosztás; a közös nyomtatási mappában a kalibrierung alatt; egyébként a felhasználónál, „csak neked elmentve" tanáccsal.
+- „Igazítás" a nyomtatási párbeszédben és a terv-/plakát ablakban: fényerő, kontraszt, hőmérséklet erre az egy nyomtatásra; utána minden újra 0-ra áll.
+- „Mentés erre az anyagra" az igazításból a nyomtatási feltétel finomkorrekciója lesz; ettől kezdve erre az anyagra történő minden nyomtatásnál érvényes, mindenki számára.
+- Csak ott hat, ahol a Passermark maga raszterez: bővítmények nyomtatási útjai és a Windows raszteres módban. A többi úton a mező szürkített, alatta az okkal.
+- A bővítmények átadhatják kalibrációjukat: calibrate-tal regisztrálni az api.add_route-nál, és az 1.21.5-ös verziót kérni az addon.json-ban; a mag az első anyagonkénti nyomtatásnál átveszi a tárolt értékeket; a bővítmény saját görbéje és beállítástáblája feleslegessé válik.
+- A meglévő közös nyomtatási mappák tovább működnek; a közös mappa beállítását még egyszer lefuttatni, hogy a kalibrierung mappa létrejöjjön.
+
+## 1.21.4
+
+- Módosításnapló az eredmény-PDF-ben: a Passermark minden módosítása bejegyzésre kerül a PDF-be - színszabályok, levágás, CMYK, javítások, RGB megtartása, raszterezés, CutContour, kitevés és az összes többi eszköz, a programban, a parancssorban és a folyamatokban. Egy bejegyzés megmondja, mi történt, mikor és melyik verzióval; a beállítások közül csak az alaptól eltérők szerepelnek.
+- A szabványos XMP-előzményekben tárolva: az Acrobat és más programok is megjelenítik, az InDesignból és más programokból származó bejegyzések megmaradnak. Megjelenítés a Tulajdonságok új „Módosítások" fülén és az inspectnél.
+- Ha a fájl változatlan marad, nincs bejegyzés. A titkosított PDF-eket és a sérült XMP-jű PDF-eket békén hagyja; egy munka sosem hiúsul meg a napló miatt. Még nincs benne: a közvetlen ablakbeli szerkesztések - szöveg és objektumok, oldalak forgatása vagy törlése; ezek nem mennek munkákon át.
+- Az oldalsáv külön ablakként kiemelhető: emlékszik a helyére újraindítás után is; ha a monitor ki van húzva, a főablak mellé kerül vissza. Saját ikonok a kiemeléshez és a rögzítéshez, a meglévők stílusában készítve.
+
 ## 1.21.3
 
 - Szettek a bővítmények nyomtatási útjaihoz: egy út regisztrálhat szettekre az api.add_route-tal; a Passermark ekkor szettenként egyszer hívja, és a job.parts a nyomtatás minden tervét tartalmazza a PDF-jével, tekercsével, fektetésével, mennyiségével és címével. A job.copies a szettek számát adja meg, a job.collate, hogy szettenként rendezve történik-e; a másolatokat az eszköz készíti, ahogy a nyomtató-illesztőnél. Ha egy terv kétszer szerepel egy szettben, az oldala kétszer van abban a PDF-ben. A regisztráció nélküli utak továbbra is ívenként futnak, számukra semmi nem változik.
@@ -832,6 +856,7 @@
   Code 128 saját olvasóval, ellenőrző összeggel
 - Javítva: a változó adatok az elosztás kiválasztása nélkül „rekordonként a teljes dokumentum másolatát”
   használták a „minden lapon a következő rekord” helyett
+
 
 
 

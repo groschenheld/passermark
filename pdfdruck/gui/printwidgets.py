@@ -79,46 +79,56 @@ class Preview(QWidget):
         self.back_side = None  # "left" | "right" | "below" | "above"
         self.sheet = None
         self.landscape = False
+        self.back_landscape = False
 
-    def set_content(self, pixmap, sheet, landscape, back=None, back_side=None):
-        """Set the sheet image to show, with its sheet, orientation and optional back side."""
+    def set_content(self, pixmap, sheet, landscape, back=None, back_side=None, back_landscape=None):
+        """Set the sheet image to show, with its sheet, orientation and optional back side (in its own orientation:
+        a landscape page behind a portrait one is shown landscape, not squeezed into the front's shape)."""
         self.pixmap, self.sheet, self.landscape = pixmap, sheet, landscape
         self.back, self.back_side = back, back_side
+        self.back_landscape = landscape if back_landscape is None else back_landscape
         self.update()
+
+    def _size(self, landscape: bool) -> tuple[float, float]:
+        w, h = self.sheet.width, self.sheet.height
+        return (h, w) if landscape else (w, h)
 
     def _rects(self):
         """Rechtecke (vorne, hinten|None) in Vorschaukoordinaten, gemeinsam skaliert."""
         if not self.sheet:
             return None, None
-        w, h = self.sheet.width, self.sheet.height
-        if self.landscape:
-            w, h = h, w
+        w, h = self._size(self.landscape)
         m, gap, lab = 16, 10, 14
         pair = self.back is not None and self.back_side in ("left", "right", "below", "above")
-        nx = 2 if pair and self.back_side in ("left", "right") else 1
-        ny = 2 if pair and self.back_side in ("below", "above") else 1
-        s = min(
-            (self.width() - 2 * m) / max(1.0, w * nx + gap * (nx - 1)),
-            (self.height() - 2 * m - lab) / max(1.0, h * ny + gap * (ny - 1)),
-        )
-        pw, ph = w * s, h * s
-        x0 = (self.width() - (pw * nx + gap * (nx - 1))) / 2
-        y0 = lab + (self.height() - lab - (ph * ny + gap * (ny - 1))) / 2
-        front = QRectF(x0, y0, pw, ph)
-        back = None
-        if pair:
-            bx = x0 + (pw + gap if self.back_side == "right" else -(pw + gap) if self.back_side == "left" else 0)
-            by = y0 + (ph + gap if self.back_side == "below" else -(ph + gap) if self.back_side == "above" else 0)
-            back = QRectF(bx, by, pw, ph)
-        return front, back
+        bw, bh = self._size(self.back_landscape) if pair else (0.0, 0.0)
+        side = pair and self.back_side in ("left", "right")
+        stack = pair and self.back_side in ("below", "above")
+        g = gap if pair else 0  # pixels between the sheets
+        aw, ah = self.width() - 2 * m - (g if side else 0), self.height() - 2 * m - lab - (g if stack else 0)
+        tw = w + bw if side else max(w, bw)  # both sheets together in pt
+        th = h + bh if stack else max(h, bh)
+        s = min(aw / max(1.0, tw), ah / max(1.0, th))
+        ox = (self.width() - tw * s - (g if side else 0)) / 2
+        oy = lab + (self.height() - lab - th * s - (g if stack else 0)) / 2
+        if not pair:
+            return QRectF(ox, oy, w * s, h * s), None
+        if side:  # side by side, centred on each other vertically
+            fx = ox + bw * s + g if self.back_side == "left" else ox
+            bx = ox if self.back_side == "left" else ox + w * s + g
+            fy, by = oy + (th - h) * s / 2, oy + (th - bh) * s / 2
+        else:  # one above the other, centred horizontally
+            fy = oy + bh * s + g if self.back_side == "above" else oy
+            by = oy if self.back_side == "above" else oy + h * s + g
+            fx, bx = ox + (tw - w) * s / 2, ox + (tw - bw) * s / 2
+        return QRectF(fx, fy, w * s, h * s), QRectF(bx, by, bw * s, bh * s)
 
-    def _draw_sheet(self, p, r, pixmap, label):
+    def _draw_sheet(self, p, r, pixmap, label, landscape=None):
         p.fillRect(r.translated(3, 3), QColor(0, 0, 0, 120))
         p.fillRect(r, Qt.GlobalColor.white)
         if pixmap is not None:
             p.drawPixmap(r, pixmap, QRectF(pixmap.rect()))
         # printable area (dashed)
-        LW, LH, (x, y, w, h) = layout._logical(self.sheet, self.landscape)
+        LW, LH, (x, y, w, h) = layout._logical(self.sheet, self.landscape if landscape is None else landscape)
         s = r.width() / LW
         pen = QPen(QColor(theme.ACCENT), 1, Qt.PenStyle.DashLine)
         p.setPen(pen)
@@ -136,7 +146,7 @@ class Preview(QWidget):
         front, back = self._rects()
         self._draw_sheet(p, front, self.pixmap, tr("Vorderseite"))
         if back is not None:
-            self._draw_sheet(p, back, self.back, tr("Rückseite"))
+            self._draw_sheet(p, back, self.back, tr("Rückseite"), self.back_landscape)
 
 
 class SideTab(QPushButton):

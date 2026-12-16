@@ -2,6 +2,30 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.6
+
+- Testsätze: ArgyllCMS erzeugt jetzt die Teststreifen, passend zum gewählten Messgerät, z. B. i1Pro, i1Pro3+ oder ColorMunki. Schnell rund 250 Felder, voll rund 950, Graustufen 50 oder 100. Papier A4, A3, Letter oder eine eigene Rollengröße Breite mal Länge; Inhalt Graukeil, die Verläufe der drei Kanäle und Rot, Grün und Blau, dazu gleichmäßig verteilte Mischfarben, die ArgyllCMS ergänzt. Das Fenster zeigt, wie viele Streifen je Seite herauskommen.
+- Messen: „Streifen messen …" öffnet ein Terminalfenster; ArgyllCMS führt Streifen für Streifen durch und meldet eine falsch gemessene Zeile; danach kommt das Ergebnis von selbst ins Fenster. Für Geräte ohne Streifenmodus gibt es „Feld für Feld". Eine abgebrochene Messung lässt sich fortsetzen.
+- Der Testsatz gehört zur Druckbedingung: Er wird mit ihr gespeichert, also misst jeder denselben Satz; „Neu anlegen" fragt zurück und löscht dann Referenz und Korrektur.
+- Drucken: Der Druckdialog steht beim Testsatz fest auf Originalgröße; über den Plandruck gibt es einen eigenen Eintrag. Behoben: Über den Plandruck hätte der Testsatz die Korrektur abbekommen; das ist jetzt unterbunden.
+- Behoben: Die Duplex-Vorschau im Druckdialog hat die Rückseite immer im Format der Vorderseite gezeichnet; gemischte Formate standen gequetscht. Die Rückseite hat jetzt ihr eigenes Format, Vorder- und Rückseite liegen im selben Maßstab neben- bzw. untereinander, und der bedruckbare Bereich wird je Seite eigens gezeichnet.
+
+## 1.21.5
+
+- Druckbedingungen: Drucker + Material + Farbe oder Graustufen. Je Bedingung legt Passermark eine Datei an, ohne Admin-Rechte. Gesucht wird in dieser Reihenfolge: im Ordner aus der Verwaltung, neues Feld „Kalibrierungen:", z. B. eine Netzfreigabe; im gemeinsamen Druckordner unter kalibrierung; sonst beim Benutzer, mit dem Hinweis „nur für dich gespeichert".
+- „Anpassung" im Druckdialog und im Plan-/Posterfenster: Helligkeit, Kontrast, Temperatur für diesen einen Druck; danach steht alles wieder auf 0.
+- „Für dieses Material speichern" macht daraus die Feinkorrektur der Druckbedingung; sie gilt dann bei jedem Druck auf diesem Material, für alle.
+- Wirkt nur, wo Passermark selbst rastert: Addon-Druckwege und Windows im Rastermodus. Auf den anderen Wegen ist das Feld ausgegraut, und darunter steht der Grund.
+- Addons können ihre Kalibrierung abgeben: mit calibrate bei api.add_route anmelden und in addon.json die Version 1.21.5 verlangen; der Kern übernimmt die gespeicherten Werte beim ersten Druck je Material; eigene Kurve und Einstellungstabelle im Addon entfallen.
+- Bestehende gemeinsame Druckordner laufen weiter; einmal die Einrichtung des gemeinsamen Ordners ausführen, damit der Ordner kalibrierung angelegt wird.
+
+## 1.21.4
+
+- Änderungsprotokoll im Ergebnis-PDF: Jede Bearbeitung durch Passermark wird im PDF vermerkt - Farbregeln, Anschnitt, CMYK, Reparaturen, RGB pflegen, Rastern, CutContour, Ausschießen und alle anderen Werkzeuge, im Programm, auf der Kommandozeile und in Abläufen. Ein Eintrag enthält, was gemacht wurde, wann und mit welcher Version; von den Einstellungen stehen nur die drin, die vom Standard abweichen.
+- Gespeichert im Standard-XMP-Verlauf: Acrobat und andere Programme zeigen ihn auch an, Einträge aus InDesign und anderen Programmen bleiben erhalten. Anzeige unter Eigenschaften im neuen Reiter „Änderungen" und bei inspect.
+- Kein Eintrag, wenn die Datei unverändert bleibt. Verschlüsselte PDFs und PDFs mit kaputtem XMP lässt es in Ruhe; ein Auftrag scheitert nie am Protokoll. Noch nicht drin sind Bearbeitungen direkt im Fenster - Text und Objekte, Seiten drehen oder löschen; sie laufen nicht über Aufträge.
+- Die Seitenleiste lässt sich als eigenes Fenster auslagern: Sie merkt sich ihren Platz über den Neustart; ist der Monitor abgesteckt, kommt sie wieder neben das Hauptfenster. Eigene Symbole fürs Auslagern und Andocken, im Stil der vorhandenen gebaut.
+
 ## 1.21.3
 
 - Sätze für Addon-Druckwege: Ein Druckweg kann sich mit api.add_route für Sätze anmelden; Passermark ruft ihn dann je Satz einmal auf, und in job.parts liegt je Plan das PDF mit Rolle, Lage, Menge und Titel. job.copies nennt die Zahl der Sätze, job.collate, ob satzweise sortiert wird; die Kopien macht das Gerät, wie beim Druckertreiber. Kommt ein Plan in einem Satz doppelt vor, steht die Seite auch doppelt in dessen PDF. Druckwege ohne diese Anmeldung laufen weiterhin je Druckbogen, für sie ändert sich nichts.
@@ -1264,6 +1288,7 @@ Erste Version von Passermark, aufgebaut auf pdfToolkit 1.4.0 (alle Funktionen ü
   - Beschneiden auf Zielformat mit beidseitig gleichem Überstand, Hoch-/Querformat folgt der Seite
 - Eigenständig installierbar neben pdfToolkit (eigene Pfade, Admin-Helfer, Polkit-Regel, Einzelinstanz)
 - Eigenes Icon; alle Texte in Deutsch, Englisch, Ungarisch, Spanisch, Französisch
+
 
 
 

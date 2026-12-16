@@ -99,7 +99,7 @@ Hooks – all optional; returning `None` lets the core go on as usual:
 |---|---|
 | `api.on_rolls(fn)` · `fn(printer) -> [Roll] \| None` | rolls of the printer (plan/poster, *Rollen neu lesen*) |
 | `api.on_plan_defaults(fn)` · `fn(printer, kind) -> dict \| None` | defaults for the plan/poster window (fields of `PlanSettings`, e.g. `{"rotate": "short"}`); only what the user has not saved as his own default |
-| `api.add_route(key, label, send, check=None, sets=False, gray_pdf=False)` | own print route for plan and poster; `sets=True`: one set in one call (from 1.21.3), `gray_pdf=True`: greyscale arrives as grey PDFs (from 1.21.3); unknown options are ignored |
+| `api.add_route(key, label, send, check=None, sets=False, gray_pdf=False, calibrate=False)` | own print route for plan and poster; `sets=True`: one set in one call (from 1.21.3), `gray_pdf=True`: greyscale arrives as grey PDFs (from 1.21.3), `calibrate=True`: the core applies its calibration to `api.raster.render_bands` (from 1.21.5); unknown options are ignored |
 | `api.add_settings(spec)` | settings window (see below) |
 
 `send(job) -> RouteResult` and `check(job) -> [Notice]`; a `Notice` with level `error` stops the print with its
@@ -117,6 +117,13 @@ with `gray_pdf=True`; if that conversion fails, nothing is sent) and `parts`:
   makes the copies. `job.pdf_path`/`roll`/`pieces` are those of the first part.
 
 An add-on that uses these options should set `"requires": "1.21.3"`: older cores do not know them.
+
+From 1.21.5, `calibrate=True`: the core keeps a calibration per print condition (printer + roll media + colour/grey,
+`calib.py`) plus a quick adjustment for one print (brightness, contrast, colour temperature). For a route with
+`calibrate=True` every strip from `api.raster.render_bands` already has it applied, and `job.calibrated` says whether
+anything was changed. The add-on must then not apply curves of its own. Values the add-on kept in its settings
+under `table[<media>]` (`brightness`, `contrast`, `temperature`) are taken over once as the fine correction of that
+print condition. Set `"requires": "1.21.5"`.
 
 Settings description:
 

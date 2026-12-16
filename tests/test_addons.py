@@ -650,6 +650,72 @@ def test_other_source_list_install_update():
     clean()
 
 
+CAL_CODE = """
+from . import helper
+
+def register(api):
+    def send(job):
+        band = next(api.raster.render_bands(job.pdf_path, 0, 36, False, True, 8))
+        helper.SENT.append((job, int(band[0, 0, 0])))
+        return api.RouteResult(True, "ok", 1)
+    api.add_route("cal", "Kalibriert", send, calibrate=True)
+"""
+
+
+def test_plan_route_calibrate():
+    """1.21.5: a route with calibrate=True gets the core's calibration on every strip of api.raster.render_bands
+    (fine correction of the print condition + quick adjustment); the add-on's old table is taken over once."""
+    import io
+
+    from reportlab.pdfgen import canvas
+
+    from pdfdruck import calib
+    from pdfdruck import planprint as pp
+
+    clean()
+    with tempfile.TemporaryDirectory() as d:
+        addons.install_folder(make_addon(d, code=CAL_CODE))
+    via = pp.addon_route("TEST PLOTTER 44")
+    assert via is not None and addons.manager().route_option(via[0], via[1], "calibrate")
+    helper = sys.modules["passermark_addons.test-dev.helper"]
+    helper.SENT.clear()
+    addons.save_settings_of(
+        "test-dev",
+        {"table": {"Plain": {"brightness": 0, "contrast": 0, "temperature": 0}, "Photo": {"brightness": 30}}},
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf = os.path.join(tmp, "p.pdf")
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf, pagesize=(72, 72))
+        c.setFillColorRGB(0.5, 0.5, 0.5)
+        c.rect(0, 0, 72, 72, fill=1, stroke=0)
+        c.showPage()
+        c.save()
+        open(pdf, "wb").write(buf.getvalue())
+        sess = types.SimpleNamespace(cfg={"calibration_dir": tmp})
+        piece = types.SimpleNamespace(across=10.0, along=10.0, rotated=False)
+        run = types.SimpleNamespace(pieces=[(piece, 0, 0)], copies=1)
+        plain = rolls.Roll(914.0, media="Plain")
+        st = pp.PlanSettings(color="color")
+        pp._send_addon(via, [pp._part(pdf, run, plain, "t", {})], "TEST PLOTTER 44", 1, "t", st, None, False, sess)
+        job, v0 = helper.SENT[-1]
+        assert job.calibrated is False and 120 <= v0 <= 136  # nothing set: untouched
+        st = pp.PlanSettings(color="color", adj_brightness=25)
+        pp._send_addon(via, [pp._part(pdf, run, plain, "t", {})], "TEST PLOTTER 44", 1, "t", st, None, False, sess)
+        job, v1 = helper.SENT[-1]
+        assert job.calibrated is True and v1 > v0 + 10  # quick adjustment: lighter
+        assert calib.current() is None  # only within the job
+        photo = rolls.Roll(914.0, media="Photo")
+        st = pp.PlanSettings(color="color")
+        pp._send_addon(via, [pp._part(pdf, run, photo, "t", {})], "TEST PLOTTER 44", 1, "t", st, None, False, sess)
+        _job, v2 = helper.SENT[-1]
+        assert v2 > v0 + 10  # the add-on's table for "Photo" became the fine correction
+        cond = pp.print_condition("TEST PLOTTER 44", photo, st)
+        assert calib.load(cond, sess.cfg)["fine"]["brightness"] == 30
+        assert pp.adjust_possible(sess, "TEST PLOTTER 44", None) == (True, "")
+    clean()
+
+
 TESTS = [
     test_manifest,
     test_install_folder_and_precedence,
@@ -661,6 +727,7 @@ TESTS = [
     test_api_texts_and_log,
     test_plan_route_handoff,
     test_plan_route_sets_and_grey_pdf,
+    test_plan_route_calibrate,
     test_config_check,
     test_build_tool,
     test_delivery_zip_and_complete_removal,

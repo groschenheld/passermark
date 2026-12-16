@@ -327,6 +327,23 @@ class MainColourMixin:
             if self.color_dock.isVisible() and self.color_panel.facts is not None:
                 self.color_panel.start()
 
+    def calib_dialog(self, printer: str = "", media: str = "", gray: bool = False, modal: bool = False):
+        """Farbe → Kalibrieren …: calibration of a print condition (gui/calibdialog.py). From the menu as its own
+        window (the chart is printed from other windows meanwhile); from a print dialog (``modal``) it waits."""
+        from PySide6.QtCore import Qt
+
+        from .calibdialog import CalibDialog
+
+        dlg = CalibDialog(self, self.session, printer, media, gray, modal=modal)
+        if modal:
+            dlg.exec()
+            return dlg
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        dlg.setModal(False)
+        self._calib_window = dlg
+        dlg.show()
+        return dlg
+
     def materials_dialog(self, select: str = "", measure: bool = False):
         """Open "Papiere und Messungen"."""
         from .materialsdialog import MaterialsDialog
