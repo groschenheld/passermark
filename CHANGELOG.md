@@ -9,6 +9,8 @@
 - The test chart belongs to the print condition: it is saved with it, so everyone measures the same chart; "new create" asks and then deletes reference and correction.
 - Printing: the print dialog stands on original size for the test chart; over plan print there is an own entry. Fixed: over plan print the chart would have got the correction; that is now prevented.
 - Fixed: the duplex preview in the print dialog always drew the back in the format of the front; mixed formats stood squeezed. The back now has its own format, front and back lie side by side or below each other in the same scale, and the printable area is drawn for each page on its own.
+- Print method per printer under Windows: in the print dialog a new line "Print method" stands under the printer; to choose: default from the settings, automatic raster, raster with JPEG, PostScript, vector. Every printer remembers its own method; for all others the default from the settings keeps applying. A printer with direct print shows the line greyed out, because the PDF then goes to the device without a driver. The choice counts everywhere where Passermark prints over the Windows driver, also in plan and poster printing.
+- Warning for large jobs: if more than about 1.5 GB of raster data would go to the driver, Passermark asks before sending; then you can send with PostScript (remembered for this printer), raster anyway or abort.
 
 ## 1.21.5
 
@@ -1295,7 +1297,6 @@ First version of Passermark, built on pdfToolkit 1.4.0 (all features adopted).
     page
 - Independently installable alongside pdfToolkit (own paths, admin helper, polkit rule, single instance)
 - Own icon; all texts in German, English, Hungarian, Spanish, French
-
 
 
 

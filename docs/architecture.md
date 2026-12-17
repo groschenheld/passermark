@@ -392,6 +392,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/gui/pressdialog.py` | Farbe → Für Druckerei ausgeben … – assistant in four steps |
 | `pdfdruck/gui/printbuild.py` | Print dialog |
 | `pdfdruck/gui/printdevice.py` | Print dialog |
+| `pdfdruck/gui/printdiag.py` | Print dialog: where the time goes (1.21.6) – ``druck-vorschau.log`` in the log folder, part of bug reports. |
 | `pdfdruck/gui/printdialog.py` | Own print dialog (Acrobat layout): settings on the left, live preview on the right. |
 | `pdfdruck/gui/printpreview.py` | Print dialog |
 | `pdfdruck/gui/printwidgets.py` | Widgets of the print dialog |

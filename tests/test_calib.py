@@ -125,9 +125,9 @@ def test_where_it_works_and_the_job_value():
 
     old = printers_win.print_settings
     try:
-        printers_win.print_settings = lambda: ("raster", 0)
+        printers_win.print_settings = lambda *_a: ("raster", 0)
         assert printjob.adjust_possible(sess, "P", _Caps("win")) == (True, "")
-        printers_win.print_settings = lambda: ("postscript", 0)
+        printers_win.print_settings = lambda *_a: ("postscript", 0)
         assert printjob.adjust_possible(sess, "P", _Caps("win"))[0] is False
     finally:
         printers_win.print_settings = old

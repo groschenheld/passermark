@@ -28,6 +28,12 @@ from .common import render_pixmap
 log = logging.getLogger(__name__)
 
 
+def _nothing():
+    import contextlib
+
+    return contextlib.nullcontext()
+
+
 class PrintPreviewMixin:
     """Sheet preview of PrintDialog."""
 
@@ -43,13 +49,15 @@ class PrintPreviewMixin:
             self.preview.set_content(None, None, False)
             return
         try:
-            self.plans = self._make_plans(pages)
+            with self.diag.step("boegen", seiten=len(pages)):
+                self.plans = self._make_plans(pages)
         except ValueError as e:
             self.lbl_warn.setText(str(e))
             self.plans = []
         self.sheet_index = min(self.sheet_index, max(0, len(self.plans) - 1))
         try:
-            self._render_sheet()
+            with self.diag.step("anzeige"):
+                self._render_sheet()
         except Exception as e:  # noqa: BLE001 – the preview must never take the program down with it
             self.lbl_warn.setText(tr("Vorschau nicht möglich: {0}").format(e))
 
@@ -243,12 +251,17 @@ class PrintPreviewMixin:
     def _pv_send(self, job):
         req, dpr, show, local, failed = job
         svc = self._pv_service()
+        diag = getattr(self, "diag", None)
         if svc is None:
+            if diag is not None:
+                diag.local += 1
             try:
-                show(local())
+                with diag.step("vorschau-im-programm") if diag is not None else _nothing():
+                    show(local())
             except Exception as e:  # noqa: BLE001 – the preview must never take the program down with it
                 failed(str(e))
             return
+        t0 = diag.clock() if diag is not None else 0.0
         path, flat = self._pv_source()
         args = {k: v for k, v in req.items() if k != "proof"}
         args.update(path=path, flatten=flat, proof_args=self._pv_proof() if req.get("proof", True) else None)
@@ -267,7 +280,10 @@ class PrintPreviewMixin:
                     else:
                         failed(str(err))
                 else:
-                    show([self._to_pixmap(w, h, data, dpr) for (w, h, data) in res])
+                    if diag is not None:
+                        diag.answer(diag.clock() - t0)
+                    with diag.step("vorschau-zeigen") if diag is not None else _nothing():
+                        show([self._to_pixmap(w, h, data, dpr) for (w, h, data) in res])
             except Exception as e:  # noqa: BLE001 – shown to the user
                 failed(str(e))
             if nxt is not None:

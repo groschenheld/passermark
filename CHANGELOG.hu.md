@@ -12,6 +12,8 @@
 - A teszttábla a nyomtatási feltételhez tartozik: azzal együtt tárolódik, tehát mindenki ugyanazt a táblát méri; „új létrehozása” visszakérdez, majd törli a referenciát és a korrekciót.
 - Nyomtatás: a nyomtatási párbeszéd a teszttáblánál rögzítetten eredeti méretre áll; a tervnyomtatáson át külön bejegyzés van. Javítva: a tervnyomtatáson át a tábla megkapta volna a korrekciót; ez most már meg van akadályozva.
 - Javítva: a nyomtatási párbeszéd duplex-előnézete mindig a előlap formátumában rajzolta a hátlapot; a vegyes formátumok összenyomva álltak. A hátlap most saját formátumot kap, elő- és hátlap ugyanazon a mértéken egymás mellett vagy egymás alatt áll, és a nyomtatható terület laponként külön rajzolódik.
+- Nyomtatási módszer nyomtatónként Windows alatt: a nyomtatási párbeszédben a nyomtató alatt áll az új „Nyomtatási módszer" sor; választható: a beállítások értéke, automatikus raszter, raszter JPEG-gel, PostScript, vektoros. Minden nyomtató megjegyzi a saját módszerét; a többihez továbbra is a Fájl → Beállítások értéke érvényes. Közvetlen nyomtatású nyomtató esetén a sor szürkített, mert a PDF ilyenkor illesztő nélkül megy az eszközhöz. A választás mindenhol érvényes, ahol a Passermark a Windows-illesztőn át nyomtat, a terv- és plakát nyomtatásban is.
+- Figyelmeztetés nagy munkáknál: ha több mint kb. 1,5 GB raszteradat menne az illesztőhöz, a Passermark küldés előtt visszakérdez; ekkor PostScripttel küldhető (az adott nyomtatóhoz megjegyezve), raszterezés mégis, vagy megszakítás.
 
 ## 1.21.5
 
@@ -856,7 +858,6 @@
   Code 128 saját olvasóval, ellenőrző összeggel
 - Javítva: a változó adatok az elosztás kiválasztása nélkül „rekordonként a teljes dokumentum másolatát”
   használták a „minden lapon a következő rekord” helyett
-
 
 
 

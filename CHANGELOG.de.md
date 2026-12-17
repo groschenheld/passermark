@@ -9,6 +9,8 @@
 - Der Testsatz gehört zur Druckbedingung: Er wird mit ihr gespeichert, also misst jeder denselben Satz; „Neu anlegen" fragt zurück und löscht dann Referenz und Korrektur.
 - Drucken: Der Druckdialog steht beim Testsatz fest auf Originalgröße; über den Plandruck gibt es einen eigenen Eintrag. Behoben: Über den Plandruck hätte der Testsatz die Korrektur abbekommen; das ist jetzt unterbunden.
 - Behoben: Die Duplex-Vorschau im Druckdialog hat die Rückseite immer im Format der Vorderseite gezeichnet; gemischte Formate standen gequetscht. Die Rückseite hat jetzt ihr eigenes Format, Vorder- und Rückseite liegen im selben Maßstab neben- bzw. untereinander, und der bedruckbare Bereich wird je Seite eigens gezeichnet.
+- Druckmethode je Drucker unter Windows: Im Druckdialog steht unter dem Drucker die neue Zeile „Druckmethode:"; zur Wahl stehen Vorgabe aus den Einstellungen, Automatisch Raster, Raster mit JPEG, PostScript und Vektor. Jeder Drucker merkt sich seine Methode; für alle anderen gilt weiter die Vorgabe aus Datei → Einstellungen. Hat ein Drucker Direktdruck, ist die Zeile ausgegraut, weil das PDF dann ohne Treiber ans Gerät geht. Die Wahl gilt überall, wo Passermark über den Windows-Treiber druckt, auch im Plan- und Posterdruck.
+- Warnung bei großen Aufträgen: Würden mehr als rund 1,5 GB Rasterdaten an den Treiber gehen, fragt Passermark vor dem Senden nach; dann kannst du mit PostScript senden (für diesen Drucker gemerkt), trotzdem rastern oder abbrechen.
 
 ## 1.21.5
 
@@ -1288,7 +1290,6 @@ Erste Version von Passermark, aufgebaut auf pdfToolkit 1.4.0 (alle Funktionen ü
   - Beschneiden auf Zielformat mit beidseitig gleichem Überstand, Hoch-/Querformat folgt der Seite
 - Eigenständig installierbar neben pdfToolkit (eigene Pfade, Admin-Helfer, Polkit-Regel, Einzelinstanz)
 - Eigenes Icon; alle Texte in Deutsch, Englisch, Ungarisch, Spanisch, Französisch
-
 
 
 

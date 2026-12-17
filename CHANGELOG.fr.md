@@ -12,6 +12,8 @@
 - Le bache de test appartient à la condition d'impression : il est enregistré avec elle, ainsi tout le monde mesure le même bache ; « recréer » demande confirmation puis supprime référence et correction.
 - Impression : le dialogue d'impression reste pour le bache de test en taille originale ; par l'impression de plan il existe une entrée propre. Corrigé : par l'impression de plan, le bache aurait reçu la correction ; c'est désormais empêché.
 - Corrigé : l'aperçu recto verso du dialogue d'impression dessinait toujours le verso au format du recto ; les formats mêlés restaient écrasés. Le verso a désormais son propre format, recto et verso se tiennent côte à côte ou l'un sous l'autre à la même échelle, et la zone imprimable est dessinée pour chaque page séparément.
+- Méthode d'impression par imprimante sous Windows : dans le dialogue d'impression, sous l'imprimante, la nouvelle ligne « Méthode d'impression » ; au choix : valeur des paramètres, raster automatique, raster avec JPEG, PostScript, vectoriel. Chaque imprimante retient sa méthode ; pour toutes les autres, la valeur de Fichier → Paramètres continue de s'appliquer. Une imprimante en impression directe montre la ligne en gris, car le PDF va alors à l'appareil sans pilote. Le choix vaut partout où Passermark imprime via le pilote Windows, aussi dans l'impression de plan et d'affiche.
+- Avertissement pour les gros travaux : si plus d'environ 1,5 Go de données raster iraient au pilote, Passermark demande avant l'envoi ; on peut alors envoyer en PostScript (retenu pour cette imprimante), rastériser quand même ou annuler.
 
 ## 1.21.5
 
@@ -874,7 +876,6 @@
   avec son propre lecteur avec somme de contrôle
 - Corrigé : les données variables prenaient « une copie du document entier par enregistrement » sans choisir
   la distribution au lieu de « l'enregistrement suivant sur chaque page »
-
 
 
 

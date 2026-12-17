@@ -155,6 +155,12 @@ hairlines and a page picture come from the analysis process (`planprint.item_inf
 window never waits for a CAD plan; the preview of the print pages is drawn from these pictures (no rendering).
 On Windows `printers_win._open_dc` checks the paper the driver really took: turned → the page is turned, too small
 → error instead of a cut-off plan; `druck-windows.log` records page, paper and the DEVMODE fields.
+The way to the Windows driver (raster, raster + JPEG, PostScript, vector) is chosen per printer in the print
+dialog (*Druckmethode*, setting `win_print_modes`; default File → Settings). Before a raster job of more than about
+1.5 GB (`printers_win.raster_estimate`) the print dialog warns and offers PostScript for this printer.
+The print dialog times itself (`gui/printdiag.py`, 1.21.6): blocks of the window, slow steps (sheets, preview in
+the program or from the render process, sending) go into `druck-vorschau.log`, which bug reports include; the preview is
+rendered again only when a setting or its size changed (`_timed_preview`).
 
 1.20.3 – plan and poster printing itself is as in 1.20.2 (the attempts at roll and driver hand-over for the
 ColorWave/Epson were taken back). The plan check gained speed in general: parts a profile switches off entirely

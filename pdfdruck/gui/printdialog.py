@@ -107,7 +107,11 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
         self.plans1 = None  # step 1: plans on the chosen paper (with step 2)
         self.plans2 = None  # step 2: plans on the target size (for preview/output)
         self.sheet_index = 0
-        self._preview_timer = QTimer(self, singleShot=True, interval=150, timeout=self._update_preview)
+        self._preview_timer = QTimer(self, singleShot=True, interval=150, timeout=self._timed_preview)
+        self._pv_dirty, self._pv_size = True, None  # settings changed / size the preview was made for
+        from .printdiag import PrintDiag, doc_info
+
+        self.diag = PrintDiag(self, doc_info(src_path or path, len(doc)))
 
         root = self._root = QHBoxLayout(self)
         left = QVBoxLayout()
@@ -190,6 +194,45 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
         if getattr(parent, "_calib_chart", False):  # test chart: original size, the instrument needs its patch size
             self.rb_actual.setChecked(True)
             self._sync_enabled()
+
+    def _raster_ok(self, name: str) -> bool:
+        """Windows, raster method: warn before a job of GBs goes to the driver (it can hang for a long time and the
+        printer may give up) – offer PostScript for this printer. -> go on?"""
+        if getattr(self.caps, "backend", "") != "win":
+            return True
+        from .. import printers_win, printroute
+
+        if printroute.route_for(self.s.cfg, name).direct:
+            return True
+        mode, dpi = printers_win.print_settings(name)
+        try:
+            sheet = self._sheet()
+        except Exception:  # noqa: BLE001 – no sheet known: no estimate
+            return True
+        n = len(getattr(self, "plans", None) or [])
+        est = printers_win.raster_estimate([(sheet.width, sheet.height)] * n, mode, dpi)
+        if est < printers_win.RASTER_WARN_BYTES:
+            return True
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(tr("Großer Auftrag"))
+        box.setText(
+            tr(
+                "Rund {0} GB Rasterdaten für {1} Seiten gehen an den Treiber. Das kann Passermark und den Treiber "
+                "sehr lange beschäftigen, der Drucker kann den Empfang abbrechen.\n\nViel schneller: Druckmethode "
+                "„PostScript“ für diesen Drucker (nur bei PostScript-Treibern) oder Direktdruck („Druckweg …“)."
+            ).format(f"{est / 1e9:.1f}", n)
+        )
+        b_ps = box.addButton(tr("Mit PostScript senden"), QMessageBox.ButtonRole.AcceptRole)
+        b_go = box.addButton(tr("Trotzdem rastern"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        if box.clickedButton() is b_ps:
+            printers_win.set_printer_mode(name, "postscript")  # remembered for this printer (Druckmethode)
+            self._route_changed()
+            self._update_adjust()
+            return True
+        return box.clickedButton() is b_go
 
     def _fill_sr2_formats(self):
         """List of target sizes for step 2: the sizes of the chosen device + custom measures."""
@@ -793,6 +836,7 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
         return layout.spread_settings(s)
 
     def done(self, r):
+        self.diag.close()
         self._pv_closed = True
         self._pv_next = {}
         if self._pv_used:
@@ -873,9 +917,11 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
     def _changed(self, *_):
         self._sync_enabled()
         if self.doc is not None and hasattr(self, "chk_docbleed"):
-            self._bleed_info()
+            with self.diag.step("anschnitt"):
+                self._bleed_info()
         if not self.caps:
             return
+        self._pv_dirty = True
         # remember the session (RAM only)
         self.s.layout = self._settings()
         self.s.copies = self.spn_copies.value()
@@ -894,7 +940,23 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        self._preview_timer.start()  # renders again only if the preview's size really changed (_timed_preview)
+
+    def _preview_soon(self):
+        """Settings changed: new preview shortly (several changes in a row: one preview)."""
+        self._pv_dirty = True
         self._preview_timer.start()
+
+    def _timed_preview(self):
+        """The preview timer: nothing to do if nothing changed and the preview kept its size (resizing the
+        window, layout moving) – a large sheet is not rendered again for nothing."""
+        size = (self.preview.width(), self.preview.height())
+        if not self._pv_dirty and size == self._pv_size:
+            self.diag.skipped += 1
+            return
+        self._pv_dirty, self._pv_size = False, size
+        self.diag.updates += 1
+        self._update_preview()
 
     # ================================================================== #
     # printing
@@ -992,6 +1054,8 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
             from .. import printers as _printers
 
             values = dict(values, **{_printers.COLOR_OFF_KEY: "1"})
+        if not self._raster_ok(name):
+            return
         box = getattr(self, "adjust", None)
         from .. import calib
 
@@ -1003,20 +1067,32 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
             )
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         pump = _print_pump()
+        from .printdiag import write as diag_write
+
+        diag_write(
+            {
+                "event": "senden-start",
+                "backend": getattr(self.caps, "backend", ""),
+                "boegen": len(self.plans),
+                **self.diag.info,
+            }
+        )
+        t_send = self.diag.clock()
         try:
-            jid = printjob.submit_document(
-                self.doc,
-                os.path.basename(self.path or "Dokument"),
-                self.s,
-                name,
-                pages,
-                self._settings(),
-                self.spn_copies.value(),
-                self.chk_collate.isChecked(),
-                self.chk_reverse.isChecked(),
-                values=values,
-                file=self.path if self.path and os.path.isfile(self.path) else None,
-            )
+            with self.diag.step("senden"):
+                jid = printjob.submit_document(
+                    self.doc,
+                    os.path.basename(self.path or "Dokument"),
+                    self.s,
+                    name,
+                    pages,
+                    self._settings(),
+                    self.spn_copies.value(),
+                    self.chk_collate.isChecked(),
+                    self.chk_reverse.isChecked(),
+                    values=values,
+                    file=self.path if self.path and os.path.isfile(self.path) else None,
+                )
         except Exception as e:  # noqa: BLE001 – shown to the user
             pump.close()
             QApplication.restoreOverrideCursor()
@@ -1024,5 +1100,6 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
             return
         pump.close()
         QApplication.restoreOverrideCursor()
+        diag_write({"event": "senden-ende", "s": round(self.diag.clock() - t_send, 1), **self.diag.info})
         self.parent().statusBar().showMessage(tr("Auftrag {0} an {1} gesendet.").format(jid, name), 8000)
         self.accept()

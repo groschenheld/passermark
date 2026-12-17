@@ -12,6 +12,8 @@
 - El tablero de prueba pertenece a la condición de impresión: se guarda con ella, así todos miden el mismo tablero; «crear de nuevo» pide confirmación y borra entonces referencia y corrección.
 - Impresión: el diálogo de impresión queda para el tablero de prueba en tamaño original; por la impresión de plan hay una entrada propia. Corregido: por la impresión de plan el tablero habría recibido la corrección; ahora está impedido.
 - Corregido: la vista previa dúplex del diálogo de impresión dibujaba siempre el reverso en el formato del anverso; los formatos mezclados quedaban apretados. El reverso tiene ahora su propio formato, anverso y reverso aparecen a la misma escala uno junto a otro o uno debajo del otro, y la zona imprimible se dibuja para cada página por separado.
+- Método de impresión por impresora en Windows: en el diálogo de impresión, debajo de la impresora, está la nueva línea «Método de impresión»; a elegir: valor de la configuración, ráster automático, ráster con JPEG, PostScript, vectorial. Cada impresora recuerda su método; para todas las demás sigue valiendo el valor de Archivo → Ajustes. Una impresora con impresión directa muestra la línea en gris, porque el PDF va entonces al dispositivo sin controlador. La elección rige en todo lugar donde Passermark imprime por el controlador de Windows, también en la impresión de plan y póster.
+- Aviso ante trabajos grandes: si al controlador irían más de unos 1,5 GB de datos ráster, Passermark pregunta antes de enviar; entonces se puede enviar con PostScript (recordado para esa impresora), rasterizar de todos modos o cancelar.
 
 ## 1.21.5
 
@@ -869,7 +871,6 @@
   con su propio lector con suma de control
 - Corregido: los datos variables usaban «una copia del documento entero por registro» sin elegir la
   distribución en lugar de «el siguiente registro en cada página»
-
 
 
 

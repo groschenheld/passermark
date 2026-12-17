@@ -337,12 +337,12 @@ def adjust_possible(session, printer: str, caps) -> tuple[bool, str]:
     if caps.backend == "win":
         from .printers_win import print_settings
 
-        mode = print_settings()[0]
+        mode = print_settings(printer)[0]
         if mode in ("auto", "raster", "raster_jpeg"):
             return True, ""
         return False, tr(
             "Windows-Druckmethode „{0}“: Passermark rastert nicht selbst – Anpassung nur mit der Methode Raster "
-            "(Datei → Einstellungen)."
+            "(Druckmethode im Druckdialog)."
         ).format(mode)
     return False, tr(
         "Das PDF geht unverändert an den Treiber – eine Kurve lässt sich hier nicht anbringen (kommt mit dem "
