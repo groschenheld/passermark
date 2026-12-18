@@ -357,6 +357,17 @@ def test_curves_in_the_job_and_badge():
         assert pp.adjustment(sess, "P", roll, pp.PlanSettings(color="color", calib_chart=True)) == ""  # chart: raw
 
 
+def test_adjust_box_keeps_its_width():
+    """1.21.6 (video of 17.12.): the "Anpassung" box had two QHBoxLayout rows – the print dialog flips such rows and
+    its forms by width (common.restack), the two swung against each other: the window drew itself over and over
+    (ghost copies of the colour section) and the preview was rendered again and again. Grids and a label that does
+    not set the width keep the box at one width."""
+    with open(os.path.join(os.path.dirname(__file__), "..", "pdfdruck", "gui", "adjustbox.py"), encoding="utf-8") as f:
+        src = f.read().split("class AdjustBox", 1)[1]
+    assert "QHBoxLayout(" not in src and "QGridLayout(" in src
+    assert "QSizePolicy.Policy.Ignored" in src and "store_text" in src and "setToolTip(calib.store_text" in src
+
+
 def test_dialog_builds():
     """The calibration window and the quick adjustment build with the Qt stand-in (no device, no printers)."""
     import subprocess
@@ -404,6 +415,7 @@ TESTS = [
     test_admin_folder_is_checked,
     test_strip_chart_measure_compare_correct,
     test_curves_in_the_job_and_badge,
+    test_adjust_box_keeps_its_width,
     test_dialog_builds,
 ]
 

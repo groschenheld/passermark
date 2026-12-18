@@ -13,7 +13,7 @@ new fine correction. Only active where Passermark makes the pixels itself – ot
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget
 
 from .. import calib
 from ..l10n import tr
@@ -39,27 +39,34 @@ class AdjustBox(QWidget):
         self.possible = False
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
-        row = QHBoxLayout()
+        # grids, not rows: the print dialog lays rows (QHBoxLayout) and forms out anew by width (common.restack) –
+        # this box keeps one width, otherwise both swing back and forth (window flickering, preview rendered again
+        # and again; 1.21.6)
+        g1 = QGridLayout()
+        g1.setContentsMargins(0, 0, 0, 0)
         self.spins = {}
-        for key, text, tip in (
-            ("brightness", tr("Helligkeit"), tr("+ heller, − dunkler (Papierweiß und Vollschwarz bleiben)")),
-            ("contrast", tr("Kontrast"), tr("+ steiler, − flacher")),
+        for col, (key, text, tip) in enumerate(
             (
-                "temperature",
-                tr("Temperatur"),
-                tr("+ wärmer (mehr Rot), − kälter (mehr Blau); bei Graustufen ohne Wirkung"),
-            ),
+                ("brightness", tr("Helligkeit"), tr("+ heller, − dunkler (Papierweiß und Vollschwarz bleiben)")),
+                ("contrast", tr("Kontrast"), tr("+ steiler, − flacher")),
+                (
+                    "temperature",
+                    tr("Temperatur"),
+                    tr("+ wärmer (mehr Rot), − kälter (mehr Blau); bei Graustufen ohne Wirkung"),
+                ),
+            )
         ):
             sp = QSpinBox()
             sp.setRange(-calib.LIMIT, calib.LIMIT)
             sp.setPrefix(text + " ")
             sp.setToolTip(tip)
             sp.valueChanged.connect(lambda _v: self._changed())
-            row.addWidget(sp)
+            g1.addWidget(sp, 0, col)
+            g1.setColumnStretch(col, 1)
             self.spins[key] = sp
-        row.addStretch(1)
-        v.addLayout(row)
-        row2 = QHBoxLayout()
+        v.addLayout(g1)
+        g2 = QGridLayout()
+        g2.setContentsMargins(0, 0, 0, 0)
         self.btn_save = QPushButton(tr("Für dieses Material speichern"))
         self.btn_save.setToolTip(
             tr(
@@ -68,18 +75,22 @@ class AdjustBox(QWidget):
             )
         )
         self.btn_save.clicked.connect(self._save)
-        row2.addWidget(self.btn_save)
+        g2.addWidget(self.btn_save, 0, 0)
         self.btn_reset = QPushButton(tr("Feinkorrektur löschen"))
         self.btn_reset.clicked.connect(self._clear)
-        row2.addWidget(self.btn_reset)
+        g2.addWidget(self.btn_reset, 0, 1)
         self.btn_calib = QPushButton(tr("Kalibrieren …"))
         self.btn_calib.setToolTip(tr("Testsatz drucken und messen – für diese Druckbedingung (Farbe → Kalibrieren …)"))
         self.btn_calib.clicked.connect(self._calibrate)
-        row2.addWidget(self.btn_calib)
-        row2.addStretch(1)
-        v.addLayout(row2)
+        g2.addWidget(self.btn_calib, 1, 0)
+        g2.setColumnStretch(0, 1)
+        g2.setColumnStretch(1, 1)
+        v.addLayout(g2)
         self.lbl = QLabel()
         self.lbl.setWordWrap(True)
+        # the text never sets the width (long folder paths): it wraps to whatever the box has
+        self.lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.lbl.setMinimumWidth(1)
         v.addWidget(self.lbl)
         self.set_context(None, False, "")
 
@@ -136,7 +147,7 @@ class AdjustBox(QWidget):
                 lines.append(calibchart.badge(calib.load(self.cond, self.cfg)))
             except Exception:  # noqa: BLE001 – unreadable: no badge
                 pass
-            lines.append(calib.store_text(self.cfg))
+            self.lbl.setToolTip(calib.store_text(self.cfg))  # where it is kept: the path only as tooltip
         elif self.possible:
             lines.append(tr("Rolle bzw. Material wählen, um eine Feinkorrektur zu speichern."))
         self.lbl.setText("\n".join(lines))
