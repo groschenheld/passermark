@@ -337,6 +337,74 @@ def save_fine(c: Condition, fine: dict, cfg=None) -> dict:
     return save(c, e, cfg, expect_rev=e["rev"])
 
 
+def driver_media(caps) -> list[tuple[str, str]]:
+    """The media types of the driver as (value for the condition, text) – what the print dialog goes by
+    (printjob.media_text)."""
+    key = (getattr(caps, "roles", None) or {}).get("mediatype")
+    opt = (getattr(caps, "options", None) or {}).get(key) if key else None
+    out = []
+    for c in getattr(opt, "choices", None) or []:
+        t = str(c.text or c.value)
+        if t and t not in (v for v, _x in out):
+            out.append((t, t))
+    return out
+
+
+def _tray_text(t) -> str:
+    size = ""
+    if t.size_mm:
+        w, h = (round(float(x)) for x in t.size_mm[:2])
+        size = f"{w} × {h} mm"
+    parts = [p for p in (size or t.size_name, f"{t.weight} g" if t.weight else "", t.media_name or t.media_type) if p]
+    head = t.name or t.source
+    empty = " (" + tr("leer") + ")" if t.empty else ""
+    return f"{head}: " + " · ".join(parts or ["?"]) + empty
+
+
+def loaded_media(session, printer: str) -> dict:
+    """What the device has loaded (Farbe → Kalibrieren …) – asks it over the network, so call it off the window's
+    thread. -> {"rolls": [(media, text)], "trays": [text], "origin": str, "note": str}
+
+    * rolls: add-on, IPP, SNMP or entered by hand (rolls.for_printer) – plan/poster printing goes by the roll's media;
+    * trays: sheets per tray as the device reports them (IPP media-col-ready – also Fiery, PRISMAsync and other RIPs
+      that answer IPP), for information: the print dialog goes by the driver's media type."""
+    from . import ipp, rolls
+
+    import types
+
+    out = {"rolls": [], "trays": [], "origin": "", "note": ""}
+    if not printer:
+        return out
+    # no driver queries from this thread (the window asks the driver itself): only the admin settings for the address
+    ses = types.SimpleNamespace(cfg=getattr(session, "cfg", None) or {}, caps_for=lambda _p: None)
+    try:
+        st = rolls.for_printer(ses, printer, live=True, force=True)
+    except Exception as e:  # noqa: BLE001 – a device that does not answer never stops the dialog
+        out["note"] = str(e)
+        return out
+    out["origin"] = st.origin
+    for r in st.rolls:
+        if r.media and r.media not in (v for v, _t in out["rolls"]):
+            out["rolls"].append((r.media, r.label() + (" (" + tr("leer") + ")" if r.empty else "")))
+    if st.rolls or st.origin == "addon":
+        return out
+    host = st.host or rolls.host_for(ses, printer)
+    if not host:
+        out["note"] = st.error or tr("Keine Geräteadresse")
+        return out
+    try:
+        ds = ipp.query(host, timeout=3.0)
+    except Exception as e:  # noqa: BLE001 – see above
+        out["note"] = str(e)
+        return out
+    if ds.error:
+        out["note"] = ds.error
+    out["trays"] = [_tray_text(t) for _src, t in sorted(ds.trays.items()) if not t.roll]
+    if not out["trays"] and not out["note"]:
+        out["note"] = tr("Das Gerät meldet keine Ladenbelegung (media-col-ready).")
+    return out
+
+
 def chart_pdf(c: Condition, cfg=None) -> str:
     """Where the condition's test chart (PDF) is kept – next to its entry, for everyone who measures it."""
     return os.path.join(store(cfg)[0], c.key() + ".testsatz.pdf")

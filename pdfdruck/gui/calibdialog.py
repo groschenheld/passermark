@@ -90,6 +90,7 @@ class CalibDialog(QDialog):
         outer.addWidget(bb)
         self._condition_changed()
         self._place(opener or win)
+        self._read_loaded()
 
     def _place(self, near):
         """780 × 760, at most what the screen of ``near`` offers, centred over it and fully on that screen."""
@@ -134,7 +135,22 @@ class CalibDialog(QDialog):
             tr("Material bzw. Medientyp, wie es das Gerät oder der Treiber nennt – dieselbe Angabe wie beim Drucken.")
         )
         self.cmb_media.setEditText(media)
-        f.addRow(tr("Material:"), self.cmb_media)
+        mrow = QHBoxLayout()
+        mrow.addWidget(self.cmb_media, 1)
+        self.btn_loaded = QPushButton(tr("Vom Gerät lesen"))
+        self.btn_loaded.setToolTip(
+            tr(
+                "Fragt ab, was eingelegt ist: Rollen über das Add-on bzw. IPP/SNMP, Fächer über IPP (auch Fiery, PRISMAsync)."
+            )
+        )
+        self.btn_loaded.clicked.connect(self._read_loaded)
+        mrow.addWidget(self.btn_loaded)
+        f.addRow(tr("Material:"), mrow)
+        self.lbl_loaded = QLabel()
+        self.lbl_loaded.setWordWrap(True)
+        f.addRow("", self.lbl_loaded)
+        self._media_wanted = media  # given by the print/plan window: stays chosen while the list fills
+        self._loaded_job = None  # device query running (thread)
         self.cmb_mode = QComboBox()
         self.cmb_mode.addItem(tr("Farbe"), "color")
         self.cmb_mode.addItem(tr("Graustufen"), "gray")
@@ -154,8 +170,8 @@ class CalibDialog(QDialog):
         self.lbl_where = QLabel()
         self.lbl_where.setWordWrap(True)
         f.addRow("", self.lbl_where)
-        for w in (self.cmb_printer, self.cmb_mode):
-            w.currentIndexChanged.connect(lambda _i: self._condition_changed())
+        self.cmb_mode.currentIndexChanged.connect(lambda _i: self._condition_changed())
+        self.cmb_printer.currentIndexChanged.connect(lambda _i: self._printer_changed())
         self.cmb_media.editTextChanged.connect(lambda _t: self._condition_changed())
         self.spn_days.valueChanged.connect(self._save_days)
         v.addWidget(g)
@@ -236,6 +252,16 @@ class CalibDialog(QDialog):
     def _build_measure(self, v):
         g = QGroupBox(tr("3 · Messen"))
         lay = QVBoxLayout(g)
+        arow = QHBoxLayout()
+        self.lbl_argyll = QLabel()
+        self.lbl_argyll.setWordWrap(True)
+        arow.addWidget(self.lbl_argyll, 1)
+        b = QPushButton(tr("ArgyllCMS-Ordner …"))
+        b.setToolTip(tr("Wo ArgyllCMS liegt (der Ordner mit chartread, targen … oder sein Ordner „bin“)."))
+        b.clicked.connect(self._choose_argyll)
+        arow.addWidget(b)
+        lay.addLayout(arow)
+        self._show_argyll()
         row = QHBoxLayout()
         self.spn_port = QSpinBox()
         self.spn_port.setRange(1, 20)
@@ -302,10 +328,103 @@ class CalibDialog(QDialog):
     def cond(self):
         """The print condition chosen above."""
         return calib.condition(
-            self.cmb_printer.currentData() or self.cmb_printer.currentText(),
-            self.cmb_media.currentText(),
+            self.printer(),
+            self.media(),
             self.cmb_mode.currentData() == "gray",
         )
+
+    def printer(self) -> str:
+        """The printer chosen above."""
+        return self.cmb_printer.currentData() or self.cmb_printer.currentText()
+
+    def media(self) -> str:
+        """The material: the value of a chosen entry (a roll's media, the driver's media type) or the text typed."""
+        t = self.cmb_media.currentText()
+        i = self.cmb_media.findText(t)
+        if i >= 0 and self.cmb_media.itemData(i):
+            return str(self.cmb_media.itemData(i))
+        return t.strip()
+
+    # ------------------------------------------------------------------ #
+    # what is loaded
+    # ------------------------------------------------------------------ #
+    def _printer_changed(self):
+        self._media_wanted = self.media() if self.cmb_media.count() == 0 else ""
+        self._fill_media([], [])
+        self.lbl_loaded.setText("")
+        self._condition_changed()
+        self._read_loaded()
+
+    def _fill_media(self, rolls: list, driver: list):
+        """Material list: rolls of the device (plan/poster printing goes by their media), then the driver's media
+        types (the print dialog goes by these). What was chosen or given stays chosen."""
+        keep = self._media_wanted or self.media()
+        cmb = self.cmb_media
+        cmb.blockSignals(True)
+        cmb.clear()
+        for val, text in rolls:
+            cmb.addItem(text, val)
+        for val, text in driver:
+            if cmb.findData(val) < 0:
+                cmb.addItem(tr("Treiber – {0}").format(text), val)
+        i = cmb.findData(keep) if keep else -1
+        if i >= 0:
+            cmb.setCurrentIndex(i)
+        elif keep:
+            cmb.setEditText(keep)
+        elif rolls:
+            cmb.setCurrentIndex(0)  # a plotter: the first roll
+        else:
+            cmb.setEditText("")
+        cmb.blockSignals(False)
+
+    def _driver_media(self) -> list:
+        try:
+            return calib.driver_media(self.session.caps_for(self.printer()))
+        except Exception:  # noqa: BLE001 – printer not reachable: no driver list
+            return []
+
+    def _read_loaded(self):
+        """Ask the device what is loaded – in the background (network); the driver's list comes at once."""
+        name = self.printer()
+        if not name:
+            return
+        self._fill_media([], self._driver_media())
+        if self._loaded_job is not None:
+            return
+        job = {"printer": name, "done": False}
+
+        def run():
+            try:
+                job["result"] = calib.loaded_media(self.session, name)
+            except Exception as ex:  # noqa: BLE001 – shown in the line
+                job["result"] = {"rolls": [], "trays": [], "note": str(ex)}
+            job["done"] = True
+
+        self._loaded_job = job
+        self.btn_loaded.setEnabled(False)
+        self.lbl_loaded.setText(tr("Frage das Gerät, was eingelegt ist …"))
+        threading.Thread(target=run, daemon=True).start()
+        self._timer.start(300)
+
+    def _loaded_read(self, job):
+        self.btn_loaded.setEnabled(True)
+        if job["printer"] != self.printer():
+            self._read_loaded()  # printer changed meanwhile
+            return
+        res = job.get("result") or {}
+        self._fill_media(res.get("rolls") or [], self._driver_media())
+        self._media_wanted = ""
+        lines = []
+        if res.get("rolls"):
+            lines.append(tr("Rollen laut Gerät: {0}").format(len(res["rolls"])))
+        if res.get("trays"):
+            lines.append(tr("Eingelegt laut Gerät:") + "\n" + "\n".join(res["trays"]))
+            lines.append(tr("Für den Druckdialog die Papiersorte des Treibers wählen, die dazu passt."))
+        if res.get("note") and not res.get("rolls"):
+            lines.append(tr("Gerät: {0}").format(res["note"]))
+        self.lbl_loaded.setText("\n".join(lines))
+        self._condition_changed()
 
     def gray(self) -> bool:
         """Grey mode chosen?"""
@@ -414,8 +533,39 @@ class CalibDialog(QDialog):
         self.lbl_state.setText(calibchart.badge(self.entry()))
         self.changed.emit()
 
+    def _show_argyll(self):
+        where = argyll.where()
+        self.lbl_argyll.setText(
+            tr("ArgyllCMS: {0}").format(where) if where else tr("ArgyllCMS nicht gefunden – Ordner angeben.")
+        )
+
+    def _choose_argyll(self) -> bool:
+        """Ask for the ArgyllCMS folder and remember it -> found everything needed?"""
+        from PySide6.QtWidgets import QFileDialog
+
+        start = argyll.chosen_dir() or argyll.where() or ("C:\\" if os.name == "nt" else os.path.expanduser("~"))
+        folder = QFileDialog.getExistingDirectory(self, tr("Ordner von ArgyllCMS wählen"), start)
+        if not folder:
+            return False
+        try:
+            miss = argyll.set_dir(folder)
+        except OSError as e:
+            QMessageBox.warning(self, tr("Kalibrierung"), str(e))
+            return False
+        self._show_argyll()
+        if miss and len(miss) == 4:
+            QMessageBox.warning(
+                self, tr("Kalibrierung"), tr("In „{0}“ (und „bin“ darunter) liegt kein ArgyllCMS.").format(folder)
+            )
+            return False
+        if miss:
+            QMessageBox.information(
+                self, tr("Kalibrierung"), tr("Gemerkt – dort fehlen aber: {0}.").format(", ".join(miss))
+            )
+        return not miss
+
     def _install_hint(self, names) -> bool:
-        """ArgyllCMS missing: say so (with the install help) -> True."""
+        """ArgyllCMS missing: say so, offer to point to its folder (with the install help) -> True if still missing."""
         miss = argyll.missing(names)
         if not miss:
             return False
@@ -423,8 +573,17 @@ class CalibDialog(QDialog):
 
         box = QMessageBox(self)
         box.setWindowTitle(tr("Kalibrierung"))
-        box.setText(tr("ArgyllCMS fehlt ({0}).").format(", ".join(miss)) + "<br><br>" + install_help())
+        box.setText(
+            tr("ArgyllCMS nicht gefunden ({0}). Wenn es installiert ist: Ordner angeben.").format(", ".join(miss))
+            + "<br><br>"
+            + install_help()
+        )
+        b_dir = box.addButton(tr("Ordner wählen …"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Close)
         box.exec()
+        if box.clickedButton() is b_dir:
+            self._choose_argyll()
+            return bool(argyll.missing(names))
         return True
 
     # ------------------------------------------------------------------ #
@@ -569,6 +728,9 @@ class CalibDialog(QDialog):
         self._use(text)
 
     def _poll(self):
+        if self._loaded_job is not None and self._loaded_job["done"]:
+            job, self._loaded_job = self._loaded_job, None
+            self._loaded_read(job)
         if self._job is not None and self._job["done"]:
             job, self._job = self._job, None
             self._chart_built(job)
@@ -578,7 +740,7 @@ class CalibDialog(QDialog):
             if code is not None:
                 self._measured(code)
                 self._buttons()
-        if self._job is None and self._done is None:
+        if self._job is None and self._done is None and self._loaded_job is None:
             self._timer.stop()
 
     def _load_file(self):

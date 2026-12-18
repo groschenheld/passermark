@@ -340,7 +340,10 @@ Read [architecture.md](architecture.md) for the layer diagram. The three ideas t
    strip with chartread in a terminal window (patch by patch and resume possible) or read from a CGATS file. The
    first measurement becomes the reference, later ones are compared with it (ΔE 2000), and per channel a correction
    curve brings the device back to it (raster paths only; elsewhere: calibrate the device). The print dialog shows
-   the state ("Kalibriert am … · ΔE … · Prüfung fällig").
+   the state ("Kalibriert am … · ΔE … · Prüfung fällig"). The window asks the device what is loaded (`calib.loaded_media`, in the background):
+   rolls via the add-on, IPP or SNMP by their media (plan/poster printing goes by those), sheets per tray via IPP
+   (also RIPs) as information, plus the driver's media types (the print dialog goes by those). The ArgyllCMS folder
+   can be chosen by hand (setting `argyll_dir`, also used for spotread).
 2. **Layers.** A module imports only from its own layer or below. Everything outside `pdfdruck/gui/` and
    `app.py` runs without Qt, which is what makes the command line and most tests possible.
 3. **Processes.** pdfium is not thread-safe and heavy work must not freeze the interface, so page rendering

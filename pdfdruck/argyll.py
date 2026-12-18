@@ -53,15 +53,64 @@ INSTRUMENTS = [  # when printtarg's help cannot be read
 # --------------------------------------------------------------------------- #
 # programs
 # --------------------------------------------------------------------------- #
+SETTINGS_KEY = "argyll_dir"  # user setting: the folder chosen in the calibration window
+
+
+def _exe(name: str) -> str:
+    return name + (".exe" if os.name == "nt" else "")
+
+
+def in_dir(folder: str, name: str) -> str | None:
+    """The program in this folder or its "bin" subfolder, or None."""
+    if not folder:
+        return None
+    for sub in ("", "bin"):
+        p = os.path.join(folder, sub, _exe(name))
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def chosen_dir() -> str:
+    """The ArgyllCMS folder chosen by hand ("" = search)."""
+    try:
+        from .l10n import load_settings
+
+        return str(load_settings().get(SETTINGS_KEY, "") or "")
+    except Exception:  # noqa: BLE001 – no settings: search
+        return ""
+
+
+def set_dir(folder: str, names=("targen", "printtarg", "chartread", "spotread")) -> list[str]:
+    """Remember the ArgyllCMS folder (its "bin" is found too) -> the programs missing there (empty = fine).
+    Nothing is saved if none of them is there. "" forgets the folder."""
+    from .l10n import load_settings, save_settings
+
+    miss = [n for n in names if not in_dir(folder, n)] if folder else []
+    if folder and len(miss) == len(names):
+        return miss
+    st = dict(load_settings())
+    if folder:
+        st[SETTINGS_KEY] = folder
+    else:
+        st.pop(SETTINGS_KEY, None)
+    save_settings(st)
+    return miss
+
+
 def tool(name: str) -> str | None:
-    """Path of an ArgyllCMS program (targen, printtarg, chartread …) or None."""
+    """Path of an ArgyllCMS program (targen, printtarg, chartread, spotread …) or None: the folder chosen by hand
+    first, then the usual places and PATH."""
     from . import platform as _platform
 
-    exe = name + (".exe" if _platform.IS_WIN else "")
+    exe = _exe(name)
     env = os.environ.get("PASSERMARK_ARGYLL_BIN")
     if env:
         p = os.path.join(env, exe)
         return p if os.path.isfile(p) else None
+    p = in_dir(chosen_dir(), name)
+    if p:
+        return p
     p = _platform.find_program([name], [rf"Argyll*\bin\{exe}", rf"ArgyllCMS\bin\{exe}"])
     if p:
         return p
@@ -71,6 +120,12 @@ def tool(name: str) -> str | None:
             if hits:
                 return hits[0]
     return shutil.which(name)
+
+
+def where() -> str:
+    """The folder ArgyllCMS is used from ("" = not found)."""
+    p = tool("chartread") or tool("targen") or tool("spotread")
+    return os.path.dirname(p) if p else ""
 
 
 def missing(names=("targen", "printtarg", "chartread")) -> list[str]:

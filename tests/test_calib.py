@@ -384,6 +384,64 @@ def test_calib_window_never_modal():
     assert "super().__init__(opener or win)" in cd and "self.setModal(False)" in cd and "def _place" in cd
 
 
+def test_loaded_media_and_argyll_folder():
+    """1.21.6 (18.12.): the calibration window asks the device what is loaded – rolls (add-on/IPP/SNMP) by their
+    media, sheets per tray (IPP, also RIPs) as information – and offers the driver's media types; where ArgyllCMS
+    lies can be chosen by hand and is remembered."""
+    import types
+
+    from pdfdruck import argyll, ipp, l10n, rolls
+
+    opt = types.SimpleNamespace(
+        choices=[types.SimpleNamespace(value="Plain", text="Normalpapier"), types.SimpleNamespace(value="H", text="")]
+    )
+    caps = types.SimpleNamespace(roles={"mediatype": "MediaType"}, options={"MediaType": opt})
+    assert calib.driver_media(caps) == [("Normalpapier", "Normalpapier"), ("H", "H")]
+    assert calib.driver_media(None) == []
+    old_for, old_q, old_host = rolls.for_printer, ipp.query, rolls.host_for
+    try:
+        rolls.for_printer = lambda ses, p, live=True, force=False: rolls.RollState(
+            [rolls.Roll(914.0, name="Rolle 1", media="Plain Paper", weight=80), rolls.Roll(610.0, media="")], "addon"
+        )
+        r = calib.loaded_media(types.SimpleNamespace(cfg={}), "Epson")
+        assert [v for v, _t in r["rolls"]] == ["Plain Paper"] and "914 mm" in r["rolls"][0][1] and r["trays"] == []
+        rolls.for_printer = lambda ses, p, live=True, force=False: rolls.RollState([], "none", "", "10.0.0.5")
+        ipp.query = lambda host, timeout=3.0: ipp.DeviceStatus(
+            trays={
+                "tray-1": ipp.TrayState("tray-1", (210, 297), "", 80, "stationery", 50, "Fach 1"),
+                "tray-2": ipp.TrayState("tray-2", (320, 450), "", 300, "", 0, "Fach 2", media_name="Karton matt"),
+            }
+        )
+        r = calib.loaded_media(types.SimpleNamespace(cfg={}), "Fiery")
+        assert r["rolls"] == [] and r["trays"][0] == "Fach 1: 210 × 297 mm · 80 g · stationery"
+        assert r["trays"][1].startswith("Fach 2: 320 × 450 mm · 300 g · Karton matt")
+        rolls.host_for = lambda ses, p: ""
+        rolls.for_printer = lambda ses, p, live=True, force=False: rolls.RollState([], "none", "x")
+        assert calib.loaded_media(types.SimpleNamespace(cfg={}), "Weit weg")["note"] == "x"
+        assert calib.loaded_media(None, "") == {"rolls": [], "trays": [], "origin": "", "note": ""}
+    finally:
+        rolls.for_printer, ipp.query, rolls.host_for = old_for, old_q, old_host
+    old_bin = os.environ.pop("PASSERMARK_ARGYLL_BIN", None)
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            exe = ".exe" if os.name == "nt" else ""
+            os.makedirs(os.path.join(d, "Argyll_V3.3.0", "bin"))
+            for n in ("targen", "printtarg", "chartread"):
+                with open(os.path.join(d, "Argyll_V3.3.0", "bin", n + exe), "w") as f:
+                    f.write("x")
+            assert argyll.set_dir(os.path.join(d, "leer")) == ["targen", "printtarg", "chartread", "spotread"]
+            assert argyll.chosen_dir() != os.path.join(d, "leer")  # nothing there: not remembered
+            assert argyll.set_dir(os.path.join(d, "Argyll_V3.3.0")) == ["spotread"]  # "bin" found too
+            assert argyll.tool("chartread") == os.path.join(d, "Argyll_V3.3.0", "bin", "chartread" + exe)
+            assert argyll.where() == os.path.join(d, "Argyll_V3.3.0", "bin")
+            assert l10n.load_settings()[argyll.SETTINGS_KEY] == os.path.join(d, "Argyll_V3.3.0")
+            argyll.set_dir("")
+            assert argyll.chosen_dir() == ""
+    finally:
+        if old_bin is not None:
+            os.environ["PASSERMARK_ARGYLL_BIN"] = old_bin
+
+
 def test_dialog_builds():
     """The calibration window and the quick adjustment build with the Qt stand-in (no device, no printers)."""
     import subprocess
@@ -433,6 +491,7 @@ TESTS = [
     test_curves_in_the_job_and_badge,
     test_adjust_box_keeps_its_width,
     test_calib_window_never_modal,
+    test_loaded_media_and_argyll_folder,
     test_dialog_builds,
 ]
 
