@@ -30,15 +30,18 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
 from .. import argyll, calib, calibchart, colorlab
@@ -55,9 +58,13 @@ class CalibDialog(QDialog):
 
     changed = Signal()
 
-    def __init__(self, win, session, printer: str = "", media: str = "", gray: bool = False, modal: bool = True):
-        super().__init__(win)
-        self.win, self.session, self.in_dialog = win, session, modal
+    def __init__(self, win, session, printer: str = "", media: str = "", gray: bool = False, opener=None):
+        """win: the document window (prints the chart); opener: the print or plan window it was opened from – the
+        dialog belongs to that one (same screen; not modal: window managers that attach modal dialogs to their parent
+        would fix it there and move both together)."""
+        super().__init__(opener or win)
+        self.win, self.session, self.in_dialog = win, session, opener is not None
+        self.setModal(False)
         self.labs = {}  # measured now: {sample id: Lab}
         self._labs_key = None
         self._pts, self._pts_key = [], None
@@ -66,16 +73,42 @@ class CalibDialog(QDialog):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._poll)
         self.setWindowTitle(tr("Kalibrieren – Passermark"))
-        self.resize(780, 760)
-        v = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        area = QScrollArea()  # small or second screens: scroll instead of a window larger than the screen
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        v = QVBoxLayout(body)
         self._build_condition(v, printer, media, gray)
         self._build_chart(v)
         self._build_measure(v)
         self._build_result(v)
+        area.setWidget(body)
+        outer.addWidget(area, 1)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         bb.rejected.connect(self.reject)
-        v.addWidget(bb)
+        outer.addWidget(bb)
         self._condition_changed()
+        self._place(opener or win)
+
+    def _place(self, near):
+        """780 × 760, at most what the screen of ``near`` offers, centred over it and fully on that screen."""
+        from PySide6.QtGui import QGuiApplication
+
+        scr = None
+        if near is not None:
+            scr = near.screen()
+        scr = scr or QGuiApplication.primaryScreen()
+        if scr is None:
+            self.resize(780, 760)
+            return
+        av = scr.availableGeometry()
+        w, h = min(780, int(av.width() * 0.96)), min(760, int(av.height() * 0.9))
+        self.resize(w, h)
+        c = near.frameGeometry().center() if near is not None else av.center()
+        x = max(av.left(), min(c.x() - w // 2, av.right() - w))
+        y = max(av.top(), min(c.y() - h // 2, av.bottom() - h))
+        self.move(x, y)
 
     # ------------------------------------------------------------------ #
     def _build_condition(self, v, printer, media, gray):

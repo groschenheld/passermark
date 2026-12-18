@@ -162,8 +162,15 @@ class AdjustBox(QWidget):
         main = self._main()
         if main is None or self.cond is None:
             return
-        main.calib_dialog(self.cond.printer, self.cond.media, self.cond.mode == "gray", modal=True)
-        self._show()
+        dlg = main.calib_dialog(self.cond.printer, self.cond.media, self.cond.mode == "gray", opener=self.window())
+        for sig in (dlg.changed, dlg.finished):  # not modal: refresh the badge whenever it changes or closes
+            sig.connect(lambda *_a: self._refresh())
+
+    def _refresh(self):
+        try:
+            self._show()
+        except RuntimeError:
+            return  # print dialog already closed
         self.changed.emit()
 
     def _changed(self):

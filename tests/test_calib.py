@@ -368,6 +368,22 @@ def test_adjust_box_keeps_its_width():
     assert "QSizePolicy.Policy.Ignored" in src and "store_text" in src and "setToolTip(calib.store_text" in src
 
 
+def test_calib_window_never_modal():
+    """1.21.6 (18.12., Linux/GNOME): opened from the print dialog as a modal dialog of the main window, the window
+    manager pinned it to the main window – on the other screen, in a corner, moving it moved the main window.
+    Now: never modal, belongs to the window it was opened from, placed on that one's screen."""
+    gui = os.path.join(os.path.dirname(__file__), "..", "pdfdruck", "gui")
+    with open(os.path.join(gui, "maincolour.py"), encoding="utf-8") as f:
+        src = f.read().split("def calib_dialog", 1)[1].split("\n    def ", 1)[0]
+    assert ".exec()" not in src and "opener=opener" in src and "dlg.show()" in src
+    with open(os.path.join(gui, "adjustbox.py"), encoding="utf-8") as f:
+        ab = f.read()
+    assert "opener=self.window()" in ab and "modal=True" not in ab
+    with open(os.path.join(gui, "calibdialog.py"), encoding="utf-8") as f:
+        cd = f.read()
+    assert "super().__init__(opener or win)" in cd and "self.setModal(False)" in cd and "def _place" in cd
+
+
 def test_dialog_builds():
     """The calibration window and the quick adjustment build with the Qt stand-in (no device, no printers)."""
     import subprocess
@@ -416,6 +432,7 @@ TESTS = [
     test_strip_chart_measure_compare_correct,
     test_curves_in_the_job_and_badge,
     test_adjust_box_keeps_its_width,
+    test_calib_window_never_modal,
     test_dialog_builds,
 ]
 
