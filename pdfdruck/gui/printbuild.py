@@ -103,6 +103,18 @@ class PrintBuildMixin:
         )
         self.btn_route.clicked.connect(self._route_dialog)
         f.addRow("", self.btn_route)
+        self.cmb_wmethod = None
+        from .. import platform as _platform
+
+        if _platform.IS_WIN:  # how Passermark hands the job to the Windows driver – per printer (1.21.6)
+            from .. import printers_win
+
+            self.cmb_wmethod = QComboBox()
+            self.cmb_wmethod.addItem("", "")  # default from File → Settings (text set per printer)
+            for val, text in printers_win.METHOD_TEXTS:
+                self.cmb_wmethod.addItem(tr(text), val)
+            self.cmb_wmethod.currentIndexChanged.connect(self._method_changed)
+            f.addRow(tr("Druckmethode:"), self.cmb_wmethod)
         # only when saving as PDF: password protection
         self.pw_box = QWidget()
         pv = QVBoxLayout(self.pw_box)
@@ -975,6 +987,10 @@ class PrintBuildMixin:
         )
         f.addRow("", self.chk_drvcolor)
         f.addRow("", self.lbl_profile_note)
+        from .adjustbox import AdjustBox  # quick adjustment, this print only (1.21.5, calib.py)
+
+        self.adjust = AdjustBox()
+        f.addRow(tr("Anpassung:"), self.adjust)
         self.color_form = f
 
     def _build_extra_sections(self):

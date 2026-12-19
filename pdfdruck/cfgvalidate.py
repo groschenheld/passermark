@@ -227,6 +227,15 @@ def _check_bug_reports(cfg: dict):
         raise ValueError("bug_reports.url muss leer oder eine https-Adresse sein")
 
 
+def _check_calibration_dir(cfg: dict, windows: bool):
+    """Folder for the calibration of the print conditions (calib.py): empty or an absolute path / UNC share."""
+    d = cfg.get("calibration_dir", "")
+    if not isinstance(d, str) or len(d) > 400 or any(ord(c) < 32 for c in d):
+        raise ValueError("calibration_dir ungültig")
+    if d and not (os.path.isabs(d) or (windows and d.startswith("\\\\"))):
+        raise ValueError("calibration_dir muss ein absoluter Pfad sein")
+
+
 def _check_print_log(cfg: dict, windows: bool):
     """The print log block."""
     pl = cfg.get("print_log", {})
@@ -413,6 +422,7 @@ def _validate(cfg, icc_dir: str, windows: bool):
         "updates",
         "bug_reports",
         "addons",
+        "calibration_dir",
     }
     extra = set(cfg) - allowed
     if extra:
@@ -422,6 +432,7 @@ def _validate(cfg, icc_dir: str, windows: bool):
     _check_updates(cfg)
     _check_bug_reports(cfg)
     _check_addons(cfg)
+    _check_calibration_dir(cfg, windows)
     dp = cfg.get("default_printer", "")
     if dp and not _queue_ok(dp, windows):
         raise ValueError("default_printer ungültig")

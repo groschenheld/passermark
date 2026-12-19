@@ -43,7 +43,7 @@ RX_VAL = re.compile(r"^[A-Za-z0-9_.,:+/@ -]{0,128}$")
 RX_USER = re.compile(r"^[a-z_][a-z0-9_.-]{0,31}\$?$")
 
 SHARED = "/srv/passermark"            # shared print folder (rule for all Passermark programs)
-SHARED_SUBS = ("hotfolder", "ausgabe", "archiv")
+SHARED_SUBS = ("hotfolder", "ausgabe", "archiv", "kalibrierung")  # kalibrierung: print conditions (1.21.5)
 SHARED_GROUP = "passermark"
 
 LIB = "/usr/local/lib/passermark"     # root-owned program directory (install.sh) – safe to import from

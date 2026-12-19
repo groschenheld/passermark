@@ -97,7 +97,7 @@ def print_path() -> str:
 
 def _newest(d: str, n: int) -> list[str]:
     try:
-        jobs = ("druck-windows.log", "druck-direkt.log")
+        jobs = ("druck-windows.log", "druck-direkt.log", "druck-vorschau.log")
         files = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".log") and f not in jobs]
     except OSError:
         return []
@@ -130,6 +130,14 @@ def recent_logs(max_chars: int = MAX_LOG_CHARS) -> str:
             with open(direct, encoding="utf-8", errors="replace") as f:
                 lines = f.read().splitlines()[-MAX_JOB_LINES:]
             parts.append("===== druck-direkt.log (Ende) =====\n" + "\n".join(lines))
+        except OSError:
+            pass
+    pv = os.path.join(d, "druck-vorschau.log")
+    if os.path.exists(pv):  # print dialog: where the time went (gui/printdiag.py)
+        try:
+            with open(pv, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()[-MAX_JOB_LINES:]
+            parts.append("===== druck-vorschau.log (Ende) =====\n" + "\n".join(lines))  # last: kept when cut
         except OSError:
             pass
     text = "\n\n".join(parts)

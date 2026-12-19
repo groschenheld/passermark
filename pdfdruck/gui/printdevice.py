@@ -132,7 +132,44 @@ class PrintDeviceMixin:
 
         p = self.cmb_printer.currentData()
         name = "" if p is None or p.name == printers.PDF_TARGET else p.name
-        show_route(getattr(self, "lbl_route", None), self.s.cfg, name)
+        direct = show_route(getattr(self, "lbl_route", None), self.s.cfg, name)
+        self._method_sync(name, direct)
+
+    def _method_sync(self, name: str, direct: bool = False):
+        """Windows: the print method of this printer (its own or the default), not with a direct route."""
+        cmb = getattr(self, "cmb_wmethod", None)
+        if cmb is None:
+            return
+        from .. import printers_win
+
+        default = printers_win.print_settings("")[0]
+        text = dict(printers_win.METHOD_TEXTS).get(default, default)
+        cmb.blockSignals(True)
+        cmb.setItemText(0, tr("Vorgabe aus den Einstellungen: {0}").format(tr(text)))
+        cmb.setCurrentIndex(max(0, cmb.findData(printers_win.printer_mode(name) if name else "")))
+        cmb.setEnabled(bool(name) and not direct)
+        cmb.setToolTip(
+            tr("Direktdruck: Das PDF geht ohne Treiber ans Gerät.")
+            if direct
+            else tr(
+                "Wie Passermark den Auftrag an den Windows-Treiber gibt – gilt für diesen Drucker. Raster ist am "
+                "verträglichsten, PostScript bei großen Aufträgen viel schneller (nur PostScript-Treiber)."
+            )
+        )
+        cmb.blockSignals(False)
+
+    def _method_changed(self, _i=None):
+        p = self.cmb_printer.currentData()
+        cmb = getattr(self, "cmb_wmethod", None)
+        if cmb is None or p is None or p.name == printers.PDF_TARGET:
+            return
+        from .. import printers_win
+
+        try:
+            printers_win.set_printer_mode(p.name, cmb.currentData() or "")
+        except OSError as e:
+            QMessageBox.warning(self, tr("Druckmethode"), str(e))
+        self._update_adjust()
 
     def _printer_changed(self, _idx):
         p: printers.PrinterInfo = self.cmb_printer.currentData()
@@ -315,7 +352,7 @@ class PrintDeviceMixin:
             txt += tr("   · Füllstand vom Gerät")
         self.lbl_tray.setText(txt)
         self.lbl_tray.setStyleSheet(f"color: {theme.ERROR if p.warn else theme.ACCENT};")
-        self._preview_timer.start()
+        self._preview_soon()
 
     def _set_combo(self, key, value):
         for cb in (self.role_combos.get(key), getattr(self, "driver_combos", {}).get(key)):
@@ -556,9 +593,34 @@ class PrintDeviceMixin:
             v.addWidget(box)
         v.addStretch()
 
+    def _update_adjust(self):
+        """Quick adjustment (calib.py): does it work on this way, which print condition does "save" go to."""
+        diag = getattr(self, "diag", None)
+        if diag is None:
+            return self._update_adjust_now()
+        with diag.step("anpassung"):
+            return self._update_adjust_now()
+
+    def _update_adjust_now(self):
+        from .. import printjob
+
+        box = getattr(self, "adjust", None)
+        if box is None or getattr(self, "caps", None) is None:
+            return
+        try:
+            if self._is_pdf_target():
+                box.set_context(None, False, tr("PDF-Ausgabe: Die Farben bleiben unverändert."))
+                return
+            name = self.caps.name
+            ok, why = printjob.adjust_possible(self.s, name, self.caps)
+            box.set_context(printjob.print_condition(name, self.caps, self.values), ok, why, self.s.cfg)
+        except Exception:  # noqa: BLE001 – dialog still being built: stays as it is
+            pass
+
     def _option_changed(self, cb):
         key = cb.property("key")
         self.values[key] = cb.currentData()
+        self._update_adjust()
         if self.caps and key == self.caps.roles.get("pagesize"):
             if getattr(self, "_bl_want", False) and not self.caps.is_borderless(self.values):
                 vals, ok = self.caps.set_borderless(self.values, True)  # other size: borderless stays on
@@ -666,9 +728,13 @@ class PrintDeviceMixin:
             self.cmb_intent.currentData() or "relative",
         )
         self._profile_note()
-        self._preview_timer.start()
+        self._preview_soon()
 
     def _profile_note(self):
+        self._update_adjust()
+        self._profile_note_text()
+
+    def _profile_note_text(self):
         p = config.profile_by_id(self.cfg, self.cmb_profile.currentData() or "")
         from .. import colorlab
 

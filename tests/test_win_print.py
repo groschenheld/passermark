@@ -18,6 +18,7 @@ from pdfdruck import printers_win as pw
 
 SAMPLE = os.path.join(HERE, "sample.pdf")
 _ORIG_DEVMODE = pw._devmode_for_job
+_ORIG_SETTINGS = pw.print_settings
 
 
 def _setup(**kw):
@@ -34,7 +35,7 @@ def test_raster_bands_exact_and_jpeg_smaller():
     sizes = {}
     for jpeg in (False, True):
         g = _setup(dpi=300, jpeg=jpeg)
-        pw.print_settings = lambda jpeg=jpeg: ("raster_jpeg" if jpeg else "auto", 300)
+        pw.print_settings = lambda *_a, jpeg=jpeg: ("raster_jpeg" if jpeg else "auto", 300)
         pw.BAND_BYTES = 2 * 1024 * 1024
         assert pw.print_pdf("T", SAMPLE, "t", {}, 1, True) == 42
         bands = [c for c in g.calls if c[0] == "band"]
@@ -55,7 +56,7 @@ def test_postscript_driver_uses_pdfium_ps_and_resets():
     r.FPDF_SetPrintMode = lambda m: log.append(("mode", m))
     r.FPDF_RenderPage = lambda *a: log.append(("render",))
     try:
-        pw.print_settings = lambda: ("postscript", 0)
+        pw.print_settings = lambda *_a: ("postscript", 0)
         pw.print_pdf("PS", SAMPLE, "t", {}, 1, True)
         assert [x for x in log if x[0] == "mode"] == [("mode", 3), ("mode", 0)]
         assert not any(c[0] == "band" for c in g.calls)
@@ -69,7 +70,7 @@ def test_postscript_driver_uses_pdfium_ps_and_resets():
 def test_error_aborts_job():
     g = _setup(dpi=300)
     g.StretchDIBits = lambda *a: 0
-    pw.print_settings = lambda: ("raster", 0)
+    pw.print_settings = lambda *_a: ("raster", 0)
     try:
         pw.print_pdf("X", SAMPLE, "t", {}, 1, True)
         assert False
@@ -81,7 +82,7 @@ def test_error_aborts_job():
 def test_auto_is_plain_raster_even_if_driver_claims_more():
     """Automatic: never PostScript/JPEG – those led to blank sheets with some drivers."""
     g = _setup(dpi=300, ps=True, jpeg=True)
-    pw.print_settings = lambda: ("auto", 0)
+    pw.print_settings = lambda *_a: ("auto", 0)
     pw.BAND_BYTES = 24 * 1024 * 1024
     pw.print_pdf("Canon", SAMPLE, "t", {}, 1, True)
     bands = [c for c in g.calls if c[0] == "band"]
@@ -100,7 +101,7 @@ def test_job_log_written():
     pl.user_log_dir = lambda: d
     try:
         _setup(dpi=300)
-        pw.print_settings = lambda: ("auto", 0)
+        pw.print_settings = lambda *_a: ("auto", 0)
         pw.print_pdf("Büro-Drucker", SAMPLE, "t", {}, 1, True)
         g = _setup(dpi=300)
         g.StretchDIBits = lambda *a: 0
@@ -116,7 +117,7 @@ def test_job_log_written():
 
 def test_test_print_all_modes():
     g = _setup(dpi=300, ps=False, jpeg=True)
-    pw.print_settings = lambda: ("auto", 0)
+    pw.print_settings = lambda *_a: ("auto", 0)
     had = hasattr(r, "FPDF_RenderPage")
     r.FPDF_RenderPage = lambda *a: g.calls.append(("vector",))
     try:
@@ -169,7 +170,7 @@ def test_custom_size_not_taken_is_not_printed_cut_off():
     g.paper_px = (px, px)
     seen = []
     pw._devmode_for_job = lambda *a, **k: seen.append(k.get("swap"))
-    pw.print_settings = lambda: ("raster", 150)
+    pw.print_settings = lambda *_a: ("raster", 150)
     old = pl.user_log_dir
     pl.user_log_dir = lambda: tempfile.mkdtemp()
     try:
@@ -186,6 +187,46 @@ def test_custom_size_not_taken_is_not_printed_cut_off():
     fakewin.install(g, g.paper_px)
     pw.print_pdf("Epson", path, "t", {"PageSize": printers.custom_value(913.9, 1090.6)}, 1, True)
     assert pw.LAST_INFO["fit"] == "rotated" and g.pages and g.pages[0].size == g.paper_px
+
+
+def test_method_per_printer_and_raster_estimate():
+    """1.21.6: the print method can be set per printer (print dialog); without one the default of File → Settings
+    applies. Raster jobs are estimated so the dialog warns before GBs go to the driver."""
+    import tempfile
+
+    from pdfdruck import l10n
+
+    old_env = os.environ.get("XDG_CONFIG_HOME"), os.environ.get("APPDATA")
+    with tempfile.TemporaryDirectory() as d:
+        os.environ["XDG_CONFIG_HOME"] = os.environ["APPDATA"] = d
+        l10n._settings_cache = None
+        try:
+            st = l10n.load_settings()
+            st["win_print_mode"] = "raster_jpeg"
+            st["win_raster_dpi"] = 400
+            l10n.save_settings(st)
+            assert _ORIG_SETTINGS("Canon") == ("raster_jpeg", 400) and pw.printer_mode("Canon") == ""
+            pw.set_printer_mode("Canon", "postscript")
+            assert _ORIG_SETTINGS("Canon") == ("postscript", 400) and _ORIG_SETTINGS("Epson") == ("raster_jpeg", 400)
+            assert _ORIG_SETTINGS("") == ("raster_jpeg", 400)  # the default itself
+            pw.set_printer_mode("Canon", "")
+            assert _ORIG_SETTINGS("Canon")[0] == "raster_jpeg" and l10n.load_settings()["win_print_modes"] == {}
+            pw.set_printer_mode("Canon", "quatsch")  # unknown: back to the default
+            assert pw.printer_mode("Canon") == ""
+        finally:
+            for k, v in zip(("XDG_CONFIG_HOME", "APPDATA"), old_env, strict=True):
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+            l10n._settings_cache = None
+    sra3 = (320 * 72 / 25.4, 450 * 72 / 25.4)
+    one = pw.raster_estimate([sra3], "auto")
+    assert 55e6 < one < 65e6  # 3780 x 5315 px RGB at 300 dpi
+    assert pw.raster_estimate([sra3] * 88, "raster") > pw.RASTER_WARN_BYTES  # the 88-page job: warning
+    assert pw.raster_estimate([sra3] * 10, "auto") < pw.RASTER_WARN_BYTES
+    assert pw.raster_estimate([sra3], "raster_jpeg") < one  # JPEG at 600 dpi: about a tenth of 4x the pixels
+    assert pw.raster_estimate([sra3] * 88, "postscript") == 0 and pw.raster_estimate([sra3], "vector") == 0
 
 
 if __name__ == "__main__":

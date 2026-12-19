@@ -497,20 +497,63 @@ def _jpeg_ok(gdi, hdc, data: bytes) -> bool:
         return False
 
 
-def print_settings() -> tuple[str, int]:
-    """(method, raster dpi) from File → Settings (Windows only)."""
+def _settings() -> dict:
     try:
         from .l10n import load_settings
 
-        st = load_settings()
+        return load_settings()
     except Exception:  # noqa: BLE001 – optional module
-        st = {}
-    mode = st.get("win_print_mode", "auto")
+        return {}
+
+
+def printer_mode(printer: str, st: dict | None = None) -> str:
+    """The method chosen for this printer in the print dialog ("" = the default from File → Settings)."""
+    st = _settings() if st is None else st
+    m = (st.get("win_print_modes") or {}).get(printer or "", "")
+    return m if m in MODES else ""
+
+
+def set_printer_mode(printer: str, mode: str):
+    """Remember the method for this printer ("" = use the default again)."""
+    from .l10n import save_settings
+
+    st = dict(_settings())
+    per = dict(st.get("win_print_modes") or {})
+    if mode in MODES:
+        per[printer] = mode
+    else:
+        per.pop(printer, None)
+    st["win_print_modes"] = per
+    save_settings(st)
+
+
+def print_settings(printer: str = "") -> tuple[str, int]:
+    """(method, raster dpi) for ``printer``: its own method from the print dialog, otherwise File → Settings."""
+    st = _settings()
+    mode = printer_mode(printer, st) or st.get("win_print_mode", "auto")
     dpi = int(st.get("win_raster_dpi", 0) or 0)
     return (mode if mode in MODES else "auto"), dpi
 
 
 MODES = ("auto", "raster", "raster_jpeg", "postscript", "vector")
+METHOD_TEXTS = (  # for the choice (tr() where shown; the same texts as in File → Settings)
+    ("auto", "Automatisch (Raster – der verträglichste Weg)"),
+    ("raster_jpeg", "Raster + JPEG (kleinere Aufträge, nicht jeder Treiber)"),
+    ("postscript", "PostScript (Canon PS3, Fiery …)"),
+    ("vector", "Vektor über GDI (früheres Verfahren)"),
+)
+RASTER_WARN_BYTES = 1_500_000_000  # above this a raster job gets a warning before it is sent
+
+
+def raster_estimate(sizes_pt, mode: str, dpi_setting: int = 0) -> int:
+    """Roughly the bytes Passermark hands the driver for these sheets (w, h in pt) – 0 where it does not rasterise.
+    Raster sends RGB strips uncompressed (a PostScript driver makes them even larger), JPEG about a tenth."""
+    if mode not in ("auto", "raster", "raster_jpeg"):
+        return 0
+    jpeg = mode == "raster_jpeg"
+    dpi = dpi_setting or (600 if jpeg else 300)
+    px = sum((w / 72.0 * dpi) * (h / 72.0 * dpi) for w, h in sizes_pt)
+    return int(px * 3 / (10 if jpeg else 1))
 
 
 def choose_mode(gdi, hdc, wanted: str) -> str:
@@ -535,8 +578,9 @@ def _pump():
             pass
 
 
-def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jpeg):
-    """Rasterize the page in horizontal strips and hand it to the driver (BGR DIB or JPEG, if possible)."""
+def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jpeg, lut=None):
+    """Rasterize the page in horizontal strips and hand it to the driver (BGR DIB or JPEG, if possible).
+    lut: calibration curves of this job (calib.py, 1.21.5) – applied to every strip."""
     import ctypes
     import io as _io
 
@@ -561,6 +605,10 @@ def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jp
             .to_pil()
             .convert("RGB")
         )
+        if lut is not None:
+            from . import calib
+
+            img = calib.apply_pil(img, lut)
         dy0 = int(round(y_pt * dpy / 72.0))
         dy1 = int(round(y2 * dpy / 72.0))
         dw = int(round(w_pt * dpx / 72.0))
@@ -695,8 +743,8 @@ def print_pdf(
 ) -> int:
     """Hand the fully imposed PDF to the Windows driver page by page.
 
-    Method (File → Settings → Printing on Windows):
-      auto       PostScript driver -> postscript, otherwise raster
+    Method (per printer in the print dialog, otherwise File → Settings → Printing on Windows):
+      auto       raster (the most compatible way)
       postscript pdfium produces PostScript for the driver (vectorial, compact; Canon PS3, Fiery …)
       raster     rasterize the page in strips ourselves (constant memory; JPEG if the driver can)
       vector     former method: pdfium draws via GDI (can grow very large with transparency/multiple tiles)
@@ -709,7 +757,7 @@ def print_pdf(
     import win32print
 
     gdi = _gdi32()
-    wanted, dpi_setting = print_settings()
+    wanted, dpi_setting = print_settings(printer)
     if force_mode:
         wanted = force_mode
     info = {"printer": printer, "wanted": wanted}
@@ -751,6 +799,16 @@ def print_pdf(
         raster_dpi = dpi_setting or (600 if use_jpeg else 300)
         raster_dpi = max(150, min(raster_dpi, max(dpx, dpy)))
         info.update(mode=mode, use_jpeg=use_jpeg, raster_dpi=raster_dpi)
+        lut = None
+        from . import calib
+
+        adj = calib.decode_lut(values.get(calib.ADJUST_KEY, ""))
+        if adj is not None:  # calibration of the print condition + quick adjustment: only where we make the pixels
+            if mode == "raster":
+                lut = adj
+                info["adjust"] = True
+            else:
+                info["adjust_skipped"] = mode
         if mode == "raster":
             for fn, args in (("SetStretchBltMode", (hdc, HALFTONE)), ("SetBrushOrgEx", (hdc, 0, 0, None))):
                 f = getattr(gdi, fn, None)
@@ -767,7 +825,7 @@ def print_pdf(
             w, h = page.get_size()
             try:
                 if mode == "raster":
-                    st = _raster_page(gdi, hdc, page, w, h, (dpx, dpy), ox, oy, raster_dpi, use_jpeg)
+                    st = _raster_page(gdi, hdc, page, w, h, (dpx, dpy), ox, oy, raster_dpi, use_jpeg, lut)
                     info["bands"] += (st or {}).get("bands", 0)
                 else:
                     sx, sy = int(round(w * dpx / 72.0)), int(round(h * dpy / 72.0))

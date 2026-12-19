@@ -351,7 +351,12 @@ def spotread() -> str | None:
     env = os.environ.get("PASSERMARK_SPOTREAD")
     if env:
         return env
+    from . import argyll
     from . import platform as _platform
+
+    p = argyll.in_dir(argyll.chosen_dir(), "spotread")  # the folder chosen in Farbe → Kalibrieren …
+    if p:
+        return p
 
     p = _platform.find_program(["spotread"], [r"Argyll*\bin\spotread.exe", r"ArgyllCMS\bin\spotread.exe"])
     if p:

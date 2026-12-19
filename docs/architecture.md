@@ -244,9 +244,12 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/__main__.py` | passermark [--print] [--open] [FILES …] |
 | `pdfdruck/addons.py` | Add-ons ("Addons" in the interface): device solutions that are installed only where they are needed – API 1. |
 | `pdfdruck/app.py` | Program-wide state + single instance. |
+| `pdfdruck/argyll.py` | ArgyllCMS for the strip test charts (1.21.6): targen, printtarg, chartread. |
 | `pdfdruck/autofix.py` | Repair everything that can be repaired automatically (1.20.2) – job ``autofix``. |
 | `pdfdruck/bleedgen.py` | Create bleed for customer files without it |
 | `pdfdruck/bugreport.py` | Report a bug – two ways, both only on the user's click: |
+| `pdfdruck/calib.py` | Calibration per print condition (1.21.5, step 1 of the specification ``kalibrierung-spezifikation``). |
+| `pdfdruck/calibchart.py` | Calibration with strip test charts (1.21.6): patches, measuring, check against a reference, correction curves. |
 | `pdfdruck/cfgvalidate.py` | Validation of the admin configuration – shared by the Linux helper (pkexec) and the Windows helper (UAC). |
 | `pdfdruck/checkprofile.py` | Check profiles (1.20.2): which findings of the document check are reported how, and with which limits. |
 | `pdfdruck/checkreport.py` | Check report as PDF (1.20.2) |
@@ -265,6 +268,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/datakinds.py` | Data kinds for variable data: which columns a table needs and how the content of a code is built from them. |
 | `pdfdruck/docinfo.py` | Document information for other programs (passermark-cli inspect): pages, formats, trim and bleed and, optionally, the check results – as a plain dict (JSON). |
 | `pdfdruck/editing.py` | Edit mode: change text rows (text, font, size) and edit layers. |
+| `pdfdruck/editlog.py` | Change log in the PDF (1.21.4): what Passermark changed, kept in the document itself. |
 | `pdfdruck/editops.py` | Edit mode: the changes as named operations (no user interface). |
 | `pdfdruck/examples.py` | Bundled examples (variable data) and manuals. |
 | `pdfdruck/fastipc.py` | Hand a request to the running instance – without Qt, at the very start of the program. |
@@ -334,9 +338,11 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | Module | Purpose |
 |---|---|
 | `pdfdruck/gui/addondialog.py` | Add-ons in the interface: the window *Addons …* (installed, available from GitHub, install, update, switch, settings, remove), the settings window built from an add-on's description, the badge in the plan/poster window and the note about add-on updates after the update check. |
+| `pdfdruck/gui/adjustbox.py` | Quick adjustment for one print (1.21.5, calib.py): brightness, contrast, colour temperature. |
 | `pdfdruck/gui/admindialog.py` | Management of the defaults – saved via pkexec + helper (a single password prompt). |
 | `pdfdruck/gui/autofixdialog.py` | Dialog "Alles reparieren" (1.20.2): the planned repairs for the findings of the check profile – each can be switched off –, the printing condition for RGB -> CMYK and PDF/X, and what stays to be done by hand. |
 | `pdfdruck/gui/bleeddialog.py` | Dialog "Anschnitt erzeugen": bleed for customer files without it – mirror or stretch the edges (bleedgen.py). |
+| `pdfdruck/gui/calibdialog.py` | Farbe → Kalibrieren … (1.21.6) |
 | `pdfdruck/gui/checkprofiledialog.py` | Dokument → Prüfprofile bearbeiten (1.20.2): what the check reports how strictly ("Melden") and with which limits ("Grenzwerte"). |
 | `pdfdruck/gui/colorpanel.py` | Farbe → Farbprüfung: side panel next to the soft proof. |
 | `pdfdruck/gui/colorrulesdialog.py` | Dialog "Farbregeln": black text and thin lines -> 100 % K, spot colours (rename, merge, into process colours), cut contours under one name (colorrules.py). |
@@ -386,6 +392,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/gui/pressdialog.py` | Farbe → Für Druckerei ausgeben … – assistant in four steps |
 | `pdfdruck/gui/printbuild.py` | Print dialog |
 | `pdfdruck/gui/printdevice.py` | Print dialog |
+| `pdfdruck/gui/printdiag.py` | Print dialog: where the time goes (1.21.6) – ``druck-vorschau.log`` in the log folder, part of bug reports. |
 | `pdfdruck/gui/printdialog.py` | Own print dialog (Acrobat layout): settings on the left, live preview on the right. |
 | `pdfdruck/gui/printpreview.py` | Print dialog |
 | `pdfdruck/gui/printwidgets.py` | Widgets of the print dialog |

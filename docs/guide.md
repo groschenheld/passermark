@@ -1,6 +1,6 @@
 # Passermark – features and code guide
 
-State: version 1.21.3 (December 2026). Written for a reader who wants to understand the program as a whole –
+State: version 1.21.6 (December 2026). Written for a reader who wants to understand the program as a whole –
 what it does for the user and how the code is built – before reviewing or changing it.
 
 How this fits with the other documents:
@@ -64,7 +64,8 @@ Since 1.19 the window follows a design sheet by the author:
   *Farbe* (colour check), *Bearbeiten* (edit mode). The strip between sidebar and page has the button that
   takes the whole sidebar out into its own window and docks it back (since 1.20.1, `gui/sidebarwin.py`): the
   window shows the panels of the document in front and follows the tabs, closing it docks back, it closes with
-  the program. With every panel closed the button opens the sidebar again. Narrow panels wrap their texts and
+  the program; its place is kept over a restart (user setting `sidebar_window`, 1.21.4). With every panel closed
+  the button opens the sidebar again. Narrow panels wrap their texts and
   tabs instead of cutting them off.
 - **Page view** – single page, continuous, facing pages (with the cover alone) or grid. Rulers in mm, measuring
   with snapping, trim/bleed overlay, soft proof.
@@ -154,6 +155,12 @@ hairlines and a page picture come from the analysis process (`planprint.item_inf
 window never waits for a CAD plan; the preview of the print pages is drawn from these pictures (no rendering).
 On Windows `printers_win._open_dc` checks the paper the driver really took: turned → the page is turned, too small
 → error instead of a cut-off plan; `druck-windows.log` records page, paper and the DEVMODE fields.
+The way to the Windows driver (raster, raster + JPEG, PostScript, vector) is chosen per printer in the print
+dialog (*Druckmethode*, setting `win_print_modes`; default File → Settings). Before a raster job of more than about
+1.5 GB (`printers_win.raster_estimate`) the print dialog warns and offers PostScript for this printer.
+The print dialog times itself (`gui/printdiag.py`, 1.21.6): blocks of the window, slow steps (sheets, preview in
+the program or from the render process, sending) go into `druck-vorschau.log`, which bug reports include; the preview is
+rendered again only when a setting or its size changed (`_timed_preview`).
 
 1.20.3 – plan and poster printing itself is as in 1.20.2 (the attempts at roll and driver hand-over for the
 ColorWave/Epson were taken back). The plan check gained speed in general: parts a profile switches off entirely
@@ -318,7 +325,25 @@ Read [architecture.md](architecture.md) for the layer diagram. The three ideas t
    `core.JOBS` registers ten of them (`impose`, `vdp`, `cutcontour`, `manip`, `repair`, `preflight_fix`,
    `separate`, `split`, `shrink`, `press`); workflows add the steps `print` and `plan`, which print and leave
    the PDF unchanged. The same job runs from a dialog, the command line, a workflow or a drop folder – with the
-   same settings, which serialise to JSON (`core.settings_from_dict` / `settings_to_dict`).
+   same settings, which serialise to JSON (`core.settings_from_dict` / `settings_to_dict`). Every job leaves an
+   entry in the output's XMP history (`xmpMM:History`, `editlog.py`, 1.21.4): what was done, with the settings
+   that differ from the defaults; shown under Properties → "Änderungen" and in `inspect`.
+   Calibration per print condition (`calib.py`, 1.21.5): printer + material + colour/grey, stored without admin
+   rights (administration folder `calibration_dir`, otherwise the shared print folder `kalibrierung`, otherwise per
+   user). Fine correction + quick adjustment of one print become tone curves – applied only where Passermark makes
+   the pixels: add-on routes with `calibrate=True` and Windows in raster mode (job value `calib.ADJUST_KEY`). A PDF
+   that goes to CUPS/LPR/IPP as it is gets no curve. Farbe → Kalibrieren … (`gui/calibdialog.py`,
+   `calibchart.py`, `argyll.py`, 1.21.6): a strip test chart from ArgyllCMS – quick about 250 patches, full
+   about 950 (grey 50/100): Passermark's grey wedge and channel ramps plus targen's even spread, laid out by
+   printtarg for the chosen instrument and kept as PDF next to the condition. Printed like a job, in original size
+   and without any correction (window flag `_calib_chart`, plan printing via `calib.mark_chart`), measured strip by
+   strip with chartread in a terminal window (patch by patch and resume possible) or read from a CGATS file. The
+   first measurement becomes the reference, later ones are compared with it (ΔE 2000), and per channel a correction
+   curve brings the device back to it (raster paths only; elsewhere: calibrate the device). The print dialog shows
+   the state ("Kalibriert am … · ΔE … · Prüfung fällig"). The window asks the device what is loaded (`calib.loaded_media`, in the background):
+   rolls via the add-on, IPP or SNMP by their media (plan/poster printing goes by those), sheets per tray via IPP
+   (also RIPs) as information, plus the driver's media types (the print dialog goes by those). The ArgyllCMS folder
+   can be chosen by hand (setting `argyll_dir`, also used for spotread).
 2. **Layers.** A module imports only from its own layer or below. Everything outside `pdfdruck/gui/` and
    `app.py` runs without Qt, which is what makes the command line and most tests possible.
 3. **Processes.** pdfium is not thread-safe and heavy work must not freeze the interface, so page rendering

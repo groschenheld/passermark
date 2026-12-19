@@ -271,9 +271,9 @@ class MainWindow(MainDialogsMixin, MainCheckMixin, MainColourMixin, MainFileMixi
         from . import sidebarwin
 
         if sidebarwin.is_floating(self):
-            icon, tip = "sidebar_open", tr("Seitenleiste wieder andocken")
+            icon, tip = "sidebar_dock", tr("Seitenleiste wieder andocken")
         elif any(d.toggleViewAction().isChecked() for d in self._left_docks()):
-            icon, tip = "sidebar_close", tr("Seitenleiste als eigenes Fenster öffnen")
+            icon, tip = "sidebar_detach", tr("Seitenleiste als eigenes Fenster öffnen")
         else:
             icon, tip = "sidebar_open", tr("Seitenleiste einblenden")
         self.btn_sidebar.setIcon(svg_icon(icon))
