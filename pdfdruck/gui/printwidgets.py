@@ -247,6 +247,78 @@ class SideTab(QPushButton):
         super().leaveEvent(e)
 
 
+class ResetTab(QPushButton):
+    """Yellow square at the left edge under the Step & Repeat tab: all print settings back to the default
+    (1.21.7) – same shape as the tab, in the warning yellow (always with the reset icon, never colour alone)."""
+
+    W = SideTab.W
+    H = 36
+
+    def __init__(self, tip: str, parent=None):
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedSize(self.W, self.H)
+        self.setToolTip(tip)
+        self.setAccessibleName(tip)
+
+    def paintEvent(self, _e):
+        from PySide6.QtGui import QPainterPath
+
+        from .icons import pixmap
+
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect())
+        bg = QColor(theme.WARN)
+        if self.isDown():
+            bg = bg.darker(118)
+        elif self.underMouse():
+            bg = bg.lighter(110)
+        rad = 7.0
+        path = QPainterPath()
+        path.moveTo(r.right(), r.top())
+        path.lineTo(r.left() + rad, r.top())
+        path.quadTo(r.left(), r.top(), r.left(), r.top() + rad)
+        path.lineTo(r.left(), r.bottom() - rad)
+        path.quadTo(r.left(), r.bottom(), r.left() + rad, r.bottom())
+        path.lineTo(r.right(), r.bottom())
+        path.closeSubpath()
+        p.fillPath(path, bg)
+        size = 20
+        pm = pixmap("reset_defaults", theme.PAPER_INK, size)
+        p.drawPixmap(int((self.W - size) / 2), int((self.H - size) / 2), pm)
+        if self.hasFocus():
+            p.setPen(QPen(QColor(theme.PAPER_INK), 1, Qt.PenStyle.DotLine))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(r.adjusted(3, 3, -3, -3))
+        p.end()
+
+    def enterEvent(self, e):
+        self.update()
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self.update()
+        super().leaveEvent(e)
+
+
+def reset_button(text: str, tip: str) -> QPushButton:
+    """Yellow push button with the reset icon (1.21.7) – for the plan and poster window."""
+    from .icons import icon_in
+
+    b = QPushButton(icon_in("reset_defaults", theme.PAPER_INK), text)
+    b.setToolTip(tip)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    b.setObjectName("resetDefaults")
+    b.setStyleSheet(
+        f"QPushButton#resetDefaults {{ background: {theme.WARN}; color: {theme.PAPER_INK}; font-weight: bold; "
+        f"border: none; border-radius: 4px; padding: 4px 10px; }}"
+        f"QPushButton#resetDefaults:hover {{ background: {QColor(theme.WARN).lighter(110).name()}; }}"
+        f"QPushButton#resetDefaults:pressed {{ background: {QColor(theme.WARN).darker(118).name()}; }}"
+    )
+    return b
+
+
 class _print_pump:
     """Windows printing rasterises page by page in the main window (2–6 s for large sheets). In between the window
     may repaint and the heartbeat keeps running – input stays blocked until the end.

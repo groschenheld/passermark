@@ -3967,4 +3967,8 @@ MESSAGES = {
     "Rollen laut Gerät: {0}": "Rouleaux selon l'appareil : {0}",
     "Treiber – {0}": "Pilote – {0}",
     "Wo ArgyllCMS liegt (der Ordner mit chartread, targen … oder sein Ordner „bin“).": "Où se trouve ArgyllCMS (le dossier avec chartread, targen … ou son dossier « bin »).",
+    "Alle Einstellungen auf den gespeicherten Standard zurücksetzen – auch die Abweichungen einzelner Pläne und die Farbanpassung. Drucker, Dateien und Mengen bleiben.": "Rétablir tous les réglages par défaut enregistrés – y compris les écarts de chaque plan et l’ajustement des couleurs. L’imprimante, les fichiers et les quantités restent.",
+    "Alles auf Standard zurücksetzen – Seitenbereich, Exemplare, Anordnung, Step & Repeat, Optionen, Farbe, Anpassung. Nur der Drucker bleibt.": "Tout rétablir par défaut – plage de pages, copies, disposition, step & repeat, options, couleur, ajustement. Seule l’imprimante reste.",
+    "Auf Standard zurücksetzen": "Rétablir par défaut",
+    "Dieser Treiber nimmt kein PostScript an – Passermark sendet als Raster. Für PostScript den PS-Treiber des Geräts (z. B. „PS3“, „Fiery“) als eigenen Drucker einrichten.": "Ce pilote n’accepte pas le PostScript – Passermark envoie en raster. Pour le PostScript, installez le pilote PS de l’appareil (p. ex. « PS3 », « Fiery ») comme imprimante à part.",
 }

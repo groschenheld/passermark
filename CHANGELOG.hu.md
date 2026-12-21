@@ -5,6 +5,13 @@
 > Ez a változásnapló a **1.10.0-tól kezdve** tartalmazza magyarul. A teljes változástörténet:
 > [CHANGELOG.md](CHANGELOG.md) (angolul) vagy [CHANGELOG.de.md](CHANGELOG.de.md) (németül).
 
+## 1.21.7
+
+- Visszaállítás a nyomtatási párbeszédben: sárga mező visszaállító szimbólummal áll közvetlenül a lépés-és-ismétlés fül alatt. Mindent visszaállít, a lépés-és-ismétlést is a 2. lépéssel együtt; csak a nyomtató marad. A Windowsos nyomtatási módszer is megmarad - nyomtatónként tárolódik, nem az egyes munkához tartozik.
+- Terv- és plakát ablak: a korábbi „Standard" gomb most sárga, neve „Visszaállítás alapértékre"; az egyes tervek eltéréseit is eldobja; nyomtató, fájlok és mennyiségek maradnak.
+- PostScript-jelzés Windows alatt: ha a „PostScript" van kiválasztva, a nyomtatási párbeszéd a háttérben egyszer lekérdezi az illesztőt. Ha az illesztő nem tud PostScriptet, a „Nyomtatási módszer" alatt jelzés áll, hogy raszterként kerül elküldésre; a nagy munkákra szóló figyelmeztetés ilyen nyomtatónál már nem kínál „küldés PostScripttel" lehetőséget.
+- Több mérési pont a druck-vorschau.log-ban: a küldés részenként kerül rögzítésre - előkészítés, kitevés, mentés, szín, illesztő; a íváttekintés méri a teljes időt a kattintástól az ablakig, és azt, mennyi ideig tart az ablak felépítése az előnézeti képekkel; továbbá mérve: oldalformátumok, lépés-és-ismétlés, és a nyomatóváltás.
+
 ## 1.21.6
 
 - Teszttáblák: az ArgyllCMS készíti most a tesztcsíkokat, a választott mérőeszközhöz illően, például i1Pro, i1Pro3+ vagy ColorMunki. Gyors kb. 250 mező, teljes kb. 950, szürkeárnyalat 50 vagy 100. Papír A4, A3, Letter vagy saját tekercsméret szézség szor hossz; tartalom szürkéklinis, a három csatorna lefutásai és vörös, zöld, kék, valamint egyenletesen elosztott kevert színek, amelyeket az ArgyllCMS kiegészít. Az ablak megmutatja, hány csík jut oldalra.
@@ -862,6 +869,7 @@
   Code 128 saját olvasóval, ellenőrző összeggel
 - Javítva: a változó adatok az elosztás kiválasztása nélkül „rekordonként a teljes dokumentum másolatát”
   használták a „minden lapon a következő rekord” helyett
+
 
 
 

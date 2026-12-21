@@ -148,6 +148,7 @@ class PrintDeviceMixin:
         cmb.setItemText(0, tr("Vorgabe aus den Einstellungen: {0}").format(tr(text)))
         cmb.setCurrentIndex(max(0, cmb.findData(printers_win.printer_mode(name) if name else "")))
         cmb.setEnabled(bool(name) and not direct)
+        self._method_direct = direct
         cmb.setToolTip(
             tr("Direktdruck: Das PDF geht ohne Treiber ans Gerät.")
             if direct
@@ -157,6 +158,57 @@ class PrintDeviceMixin:
             )
         )
         cmb.blockSignals(False)
+        self._method_hint(name, direct)
+
+    def _method_hint(self, name: str = "", direct: bool = False):
+        """1.21.7: "PostScript" chosen (here or as the default) but the driver has no PostScript passthrough –
+        Passermark then prints as raster. The driver is asked once in the background (cached)."""
+        lbl = getattr(self, "lbl_wmethod", None)
+        if lbl is None:
+            return
+        from .. import printers_win
+
+        if not name or direct or printers_win.print_settings(name)[0] != "postscript":
+            lbl.setVisible(False)
+            return
+        known = printers_win.postscript_known(name)
+        if known is None:
+            job = self.__dict__.setdefault("_ps_jobs", {})
+            if name not in job:
+                job[name] = {"done": False}
+
+                def run(j=job[name]):
+                    try:
+                        printers_win.postscript_capable(name)
+                    finally:
+                        j["done"] = True
+
+                import threading
+
+                threading.Thread(target=run, daemon=True).start()
+            if not job[name]["done"]:
+                from PySide6.QtCore import QTimer
+
+                QTimer.singleShot(250, lambda: self._method_hint_again(name))
+                lbl.setVisible(False)
+                return
+        if known is False:
+            lbl.setText(
+                "⚠ "
+                + tr(
+                    "Dieser Treiber nimmt kein PostScript an – Passermark sendet als Raster. Für PostScript den "
+                    "PS-Treiber des Geräts (z. B. „PS3“, „Fiery“) als eigenen Drucker einrichten."
+                )
+            )
+            lbl.setStyleSheet(f"color: {theme.WARN};")
+            lbl.setVisible(True)
+        else:
+            lbl.setVisible(False)
+
+    def _method_hint_again(self, name: str):
+        p = self.cmb_printer.currentData()
+        if p is not None and p.name == name:
+            self._method_hint(name, getattr(self, "_method_direct", False))
 
     def _method_changed(self, _i=None):
         p = self.cmb_printer.currentData()
@@ -169,9 +221,18 @@ class PrintDeviceMixin:
             printers_win.set_printer_mode(p.name, cmb.currentData() or "")
         except OSError as e:
             QMessageBox.warning(self, tr("Druckmethode"), str(e))
+        self._method_hint(p.name, getattr(self, "_method_direct", False))
         self._update_adjust()
 
     def _printer_changed(self, _idx):
+        diag = getattr(self, "diag", None)
+        if diag is None:
+            self._printer_changed_now()
+            return
+        with diag.step("druckerwechsel"):
+            self._printer_changed_now()
+
+    def _printer_changed_now(self):
         p: printers.PrinterInfo = self.cmb_printer.currentData()
         if p is None:
             return

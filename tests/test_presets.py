@@ -201,6 +201,13 @@ _ss = pdlg._spreads(list(range(len(pdlg.doc))), _s)
 assert _ss.step_repeat and pdlg._spr_doc is not None and len(pdlg._spr_pages) >= 1
 pdlg._spr_active = True
 assert pdlg._print_doc() is pdlg._spr_doc and pdlg._base_print_doc() is not pdlg._spr_doc
+# 1.21.7: yellow "Auf Standard zurücksetzen" – layout incl. step & repeat back to the default, printer stays
+_loaded, _orig_load, _printer_before = [], pdlg._load_layout, s.printer
+pdlg._load_layout = _loaded.append
+pdlg._reset_all()
+pdlg._load_layout = _orig_load
+assert _loaded and _loaded[-1] == LayoutSettings.from_dict(s.cfg.get("layout")) and not _loaded[-1].step_repeat
+assert s.printer == _printer_before
 from pdfdruck.gui.vdpdialog import VdpDialog
 vd = VdpDialog(None, pdfium.PdfDocument(sys.argv[1]), 0)
 vd._add("qr"); vd._add("ean13"); vd._select(0); vd._delete(); vd._refresh(); n_before = len(vd.fields); vd._reset(); vd._add("qr"); vd._add("ean13")
