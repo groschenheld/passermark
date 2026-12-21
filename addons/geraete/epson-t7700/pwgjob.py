@@ -13,8 +13,9 @@ Facts found at the device (Epson print program, Nov./Dec. 2026):
     path mismatch".
   * The roll length is the page length; shortest page 220 mm (shorter pages are filled up with white).
   * Copies are repeated pages in one data stream (the job has copies = 1).
-Rendering is done in strips by the core (``api.raster.render_bands``), the calibration per material is applied
-to every strip, rows are compressed with ``api.pwg.encode_rows``.
+Rendering is done in strips by the core (``api.raster.render_bands``); from 1.21.5 the core applies the
+calibration of the print condition (fine correction and quick adjustment) to every strip itself. Rows are
+compressed with ``api.pwg.encode_rows``.
 """
 
 from __future__ import annotations
@@ -22,8 +23,6 @@ from __future__ import annotations
 import math
 
 import numpy as np
-
-from . import calib
 
 BAND_ROWS = 512
 MIN_LENGTH_MM = 220.0
@@ -150,7 +149,6 @@ def write_pages(
     source: str,
     media_type: str,
     quality: int,
-    lut=None,
     copies: int = 1,
     progress=None,
     cancelled=None,
@@ -186,7 +184,7 @@ def write_pages(
             band = np.full((n, W, channels), 255, np.uint8)
             w = min(W, g["content_w"], a.shape[1])
             band[:, :w] = a[:n, :w]
-            rows.add(calib.apply(band, lut))
+            rows.add(band)
             done += n
             if progress is not None:
                 progress((i + done / g["height_px"]) / len(sizes))

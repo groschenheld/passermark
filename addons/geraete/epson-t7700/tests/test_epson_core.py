@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Passermark – Copyright (C) 2026 Hias
-"""The add-on in the real framework (pdfdruck/addons.py, Passermark 1.21): installed from its folder, loaded by
-the manager, rolls, plan defaults and the print route through the core's own calls – against a fake Epson on
+"""The add-on in the real framework (pdfdruck/addons.py, Passermark 1.21.5): installed from its folder, loaded by
+the manager, rolls, rotation and the print route through the core's own calls – against a fake Epson on
 localhost. Settings, logs and add-ons go into temporary folders, never into the real ones."""
 
 import importlib.util
+import json
 import os
 import sys
 import tempfile
@@ -24,6 +25,18 @@ def _framework():
 
 
 addons = _framework()
+
+
+def _too_old() -> str:
+    """The core's version if it is older than the add-on's "requires" (the manager would not load it), else ""."""
+    with open(os.path.join(ADDON, "addon.json"), encoding="utf-8") as f:
+        need = json.load(f)["requires"]
+    have = str(getattr(sys.modules.get("pdfdruck"), "__version__", "0"))
+
+    def key(v):
+        return tuple(int(x) for x in v.split(".")[:3] if x.isdigit())
+
+    return have if key(have) < key(need) else ""
 
 
 def _loaded(uri: str):
@@ -65,6 +78,7 @@ def test_installed_loaded_and_matched():
         assert [k for _lo, k, _l in m.routes(PRINTER)] == ["epson-ipp"]
         assert m.chosen_route(PRINTER) == (lo, "epson-ipp")
         assert m.plan_defaults(PRINTER, "plan") == {} and m.plan_defaults(PRINTER, "poster") == {}
+        assert lo.routes["epson-ipp"].get("calibrate") is True  # the core calibrates the strips (1.21.5)
     finally:
         fake.stop()
 
@@ -88,8 +102,7 @@ def test_rotation_as_hias_wants_it():
 
 
 def test_rolls_through_the_core():
-    """The core asks the add-on for the rolls; the media names become rows of the calibration table – also after a
-    restart (the add-on keeps them in its settings)."""
+    """The core asks the add-on for the rolls: width, the device's paper name, the roll on the device."""
     fake = FakeEpson(rolls=[media_col("roll-1", 914.0, "stationery"), media_col("roll-2", 1117.6, "com.epson-matte")])
     try:
         m, lo = _loaded(fake.start())
@@ -100,11 +113,6 @@ def test_rolls_through_the_core():
             ("roll-2", 1117.6, "Matte"),
         ]
         assert lo.media == ["Matte", "Plain Paper"]
-        addons.reset()  # like a restart: the core forgets lo.media, the rows stay in the add-on's settings
-        m2 = addons.manager()
-        m2.load()
-        assert m2.loaded["epson-t7700"].media == []
-        assert {"Matte", "Plain Paper"} <= set(addons.settings_of("epson-t7700")["table"])
     finally:
         fake.stop()
 
@@ -142,6 +150,48 @@ def test_print_route_through_the_core():
         fake.stop()
 
 
+def test_core_calibrates_the_epson_strips():
+    """1.21.5: the route asks the core to calibrate. Nothing set -> the raster goes out untouched; quick adjustment
+    brightness +25 -> lighter; the old table value of 0.1 for "Plain Paper" becomes the fine correction of the
+    print condition (Epson + Plain Paper + colour) and lightens every print on it."""
+    pp = core("planprint")
+    calib = core("calib")
+    pwgraster = core("pwgraster")
+    fake = FakeEpson(rolls=[media_col("roll-1", 914.0, "stationery")])
+    try:
+        m, lo = _loaded(fake.start())
+        found, _who = m.rolls(PRINTER)
+        assert found[0].media == "Plain Paper"
+        via = pp.addon_route(PRINTER)
+        assert via == (lo, "epson-ipp") and m.route_option(lo, "epson-ipp", "calibrate")
+        pdf = os.path.join(TMP, "grey.pdf")
+        make_pdf(pdf, 914, 300, color=(0.5, 0.5, 0.5))
+        piece = types.SimpleNamespace(across=914.0, along=300.0, rotated=False)
+        run_ = types.SimpleNamespace(pieces=[(piece, 0, 0)], copies=1)
+        sess = types.SimpleNamespace(cfg={"calibration_dir": tempfile.mkdtemp(prefix="pm-epson-cal-")})
+        y, x = int(25 / 25.4 * 600), int(35 / 25.4 * 600)
+
+        def grey(st):
+            pp._send_addon(via, [pp._part(pdf, run_, found[0], "t", {})], PRINTER, 1, "t", st, None, False, sess)
+            doc = [d for op, _r, d in fake.requests if op == 0x0002][-1]
+            ((_hd, img),) = pwgraster.read(doc)
+            assert (img[int(250 / 25.4 * 600)] == 255).all()  # paper white stays white
+            return int(img[y, x, 0])
+
+        v0 = grey(pp.PlanSettings(color="color"))
+        assert 120 <= v0 <= 136, v0  # nothing set: untouched
+        v1 = grey(pp.PlanSettings(color="color", adj_brightness=25))
+        assert v1 > v0 + 10, (v0, v1)  # quick adjustment: lighter
+        addons.save_settings_of("epson-t7700", {"table": {"Plain Paper": {"brightness": 30}}})
+        st = pp.PlanSettings(color="color")
+        v2 = grey(st)
+        assert v2 > v0 + 10, (v0, v2)  # the table of 0.1 became the fine correction
+        cond = pp.print_condition(PRINTER, found[0], st)
+        assert calib.load(cond, sess.cfg)["fine"]["brightness"] == 30
+    finally:
+        fake.stop()
+
+
 def test_stop_reaches_the_user():
     """A refused roll/paper stops in check: the core raises AddonError with the add-on's text, nothing printed."""
     fake = FakeEpson(reject={"media-col"})
@@ -165,5 +215,8 @@ def test_stop_reaches_the_user():
 if __name__ == "__main__":
     if addons is None:
         print("skipped: this Passermark has no add-on framework (pdfdruck/addons.py, 1.21)")
+        sys.exit(0)
+    if _too_old():
+        print(f"skipped: Passermark {_too_old()} is older than the add-on needs (addon.json requires)")
         sys.exit(0)
     run(dict(globals()))

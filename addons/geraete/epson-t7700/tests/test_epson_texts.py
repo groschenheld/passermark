@@ -33,7 +33,7 @@ def texts() -> set:
                     out.add(n.args[0].value)
     spec = load_addon().SETTINGS
     out.add(spec["title"])
-    out.update(c["label"] for c in spec["table"]["columns"])
+    out.update(c["label"] for c in (spec.get("table") or {}).get("columns", []))
     for f in spec["fields"]:
         out.add(f["label"])
         out.update(t for _k, t in f.get("choices", []))

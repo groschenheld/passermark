@@ -62,7 +62,7 @@ def load_addon():
 
 
 def submodule(name: str):
-    """A module of the add-on (route, device, calib …)."""
+    """A module of the add-on (route, device, pwgjob …)."""
     load_addon()
     return importlib.import_module(f"{PKG}.{name}")
 
@@ -101,7 +101,7 @@ class Api:
     """Stand-in for add-on API 1: records the hooks, keeps settings in memory, logs into a list."""
 
     def __init__(self, device_uri: str = "", settings: dict | None = None, lang: str = ""):
-        self.version = "1.21.0"
+        self.version = "1.21.5"
         self.logs: list = []
         self._settings = dict(settings or {})
         self._uri = device_uri
@@ -145,9 +145,9 @@ class Api:
         """Register the plan defaults hook."""
         self.hooks["plan_defaults"] = fn
 
-    def add_route(self, key, label, send, check=None):
-        """Register a print route."""
-        self.routes[key] = {"label": label, "send": send, "check": check}
+    def add_route(self, key, label, send, check=None, calibrate=False, **_more):
+        """Register a print route (calibrate=True from 1.21.5: the core calibrates the strips)."""
+        self.routes[key] = {"label": label, "send": send, "check": check, "calibrate": bool(calibrate)}
 
     def add_settings(self, spec):
         """Register the settings description."""

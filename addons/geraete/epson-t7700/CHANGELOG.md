@@ -2,6 +2,19 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 0.2.0
+
+Needs Passermark 1.21.5. Not yet confirmed at the device.
+
+### Calibration
+
+- The calibration is now done by the core (print condition = printer + material + colour/greyscale, "Anpassung:" (adjustment) in the plan/poster window). The route "Epson IPP (add-on)" is registered with `calibrate=True`; the core applies fine correction and adjustment to every strip.
+- The add-on no longer lays a curve of its own on the raster. The module `calib.py` and its test are gone.
+- The table "Kalibrierung je Material" (calibration per material) is removed from the settings; only the quality is left there. The old values stay stored; the core takes them over once as fine correction.
+- Papers read are no longer kept as empty rows in the settings.
+- On printing, the log shows `calibrated` (whether the core changes the strips) instead of the add-on's own values.
+- New test `test_core_calibrates_the_epson_strips`: print through the real core 1.21.5 to the fake Epson. With nothing set the raster goes out unchanged, adjustment +25 lightens, the old table value becomes the fine correction.
+
 ## 0.1.1
 
 Still needs Passermark 1.21.0. Not yet confirmed at the device.

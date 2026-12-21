@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Passermark – Copyright (C) 2026 Hias
 """PWG raster for the Epson: page = roll width in whole points, roll in MediaPosition, shortest length, copies as
-pages, row compression lossless, calibration applied, paper white stays white."""
+pages, row compression lossless, no own curve, paper white stays white."""
 
 import io
 import os
@@ -11,14 +11,13 @@ import numpy as np
 from _stub import Api, core, make_pdf, run, submodule
 
 pwgjob = submodule("pwgjob")
-calib = submodule("calib")
 pwgraster = core("pwgraster")
 TMP = tempfile.mkdtemp(prefix="pm-epson-pwg-")
 
 
 def _write(pdf, **kw):
     args = dict(dpi=100, gray=False, crisp=True, roll_width_mm=914.0, source="roll-1", media_type="stationery")
-    args.update(quality=5, lut=None, copies=1)
+    args.update(quality=5, copies=1)
     args.update(kw)
     buf = io.BytesIO()
     info = pwgjob.write_pages(Api(), pdf, buf, **args)
@@ -97,16 +96,14 @@ def test_rows_lossless_across_bands_and_long_runs():
     assert np.array_equal(out, img)
 
 
-def test_calibration_applied_white_kept():
-    """A darkening calibration changes the grey of the rectangle, the paper stays exactly white."""
+def test_strips_go_out_as_the_core_rendered_them():
+    """No curve of its own (the core calibrates the strips from 1.21.5): 50 % grey stays 50 %, paper stays white."""
     pdf = os.path.join(TMP, "c.pdf")
     make_pdf(pdf, 594, 250, color=(0.5, 0.5, 0.5))
     y, x = int(25 / 25.4 * 100), int(35 / 25.4 * 100)
     _i, plain = _write(pdf, gray=True)
-    lut = calib.tables(calib.values({"brightness": -40}), gray=True)
-    _i, dark = _write(pdf, gray=True, lut=lut)
-    assert dark[0][1][y, x, 0] < plain[0][1][y, x, 0]
-    assert (dark[0][1][int(200 / 25.4 * 100)] == 255).all()
+    assert abs(int(plain[0][1][y, x, 0]) - 128) <= 2, plain[0][1][y, x]
+    assert (plain[0][1][int(200 / 25.4 * 100)] == 255).all()
 
 
 def test_cancel():

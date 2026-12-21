@@ -2,17 +2,17 @@
 
 **English** · [Deutsch](README.de.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
 
-Version 0.1.1 · needs Passermark 1.21.0 (add-on API 1) · GPL-3.0-or-later
+Version 0.2.0 · needs Passermark 1.21.5 (add-on API 1) · GPL-3.0-or-later
 
-This add-on prints plans and posters straight to the Epson over IPP, without a printer driver. It reads the rolls and the paper from the device and has a calibration per material. Without the add-on installed, nothing changes in Passermark.
+This add-on prints plans and posters straight to the Epson over IPP, without a printer driver. It reads the rolls and the paper from the device. The calibration is done by the core. Without the add-on installed, nothing changes in Passermark.
 
 ## What the add-on registers
 
 | Hook | Effect |
 |---|---|
-| `on_rolls` | Rolls read from the device over IPP: first an IPP port named in the address itself (machine fleet in ports mode, 6310 …), then `ipps` on 631 and 443 as in the core, last plain `ipp` on 631 (machine fleet with its own IP). Ports of socket and LPD queues (9100, 515) are never asked. Read are width, paper, grammage. Every paper read is kept as a row of the calibration, also across a restart. If the device does not answer, Passermark reads the rolls as before. |
-| `add_route` "Epson IPP (add-on)" | Own print route next to driver, IPP, LPR and 9100. Chosen under "Print route …". |
-| `add_settings` | Quality (high/normal) and calibration per material. |
+| `on_rolls` | Rolls read from the device over IPP: first an IPP port named in the address itself (machine fleet in ports mode, 6310 …), then `ipps` on 631 and 443 as in the core, last plain `ipp` on 631 (machine fleet with its own IP). Ports of socket and LPD queues (9100, 515) are never asked. Read are width, paper, grammage. If the device does not answer, Passermark reads the rolls as before. |
+| `add_route` "Epson IPP (add-on)" | Own print route next to driver, IPP, LPR and 9100, registered with `calibrate=True`: the core applies the calibration to every strip. Chosen under "Print route …". |
+| `add_settings` | Quality (high/normal). |
 
 Margins, roll choice and rotation are decided by the core. The add-on prints exactly the page the core has computed. It registers no orientation default of its own: with "Lage" (orientation) set to automatic, the core takes the roll that uses the least paper and trims up to 3 mm of edge (the 5 mm margin of plans stays white). So an A2 goes across the 594 roll, an A1 across the 841 roll and an A0 along the 841 roll. Anyone who saved "Lage" as their own default sets it to automatic and saves again.
 
@@ -49,27 +49,18 @@ From the user manual of the SC-T7700D series (CMP0316-06, German edition). These
 
 More: roll width 254 to 1118 mm, shortest length 220 mm (p. 80, 259). Below 1.5 m of paper left the device ejects the roll (p. 62). If the end of the roll runs into the print, the print is distorted (p. 80). If the paper type at the device does not match the paper, colours get uneven and the surface scuffs (p. 61).
 
-## Calibration per material
+## Calibration
 
-Every material read on a roll gets a row with brightness, contrast and colour temperature (each −50 to +50).
+From 0.2.0 on the core calibrates (Passermark 1.21.5): per print condition (printer + material + colour/greyscale), with "Anpassung:" (adjustment) in the plan/poster window and "Für dieses Material speichern" (save for this material). The add-on registers its print route with `calibrate=True`. So the core applies the fine correction and the adjustment to every strip the add-on rasterises. The add-on itself no longer lays a curve on top, which would correct twice.
 
-- Out of the box everything is 0. The raster then goes out unchanged.
-- Paper white and black never move: no tone on blank paper, no grey instead of black.
-- Greyscale jobs only get brightness and contrast. Colour temperature would tint the grey and is not applied there.
-- The calibration only works on the "Epson IPP (add-on)" route. Over the Windows driver, LPR and 9100, Passermark prints unchanged as before.
-
-The rows appear once the add-on has seen a paper: when reading the rolls, or at the latest on the first print over "Epson IPP (add-on)" ("Check" is enough).
-- "Read rolls again" in the plan dialog only asks the add-on from Passermark 1.21.1 on. With 1.21.0 the list only fills on printing.
-- If the rolls show "(IPP)" instead of "vom Gerät (Addon)" (from the device, add-on), the core read them itself because the add-on did not reach the device.
-- The calibration always applies anyway: on printing, the add-on takes the paper name from the device. When the core reads the rolls itself, the paper is called "stationery" there instead of "Plain Paper".
-- If the list stays empty even after a print, the add-on did not reach the device. Addons → Epson → "Protokoll" (the log; the core has no English label for it yet) shows why (`rolls: device not reachable` with address and error).
-
-The material name comes from the device, e.g. "Plain Paper", "Premium Glossy" or the name of a user paper. It is deliberately not translated, because it is also the key of the calibration row.
+- The table "Kalibrierung je Material" (calibration per material) of 0.1 is gone. Its values stay in the add-on's settings. The core takes them over once as fine correction of the print condition.
+- The material is the paper name from the device, e.g. "Plain Paper", "Premium Glossy" or the name of a user paper. It is deliberately not translated.
+- If the rolls show "(IPP)" instead of "vom Gerät (Addon)" (from the device, add-on), the core read them itself because the add-on did not reach the device. The paper is then called "stationery" instead of "Plain Paper" and is a different material for the core. Addons → Epson → "Protokoll" (the log) shows why (`rolls: device not reachable` with address and error).
 
 ## Known pitfalls
 
 - If the Epson is set to "paper setting mismatch → hold job" (see type matching and error notice above) and the paper type at the device does not match the job, the job is held. The add-on reports this. Releasing or cancelling the job has to be done at the device.
-- Several user papers share the media type `com.epson-usersetting`. For the calibration the add-on can only tell them apart if the device reports a name (`media-info`).
+- Several user papers share the media type `com.epson-usersetting`. As materials they only differ if the device reports a name (`media-info`).
 - The device address comes from the core (port, registry, administration). A WSD port has no address: then enter the address under "Print route …".
 
 ## Test list at the device
@@ -80,17 +71,16 @@ Error logs must be on before testing. After the test, send the report as usual; 
 2. Small plan in greyscale on roll 1: prints, no hold, really grey.
 3. Large plan that used to be set across the roll and cut off: now lies along the roll, is complete, margins are right. Note the roll's "Ränder oben/unten" at the device first. If the margin warning appears, print once with 15 mm and once with 3/3.
 4. Large, complex CAD plan: note the time and the result.
-5. Poster in colour: compare the colour with and without calibration. Note "Ziel wählen" at the device.
+5. Poster in colour: print with "Anpassung:" (adjustment) brightness +20, it must be lighter; afterwards the adjustment is back at 0. Note "Ziel wählen" at the device.
 6. Set a wrong paper type at the device: message instead of a silent hold.
 
 ## Tests
 
 ```
-python3 addons/geraete/epson-t7700/tests/test_epson_calib.py
 python3 addons/geraete/epson-t7700/tests/test_epson_core.py
 python3 addons/geraete/epson-t7700/tests/test_epson_pwg.py
 python3 addons/geraete/epson-t7700/tests/test_epson_route.py
 python3 addons/geraete/epson-t7700/tests/test_epson_texts.py
 ```
 
-`test_epson_core.py` loads the add-on through the real framework (`pdfdruck/addons.py`) and prints through the core. The other tests run against an API stub (`tests/_stub.py`). In all of them the printer is a fake Epson on localhost (IPP over HTTP).
+`test_epson_core.py` loads the add-on through the real framework (`pdfdruck/addons.py`) and prints through the core. With a core older than 1.21.5 it reports "skipped". The other tests run against an API stub (`tests/_stub.py`). In all of them the printer is a fake Epson on localhost (IPP over HTTP).

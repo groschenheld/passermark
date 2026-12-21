@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 0.2.0
+
+Braucht Passermark 1.21.5. Am Gerät noch nicht bestätigt.
+
+### Kalibrierung
+
+- Die Kalibrierung macht jetzt der Kern (Druckbedingung = Drucker + Material + Farbe/Graustufen, „Anpassung:“ im Plan-/Posterfenster). Der Druckweg „Epson IPP (Zusatz)“ ist mit `calibrate=True` angemeldet, der Kern wendet Feinkorrektur und Anpassung auf jeden Streifen an.
+- Der Zusatz legt keine eigene Kurve mehr über den Raster. Das Modul `calib.py` und sein Test sind entfallen.
+- Die Tabelle „Kalibrierung je Material“ ist aus den Einstellungen entfernt, dort steht nur noch die Qualität. Die alten Werte bleiben gespeichert, der Kern übernimmt sie einmal als Feinkorrektur.
+- Gelesene Papiere werden nicht mehr als leere Zeilen in den Einstellungen gemerkt.
+- Im Protokoll steht beim Druck `calibrated` (ob der Kern die Streifen ändert) statt der eigenen Werte.
+- Neuer Test `test_core_calibrates_the_epson_strips`: Druck über den echten Kern 1.21.5 an den nachgebauten Epson. Ohne Einstellung geht der Raster unverändert hinaus, Anpassung +25 hellt auf, der alte Tabellenwert wird zur Feinkorrektur.
+
 ## 0.1.1
 
 Braucht weiter Passermark 1.21.0. Am Gerät noch nicht bestätigt.
