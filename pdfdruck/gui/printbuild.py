@@ -30,7 +30,7 @@ from .. import layout
 from ..l10n import tr
 from . import theme
 from .common import CollapsibleSection, fill_combo
-from .printwidgets import PageBox, SideTab
+from .printwidgets import PageBox, ResetTab, SideTab
 
 
 class PrintBuildMixin:
@@ -115,6 +115,11 @@ class PrintBuildMixin:
                 self.cmb_wmethod.addItem(tr(text), val)
             self.cmb_wmethod.currentIndexChanged.connect(self._method_changed)
             f.addRow(tr("Druckmethode:"), self.cmb_wmethod)
+            # 1.21.7: PostScript chosen but the driver takes none -> it is printed as raster, say so
+            self.lbl_wmethod = QLabel()
+            self.lbl_wmethod.setWordWrap(True)
+            self.lbl_wmethod.setVisible(False)
+            f.addRow("", self.lbl_wmethod)
         # only when saving as PDF: password protection
         self.pw_box = QWidget()
         pv = QVBoxLayout(self.pw_box)
@@ -222,6 +227,14 @@ class PrintBuildMixin:
         _tabcol = QVBoxLayout()
         _tabcol.setContentsMargins(0, 40, 0, 0)
         _tabcol.addWidget(self.btn_srwin)
+        _tabcol.addSpacing(8)
+        self.btn_defaults = ResetTab(
+            tr(
+                "Alles auf Standard zurücksetzen – Seitenbereich, Exemplare, Anordnung, Step & Repeat, Optionen, Farbe, Anpassung. Nur der Drucker bleibt."
+            )
+        )
+        self.btn_defaults.clicked.connect(self._reset_all)
+        _tabcol.addWidget(self.btn_defaults)
         _tabcol.addStretch(1)
         _m = self._root.contentsMargins()
         self._root.setContentsMargins(0, _m.top(), _m.right(), _m.bottom())

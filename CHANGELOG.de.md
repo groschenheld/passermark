@@ -2,6 +2,13 @@
 
 **English:** [CHANGELOG.md](CHANGELOG.md) · **Deutsch** · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.7
+
+- Zurücksetzen im Druckdialog: Ein gelbes Feld mit Rücksetz-Symbol steht direkt unter dem Step-&-Repeat-Reiter. Es setzt alles zurück, auch Step & Repeat mit Schritt 2; nur der Drucker bleibt. Die Windows-Druckmethode bleibt ebenfalls stehen - sie ist pro Drucker gespeichert und gehört nicht zum einzelnen Auftrag.
+- Plan- und Posterfenster: Der bisherige Knopf „Standard" ist jetzt gelb und heißt „Auf Standard zurücksetzen"; er verwirft auch die Abweichungen einzelner Pläne; Drucker, Dateien und Mengen bleiben.
+- PostScript-Hinweis unter Windows: Ist „PostScript" gewählt, fragt der Druckdialog den Treiber einmal im Hintergrund ab. Kann der Treiber kein PostScript, steht unter „Druckmethode" ein Hinweis, dass als Raster gesendet wird; die Warnung vor großen Aufträgen bietet bei so einem Drucker „Mit PostScript senden" nicht mehr an.
+- Mehr Messpunkte in druck-vorschau.log: Das Senden wird in Teilen festgehalten - vorbereiten, setzen, speichern, Farbe, Treiber; die Bogenübersicht misst die Gesamtzeit vom Klick bis zum Fenster und wie lange das Fenster mit den Vorschaubildern zum Aufbauen braucht; außerdem gemessen: Seitenformate, Step & Repeat und der Druckerwechsel.
+
 ## 1.21.6
 
 - Testsätze: ArgyllCMS erzeugt jetzt die Teststreifen, passend zum gewählten Messgerät, z. B. i1Pro, i1Pro3+ oder ColorMunki. Schnell rund 250 Felder, voll rund 950, Graustufen 50 oder 100. Papier A4, A3, Letter oder eine eigene Rollengröße Breite mal Länge; Inhalt Graukeil, die Verläufe der drei Kanäle und Rot, Grün und Blau, dazu gleichmäßig verteilte Mischfarben, die ArgyllCMS ergänzt. Das Fenster zeigt, wie viele Streifen je Seite herauskommen.
@@ -1294,6 +1301,7 @@ Erste Version von Passermark, aufgebaut auf pdfToolkit 1.4.0 (alle Funktionen ü
   - Beschneiden auf Zielformat mit beidseitig gleichem Überstand, Hoch-/Querformat folgt der Seite
 - Eigenständig installierbar neben pdfToolkit (eigene Pfade, Admin-Helfer, Polkit-Regel, Einzelinstanz)
 - Eigenes Icon; alle Texte in Deutsch, Englisch, Ungarisch, Spanisch, Französisch
+
 
 
 

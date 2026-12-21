@@ -158,9 +158,20 @@ On Windows `printers_win._open_dc` checks the paper the driver really took: turn
 The way to the Windows driver (raster, raster + JPEG, PostScript, vector) is chosen per printer in the print
 dialog (*Druckmethode*, setting `win_print_modes`; default File → Settings). Before a raster job of more than about
 1.5 GB (`printers_win.raster_estimate`) the print dialog warns and offers PostScript for this printer.
+1.21.7: with *PostScript* chosen but a driver without PostScript passthrough the print dialog says that it is sent as
+raster (`printers_win.postscript_capable`, asked once in the background and learned from every job; the warning
+before a large job then offers no PostScript).
 The print dialog times itself (`gui/printdiag.py`, 1.21.6): blocks of the window, slow steps (sheets, preview in
 the program or from the render process, sending) go into `druck-vorschau.log`, which bug reports include; the preview is
-rendered again only when a setting or its size changed (`_timed_preview`).
+rendered again only when a setting or its size changed (`_timed_preview`). 1.21.7 adds the page sizes, booklet
+spreads, step & repeat (step 2, window, output as a document), the printer change, the sheet overview (whole time and
+building the window) and the parts of sending (`printjob.submit_document(timing=…)`: vorbereiten, setzen, speichern,
+farbe, treiber – in the lines `senden-ende`/`senden-fehler`).
+**Reset to default** (1.21.7): the yellow button under the *Step & Repeat* tab of the print dialog
+(`printwidgets.ResetTab`, `_reset_all`) sets everything back – page range, copies, arrangement incl. step & repeat,
+driver options, colour/material, presets, quick adjustment; only the printer stays. In the plan and poster window the
+yellow *Auf Standard zurücksetzen* (`printwidgets.reset_button`, `_load_standard`) goes back to the saved default and
+also drops the deviations of single plans; printer, files and quantities stay.
 
 1.20.3 – plan and poster printing itself is as in 1.20.2 (the attempts at roll and driver hand-over for the
 ColorWave/Epson were taken back). The plan check gained speed in general: parts a profile switches off entirely

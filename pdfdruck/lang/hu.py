@@ -3967,4 +3967,8 @@ MESSAGES = {
     "Rollen laut Gerät: {0}": "Tekercsek a készülék szerint: {0}",
     "Treiber – {0}": "Meghajtó – {0}",
     "Wo ArgyllCMS liegt (der Ordner mit chartread, targen … oder sein Ordner „bin“).": "Hol van az ArgyllCMS (a chartread, targen … mappája vagy annak „bin” mappája).",
+    "Alle Einstellungen auf den gespeicherten Standard zurücksetzen – auch die Abweichungen einzelner Pläne und die Farbanpassung. Drucker, Dateien und Mengen bleiben.": "Minden beállítás visszaállítása a mentett alapértékre – az egyes tervek eltéréseivel és a színigazítással együtt. A nyomtató, a fájlok és a mennyiségek maradnak.",
+    "Alles auf Standard zurücksetzen – Seitenbereich, Exemplare, Anordnung, Step & Repeat, Optionen, Farbe, Anpassung. Nur der Drucker bleibt.": "Minden visszaállítása alapértékre – oldaltartomány, példányszám, elrendezés, step & repeat, beállítások, szín, igazítás. Csak a nyomtató marad.",
+    "Auf Standard zurücksetzen": "Visszaállítás alapértékre",
+    "Dieser Treiber nimmt kein PostScript an – Passermark sendet als Raster. Für PostScript den PS-Treiber des Geräts (z. B. „PS3“, „Fiery“) als eigenen Drucker einrichten.": "Ez az illesztőprogram nem fogad PostScriptet – a Passermark raszterként küldi. PostScripthez állítsa be az eszköz PS-illesztőprogramját (pl. „PS3”, „Fiery”) külön nyomtatóként.",
 }

@@ -62,6 +62,9 @@ def test_send_prepared_switches_off_only_on_request(monkeypatch=None):
         printjob.send_prepared(s, "P", caps, job, "t", {printers.COLOR_OFF_KEY: "1"}, 1, True, sent)
         assert sent_opts[-1]["CNColorAdjust"] == "Off" and sent["CNColorAdjust"] == "Off"
         assert printers.COLOR_OFF_KEY not in sent_opts[-1]
+        t = {}
+        printjob.send_prepared(s, "P", caps, job, "t", {}, 1, True, sent, timing=t)
+        assert set(t) == {"treiber"}  # 1.21.7: no profile – only the handing over is timed
     finally:
         printers.submit = orig
 

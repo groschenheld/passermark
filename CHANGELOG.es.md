@@ -5,6 +5,13 @@
 > Este registro contiene las versiones desde **1.10.0** en español. El historial completo:
 > [CHANGELOG.md](CHANGELOG.md) (inglés) o [CHANGELOG.de.md](CHANGELOG.de.md) (alemán).
 
+## 1.21.7
+
+- Restablecer en el diálogo de impresión: un campo amarillo con símbolo de restablecer está directamente bajo la pestaña de paso y repetición. Restablece todo, también el paso y repetición con paso 2; solo queda la impresora. El método de impresión de Windows también se mantiene - está guardado por impresora y no pertenece al trabajo individual.
+- Ventana de plan y póster: el botón «Estándar» de antes es ahora amarillo y se llama «Restablecer al estándar»; descarta también las desviaciones de planes individuales; impresora, archivos y cantidades se quedan.
+- Indicación PostScript en Windows: al elegir «PostScript», el diálogo de impresión consulta el controlador una vez en segundo plano. Si el controlador no admite PostScript, bajo «Método de impresión» aparece un aviso de que se envía como ráster; el aviso ante trabajos grandes ya no ofrece «enviar con PostScript» en una impresora así.
+- Más puntos de medición en druck-vorschau.log: el envío se registra por partes - preparar, ajustar, guardar, color, controlador; la vista general de pliegos mide el tiempo total desde el clic hasta la ventana y cuánto tarda la ventana en construirse con las imágenes de vista previa; medido además: formatos de página, paso y repetición, y el cambio de impresora.
+
 ## 1.21.6
 
 - Tableros de prueba: ArgyllCMS genera ahora las tiras de prueba, ajustadas al instrumento de medición elegido, por ejemplo i1Pro, i1Pro3+ o ColorMunki. Rápido unas 250 muestras, completo unas 950, escala de grises 50 o 100. Papel A4, A3, Letter o un tamaño de rollo propio ancho por largo; contenido cuña de gris, las rampas de los tres canales y rojo, verde y azul, más colores mezclados repartidos uniformemente que ArgyllCMS añade. La ventana muestra cuántas tiras salen por página.
@@ -875,6 +882,7 @@
   con su propio lector con suma de control
 - Corregido: los datos variables usaban «una copia del documento entero por registro» sin elegir la
   distribución en lugar de «el siguiente registro en cada página»
+
 
 
 

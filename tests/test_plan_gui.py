@@ -98,6 +98,10 @@ with T.FakePlotter() as fp:
     assert dlg._findings(dlg.items[0]) is not None
     dlg._refresh()
     assert dlg.lbl_check.text() or dlg.lbl_check is not None
+    # 1.21.7: yellow "Auf Standard zurücksetzen" also drops the per-plan overrides; printer and plans stay
+    dlg.items[0].ov = {"copies": 3}
+    dlg._load_standard()
+    assert all(not it.ov for it in dlg.items) and len(dlg.items) == 2 and dlg.printer == "Plotter"
     dlg.cmb_check.setCurrentIndex(dlg.cmb_check.findData(""))   # no check: nothing pending
     dlg._check_profile_changed()
     assert dlg._next_unchecked() is None and dlg._checks == {}

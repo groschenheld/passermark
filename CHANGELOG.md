@@ -2,6 +2,13 @@
 
 **English** · [Deutsch](CHANGELOG.de.md) · [Magyar](CHANGELOG.hu.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md)
 
+## 1.21.7
+
+- Reset in the print dialog: a yellow field with reset symbol stands directly under the step-and-repeat tab. It resets everything, including step and repeat with step 2; only the printer stays. The Windows print method stays too - it is stored per printer and does not belong to the single job.
+- Plan and poster window: the former button "Standard" is now yellow and called "Reset to default"; it also discards the deviations of single plans; printer, files and quantities stay.
+- PostScript hint under Windows: when PostScript is chosen, the print dialog asks the driver once in the background. If the driver cannot PostScript, a warning stands under "Print method" that the job goes out as raster; the warning for large jobs then no longer offers "send with PostScript" for such a printer.
+- More measuring points in druck-vorschau.log: sending is recorded in parts - prepare, set, save, colour, driver; the sheet overview records the total time from the click to the window and how long the window takes to build with the preview images; also measured: page formats, step and repeat, and the printer change.
+
 ## 1.21.6
 
 - Test charts: ArgyllCMS now generates the test strips, fitting the chosen measuring device, for example i1Pro, i1Pro3+ or ColorMunki. Quick about 250 patches, full about 950, greyscale 50 or 100. Paper A4, A3, Letter or an own roll size width by length; content grey wedge, the ramps of the three channels and red, green and blue, plus evenly spread mixed colours that ArgyllCMS adds. The window shows how many strips per page come out.
@@ -1301,6 +1308,7 @@ First version of Passermark, built on pdfToolkit 1.4.0 (all features adopted).
     page
 - Independently installable alongside pdfToolkit (own paths, admin helper, polkit rule, single instance)
 - Own icon; all texts in German, English, Hungarian, Spanish, French
+
 
 
 

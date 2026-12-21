@@ -223,11 +223,13 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
                 "„PostScript“ für diesen Drucker (nur bei PostScript-Treibern) oder Direktdruck („Druckweg …“)."
             ).format(f"{est / 1e9:.1f}", n)
         )
-        b_ps = box.addButton(tr("Mit PostScript senden"), QMessageBox.ButtonRole.AcceptRole)
+        b_ps = None
+        if printers_win.postscript_known(name) is not False:  # 1.21.7: no PostScript driver – no offer
+            b_ps = box.addButton(tr("Mit PostScript senden"), QMessageBox.ButtonRole.AcceptRole)
         b_go = box.addButton(tr("Trotzdem rastern"), QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QMessageBox.StandardButton.Cancel)
         box.exec()
-        if box.clickedButton() is b_ps:
+        if b_ps is not None and box.clickedButton() is b_ps:
             printers_win.set_printer_mode(name, "postscript")  # remembered for this printer (Druckmethode)
             self._route_changed()
             self._update_adjust()
@@ -296,7 +298,8 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
             if not plans1:
                 raise RuntimeError(tr("Nichts zu montieren (Seiten-/Bogenbereich leer?)"))
             plans2 = self.plans2
-            out = layout.impose_step2(self._print_doc(), sheet, plans1, s, plans2=plans2)
+            with self.diag.step("step-repeat-ausgabe", boegen=len(plans1)):
+                out = layout.impose_step2(self._print_doc(), sheet, plans1, s, plans2=plans2)
         except Exception as e:  # noqa: BLE001 – shown to the user
             QApplication.restoreOverrideCursor()
             QMessageBox.critical(self, tr("Schritt 2"), str(e))
@@ -339,12 +342,37 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
     def _handling(self) -> str:
         return next((k for k, b in self.handling_btns.items() if b.isChecked()), "size")
 
+    def _reset_all(self):
+        """Yellow button under Step & Repeat (1.21.7): everything back to the default – page range, copies,
+        arrangement, Step & Repeat (incl. step 2), driver options, colour/material, presets, quick adjustment.
+        Only the printer stays."""
+        L = layout.LayoutSettings.from_dict(self.s.cfg.get("layout"))  # the admin's layout, else the built-in one
+        self._load_layout(L)
+        self.rb_all.setChecked(True)
+        self.ed_range.clear()
+        self.spn_copies.setValue(1)
+        self.chk_collate.setChecked(True)
+        i = self.cmb_subset.findData("all")
+        if i >= 0:
+            self.cmb_subset.setCurrentIndex(i)
+        self.chk_reverse.setChecked(False)
+        if getattr(self, "presetbar", None) is not None:
+            self.presetbar.refresh()
+        if self.caps is not None:
+            self.__dict__.setdefault("_preset_sel", {}).pop(self.caps.name, None)
+            self._reset_to_admin()  # driver options, colour profile, material of this printer
+        box = getattr(self, "adjust", None)
+        if box is not None:
+            box.reset()
+        self._changed()
+
     def _toggle_sr_window(self):
         """Tab: open -> close (settings stay), otherwise open."""
         if self.sr_win.isVisible() and not self.sr_win.isMinimized():
             self.sr_win.hide()
         else:
-            self._open_sr_window()
+            with self.diag.step("step-repeat-fenster"):
+                self._open_sr_window()
 
     def _open_sr_window(self):
         """Show the step-and-repeat window (also if it was minimised) and bring it to the front.
@@ -675,10 +703,11 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
             return
         info = self.pinfo
         try:
-            if info is not None and len(info) == len(self.doc):
-                self.trims, self.doc_bleeds = layout.trims_from_info(info), layout.doc_bleeds_from_info(info)
-            else:
-                self.trims, self.doc_bleeds = layout.page_trims(self.doc), layout.page_doc_bleeds(self.doc)
+            with self.diag.step("seitenformate", seiten=len(self.doc)):
+                if info is not None and len(info) == len(self.doc):
+                    self.trims, self.doc_bleeds = layout.trims_from_info(info), layout.doc_bleeds_from_info(info)
+                else:
+                    self.trims, self.doc_bleeds = layout.page_trims(self.doc), layout.page_doc_bleeds(self.doc)
         except Exception:
             log.warning("Endformate nicht ermittelt", exc_info=True)
             self.trims, self.doc_bleeds = [], []
@@ -691,7 +720,8 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
         if self._spr_active:
             # Booklet as spreads: impose the opened spreads with the step-and-repeat logic –
             # preview, sheet overview and step 2 see exactly what is printed
-            s = self._spreads(pages, s)
+            with self.diag.step("druckbogen-aufbauen", seiten=len(pages)):
+                s = self._spreads(pages, s)
             plans = printjob.make_plans(
                 self._spr_sizes, self._spr_pages, sheet, s, False, self._spr_trims, self._spr_bleeds
             )
@@ -705,7 +735,8 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
         if layout.is_step2(s) and plans:
             # the preview shows step 2: the finished sheets imposed on the target size
             self.plans1 = plans
-            self.plans2 = layout.plan_step2((sheet.width, sheet.height), len(plans), s)
+            with self.diag.step("step-repeat-schritt2", boegen=len(plans)):
+                self.plans2 = layout.plan_step2((sheet.width, sheet.height), len(plans), s)
             return self.plans2
         self.plans1 = self.plans2 = None
         return plans
@@ -1078,6 +1109,7 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
             }
         )
         t_send = self.diag.clock()
+        parts: dict = {}  # 1.21.7: seconds per part of sending (vorbereiten, setzen, speichern, farbe, treiber)
         try:
             with self.diag.step("senden"):
                 jid = printjob.submit_document(
@@ -1092,14 +1124,18 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
                     self.chk_reverse.isChecked(),
                     values=values,
                     file=self.path if self.path and os.path.isfile(self.path) else None,
+                    timing=parts,
                 )
         except Exception as e:  # noqa: BLE001 – shown to the user
+            diag_write({"event": "senden-fehler", "teile": parts, **self.diag.info})
             pump.close()
             QApplication.restoreOverrideCursor()
             QMessageBox.critical(self, tr("Druckfehler"), str(e))
             return
         pump.close()
         QApplication.restoreOverrideCursor()
-        diag_write({"event": "senden-ende", "s": round(self.diag.clock() - t_send, 1), **self.diag.info})
+        diag_write(
+            {"event": "senden-ende", "s": round(self.diag.clock() - t_send, 1), "teile": parts, **self.diag.info}
+        )
         self.parent().statusBar().showMessage(tr("Auftrag {0} an {1} gesendet.").format(jid, name), 8000)
         self.accept()

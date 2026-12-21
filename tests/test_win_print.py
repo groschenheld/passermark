@@ -229,6 +229,26 @@ def test_method_per_printer_and_raster_estimate():
     assert pw.raster_estimate([sra3] * 88, "postscript") == 0 and pw.raster_estimate([sra3], "vector") == 0
 
 
+def test_postscript_capable_asked_once_and_learned_from_jobs():
+    """1.21.7: the print dialog warns when PostScript is chosen but the driver takes none."""
+    pw._PS_KNOWN.clear()
+    g = _setup(ps=False)
+    assert pw.postscript_known("Raster") is None  # not asked yet: no blocking query
+    assert pw.postscript_capable("Raster") is False and pw.postscript_known("Raster") is False
+    g.ps = True
+    assert pw.postscript_capable("Raster") is False  # cached for the program session
+    pw._PS_KNOWN.clear()
+    _setup(ps=True)
+    pw.print_settings = lambda *_a: ("auto", 300)
+    pw.print_pdf("Canon PS3", SAMPLE, "t", {}, 1, True)
+    assert pw.postscript_known("Canon PS3") is True  # every job tells what the driver can do
+    import win32gui
+
+    win32gui.CreateDC = lambda *a: (_ for _ in ()).throw(OSError("kein Treiber"))
+    assert pw.postscript_capable("Weg") is None
+    pw._PS_KNOWN.clear()
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

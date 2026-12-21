@@ -556,6 +556,37 @@ def raster_estimate(sizes_pt, mode: str, dpi_setting: int = 0) -> int:
     return int(px * 3 / (10 if jpeg else 1))
 
 
+_PS_KNOWN: dict[str, bool] = {}  # printer -> driver takes PostScript passthrough (this program session)
+
+
+def postscript_known(printer: str) -> bool | None:
+    """Has the driver of ``printer`` PostScript passthrough? None = not asked yet (no blocking query)."""
+    return _PS_KNOWN.get(printer)
+
+
+def postscript_capable(printer: str) -> bool | None:
+    """Ask the driver of ``printer`` once (device context without a job, cached): does it take PostScript?
+    None if the driver cannot be asked. Can take a moment on network printers – call it in a background thread.
+    """
+    if printer in _PS_KNOWN:
+        return _PS_KNOWN[printer]
+    try:
+        import win32gui
+
+        gdi = _gdi32()
+        hdc = win32gui.CreateDC("WINSPOOL", printer, None)
+    except Exception:  # noqa: BLE001 – printer/driver query: works without the value
+        return None
+    try:
+        _PS_KNOWN[printer] = bool(_escape_supported(gdi, hdc, POSTSCRIPT_PASSTHROUGH))
+    finally:
+        try:
+            win32gui.DeleteDC(hdc)
+        except Exception:  # noqa: BLE001 – cleanup
+            pass
+    return _PS_KNOWN[printer]
+
+
 def choose_mode(gdi, hdc, wanted: str) -> str:
     """Automatic = raster without JPEG: the most compatible path (StretchDIBits only). Some drivers report PostScript
     and JPEG passthrough as "supported" and then produce blank sheets – only on request.
@@ -785,6 +816,7 @@ def print_pdf(
             ps=_escape_supported(gdi, hdc, POSTSCRIPT_PASSTHROUGH),
             jpeg=_escape_supported(gdi, hdc, CHECKJPEGFORMAT),
         )
+        _PS_KNOWN[printer] = bool(info["ps"])  # the print dialog shows the PostScript hint from this
         mode = choose_mode(gdi, hdc, wanted)
         if mode in ("postscript", "vector") and not hasattr(r, "FPDF_RenderPage"):
             mode = "raster"

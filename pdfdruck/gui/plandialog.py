@@ -1642,7 +1642,9 @@ class PlanDialog(PlanBuildMixin, QDialog):
         self.lbl_state.setText(tr("Als Standard gespeichert – nach jedem Druck geht das Fenster hierher zurück."))
 
     def _load_standard(self):
-        """Set the fields to the default (plans in the list and their overrides stay)."""
+        """Yellow "Auf Standard zurücksetzen" (1.21.7): all fields to the saved default, the per-plan overrides
+        and the colour test/quick adjustment as well. The printer, the plans in the list and their quantities
+        stay."""
         from .. import l10n
 
         st = l10n.load_settings()
@@ -1651,8 +1653,10 @@ class PlanDialog(PlanBuildMixin, QDialog):
             l10n.save_settings(st)
         except OSError:
             pass
+        for it in self.items:
+            it.ov = {}
         self.s0 = load_settings(self.kind)
-        self._fill_from(self.s0)
+        self._fill_from(self.s0)  # also the colour test/quick adjustment, then _changed() redraws the list
         self.lbl_state.setText(tr("Einstellungen auf den Standard zurückgesetzt."))
 
     def _fill_from(self, s: pp.PlanSettings):

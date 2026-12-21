@@ -117,20 +117,31 @@ class PrintPreviewMixin:
         scale = 150 / max(sheet.width, sheet.height)
         req.update(scale=scale, rotations=rots, limit=400, proof=False)
 
+        diag = getattr(self, "diag", None)
+        t0 = diag.clock() if diag is not None else 0.0
+
         def local():
-            out = make()
-            try:
-                return [
-                    self._local_pixmap(out, k, scale, rots[k], 1.0, proof=False)
-                    for k in range(min(len(out), len(plans)))
-                ]
-            finally:
-                out.close()
+            with diag.step("uebersicht-im-programm", boegen=len(plans)) if diag is not None else _nothing():
+                out = make()
+                try:
+                    return [
+                        self._local_pixmap(out, k, scale, rots[k], 1.0, proof=False)
+                        for k in range(min(len(out), len(plans)))
+                    ]
+                finally:
+                    out.close()
 
         def show(pms):
             self._ov_busy = False
             QApplication.restoreOverrideCursor()
-            self._show_overview(list(zip(pms, labels, strict=False)))
+            with diag.step("uebersicht-zeigen", boegen=len(plans)) if diag is not None else _nothing():
+                self._show_overview(list(zip(pms, labels, strict=False)))
+            if diag is not None:  # 1.21.7: the whole sheet overview, from the click until it is shown
+                from .printdiag import write as diag_write
+
+                diag_write(
+                    {"event": "bogenuebersicht", "s": round(diag.clock() - t0, 2), "boegen": len(plans), **diag.info}
+                )
 
         def failed(msg):
             self._ov_busy = False

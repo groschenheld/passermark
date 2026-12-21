@@ -3967,4 +3967,8 @@ MESSAGES = {
     "Rollen laut Gerät: {0}": "Rolls according to the device: {0}",
     "Treiber – {0}": "Driver – {0}",
     "Wo ArgyllCMS liegt (der Ordner mit chartread, targen … oder sein Ordner „bin“).": "Where ArgyllCMS lies (the folder with chartread, targen … or its “bin” folder).",
+    "Alle Einstellungen auf den gespeicherten Standard zurücksetzen – auch die Abweichungen einzelner Pläne und die Farbanpassung. Drucker, Dateien und Mengen bleiben.": "Reset all settings to the saved default – including the deviations of single plans and the colour adjustment. Printer, files and quantities stay.",
+    "Alles auf Standard zurücksetzen – Seitenbereich, Exemplare, Anordnung, Step & Repeat, Optionen, Farbe, Anpassung. Nur der Drucker bleibt.": "Reset everything to the default – page range, copies, arrangement, step & repeat, options, colour, adjustment. Only the printer stays.",
+    "Auf Standard zurücksetzen": "Reset to default",
+    "Dieser Treiber nimmt kein PostScript an – Passermark sendet als Raster. Für PostScript den PS-Treiber des Geräts (z. B. „PS3“, „Fiery“) als eigenen Drucker einrichten.": "This driver does not accept PostScript – Passermark sends raster. For PostScript, set up the device's PS driver (e.g. “PS3”, “Fiery”) as a printer of its own.",
 }
