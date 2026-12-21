@@ -10,7 +10,8 @@ Sequence (facts found at the device with the Epson print program, Nov./Dec. 2026
   2. Validate-Job with exactly the attributes of the job. Rejected media attributes stop the print with a clear
      message (otherwise the Epson holds the job at the device). Grey refused (pure black on photo paper) ->
      process-monochrome, with a note.
-  3. Rasterise into a work file (page = roll width, calibration per material), then Print-Job streamed.
+  3. Rasterise into a work file (page = roll width), then Print-Job streamed. The calibration of the print
+     condition is applied by the core to the strips (route registered with calibrate=True, core 1.21.5).
      Busy (0x0506/0x0507): again every 15 s, for at most 30 minutes.
   4. Watch the job a little: held at the device (paper mismatch) -> message instead of a silent "ok".
 Job attributes: no media-size (the Epson would take the job for a custom sheet and stop), media-col with the roll,
@@ -25,7 +26,7 @@ import os
 import tempfile
 import time
 
-from . import calib, device, pwgjob
+from . import device, pwgjob
 from . import ippclient as ipp
 
 MARGIN = 300  # 1/100 mm = 3 mm, all four sides
@@ -73,12 +74,6 @@ def quality_of(settings: dict) -> int:
     return q if q in QUALITIES else 5
 
 
-def calibration_of(settings: dict, media: str) -> dict:
-    """Calibration values for the material ``media`` (row of the settings table; missing -> neutral)."""
-    table = (settings or {}).get("table") or {}
-    return calib.values(table.get(media) if isinstance(table, dict) else None)
-
-
 class Plan:
     """Everything decided before sending: address, roll, media type, colour mode, attributes."""
 
@@ -124,19 +119,15 @@ class Plan:
             )
         self.media_type = r["media_type"]
         self.edge_tb = max(r.get("margins_tb") or [0])
-        # The calibration key is always the device's paper name as the add-on reads it: rolls read by the core
-        # itself carry the raw media-type ("stationery") instead of "Plain Paper".
         self.media = r["media"]
         self.roll_media = str(_roll_value(roll, "media", "") or "")
-        device.remember_media(api, [self.media])
         self.gray = str(_get(job, "color", "color")) != "color"
         self.color_mode = "monochrome" if self.gray else "color"
         self.kind = str(_get(job, "kind", "plan") or "plan")
         self.crisp = self.kind != "poster"  # plans without smoothing (hard lines), posters with
         self.dpi = device.resolution(self.attrs, 600)
-        st = api.settings() or {}
-        self.quality = quality_of(st)
-        self.calibration = calibration_of(st, self.media)
+        self.quality = quality_of(api.settings() or {})
+        self.calibrated = bool(_get(job, "calibrated", False))  # the core changes the strips (1.21.5)
         self.title = str(_get(job, "title", "") or "Passermark")[:200]
         self.copies = max(1, int(_get(job, "copies", 1) or 1))
         self.notes: list = []
@@ -242,7 +233,7 @@ class Plan:
             "dpi": self.dpi,
             "crisp": self.crisp,
             "copies": self.copies,
-            "calibration": self.calibration,
+            "calibrated": self.calibrated,
         }
 
 
@@ -300,7 +291,6 @@ def send(api, job):
         api.log("send: stop before raster", reason=str(e))
         return _result(api, False, str(e))
     api.log("send", **plan.summary())
-    lut = calib.tables(plan.calibration, plan.gray)
     fd, work = tempfile.mkstemp(prefix="passermark-epson-", suffix=".pwg")
     os.close(fd)
     try:
@@ -317,7 +307,6 @@ def send(api, job):
                     source=plan.source,
                     media_type=device.send_type(plan.media_type),
                     quality=plan.quality,
-                    lut=lut,
                     copies=plan.copies,
                     progress=(lambda f: progress(0.6 * f)) if progress else None,
                     cancelled=cancelled,

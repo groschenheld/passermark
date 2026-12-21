@@ -162,7 +162,8 @@ def _one(col: dict, key: str, default=None):
 def paper_name(media_type: str, info: str = "") -> str:
     """Readable media name in the device's words: Plain Paper, a user paper's name on the device (else User
     Paper), else the keyword in words (com.epson-premium-glossy -> Premium Glossy). Deliberately not translated:
-    the name is also the key of the calibration per material and must not change with the language."""
+    the name is the roll's material and so part of the core's print condition – it must not change with the
+    language."""
     t = (media_type or "").strip()
     if t == USER_PAPER:
         return info.strip() or "User Paper"
@@ -267,24 +268,3 @@ def job_state(uri: str, job_id: int, timeout: float = 8.0) -> dict:
             a.first("job", "job-state-message", "") or a.first("job", "job-printer-state-message", "") or ""
         ),
     }
-
-
-def remember_media(api, names: list) -> None:
-    """Keep every paper read on a roll as a (neutral) row of the calibration table, so the settings show it
-    after a restart too – the core only knows the papers of the rolls read in the running session, and its plan
-    dialog (1.21) reads the rolls without asking the add-ons. Called from on_rolls and before every print."""
-    names = [n for n in names if n]
-    try:
-        st = api.settings() or {}
-        table = st.get("table") if isinstance(st.get("table"), dict) else {}
-        new = [n for n in dict.fromkeys(names) if n not in table]
-        if not new:
-            return
-        table = dict(table)
-        for n in new:
-            table[n] = {}  # empty = all values at their default (0, unchanged)
-        st["table"] = table
-        api.save_settings(st)
-        api.log("papers remembered", media=new)
-    except Exception as e:  # noqa: BLE001 – remembering is a convenience; printing never depends on it
-        api.log("papers not remembered", error=repr(e))

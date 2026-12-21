@@ -30,7 +30,7 @@ def _setup(fake, settings=None):
     return api
 
 
-def _job(api, source="roll-1", width=914.0, color="gray", media="Plain Paper", copies=1, kind="plan"):
+def _job(api, source="roll-1", width=914.0, color="gray", media="Plain Paper", copies=1, kind="plan", calibrated=False):
     roll = api.Roll(width_mm=width, name="Rolle", media=media, origin="ipp", device=source)
     progress = []
     return {
@@ -43,6 +43,7 @@ def _job(api, source="roll-1", width=914.0, color="gray", media="Plain Paper", c
         "kind": kind,
         "title": "Testplan",
         "material": None,
+        "calibrated": calibrated,
         "progress": progress.append,
         "cancelled": lambda: False,
     }
@@ -56,12 +57,16 @@ def _print_job(fake):
 
 def test_register_hooks_and_settings():
     """register() announces the rolls, the route and the settings – no plan defaults (the core rotates
-    automatically); the route label is translated."""
+    automatically); the route label is translated; the route leaves the calibration to the core (calibrate=True),
+    so the settings have no calibration table any more, only the quality."""
     api = Api(lang="en")
     addon.register(api)
     assert set(api.hooks) == {"rolls"}
     assert api.routes["epson-ipp"]["label"] == "Epson IPP (add-on)"
-    assert api.settings_spec["table"]["rows"] == "media"
+    assert api.routes["epson-ipp"]["calibrate"] is True
+    assert "table" not in api.settings_spec
+    assert [f["key"] for f in api.settings_spec["fields"]] == ["quality"]
+    assert api.settings_spec["title"] == "Printing on the Epson"
 
 
 def test_rolls_from_device():
@@ -85,22 +90,18 @@ def test_rolls_from_device():
         fake.stop()
 
 
-def test_papers_are_remembered_for_the_settings():
-    """Papers read on the rolls become rows of the calibration table (kept after a restart); a row with values
-    is never touched, and nothing is saved again when nothing is new."""
+def test_old_calibration_table_is_left_for_the_core():
+    """The values of 0.1 (settings table per material) stay untouched: the core 1.21.5 takes them over once as
+    fine correction. Reading the rolls and printing save nothing into the settings any more."""
+    st = {"quality": "4", "table": {"Plain Paper": {"brightness": 12}}}
     fake = FakeEpson(
         rolls=[media_col("roll-1", 914.0, "stationery"), media_col("roll-2", 914.0, "com.epson-premium-glossy")]
     )
     try:
-        api = _setup(fake, settings={"quality": "4", "table": {"Plain Paper": {"brightness": 12}}})
+        api = _setup(fake, settings=st)
         api.hooks["rolls"]("EPSON SC-T7700DPS Series")
-        st = api.settings()
-        assert st["quality"] == "4"
-        assert st["table"] == {"Plain Paper": {"brightness": 12}, "Premium Glossy": {}}, st
-        saves = [m for m, _d in api.logs if m == "papers remembered"]
-        api.hooks["rolls"]("EPSON SC-T7700DPS Series")
-        assert [m for m, _d in api.logs if m == "papers remembered"] == saves
-        assert route.calibration_of(api.settings(), "Premium Glossy")["brightness"] == 0
+        assert api.routes["epson-ipp"]["send"](_job(api))["ok"]
+        assert api.settings() == st
     finally:
         fake.stop()
 
@@ -155,7 +156,7 @@ def test_port_named_in_the_address_comes_first_raw_ports_never():
 
 def test_fleet_plain_ipp_behind_a_socket_queue():
     """The queue is set up as socket:// (or LPD), the device speaks only plain ipp (machine fleet): the rolls are
-    read over the ipp fallback, the papers are remembered, and the print goes the same way. The log names every
+    read over the ipp fallback, and the print goes the same way. The log names every
     address tried when nothing answers."""
     fake = FakeEpson(rolls=[media_col("roll-1", 914.0, "com.epson-premium-glossy")])
     old = device.PORT, device.PORT_ALT, device.REACH_TIMEOUT_S
@@ -168,7 +169,7 @@ def test_fleet_plain_ipp_behind_a_socket_queue():
         device._working.clear()
         rolls = api.hooks["rolls"]("EPSON SC-T7700DPS Series")
         assert [(r.device, r.media) for r in rolls] == [("roll-1", "Premium Glossy")]
-        assert [d["media"] for m, d in api.logs if m == "papers remembered"] == [["Premium Glossy"]]
+        assert [d["uri"] for m, d in api.logs if m == "rolls"] == [f"ipp://127.0.0.1:{port}/ipp/print"]
         res = api.routes["epson-ipp"]["send"](_job(api, media="com.epson-premium-glossy"))
         assert res["ok"], res
         assert [d["uri"] for m, d in api.logs if m == "send"] == [f"ipp://127.0.0.1:{port}/ipp/print"]
@@ -335,14 +336,15 @@ def test_held_job_is_reported():
         fake.stop()
 
 
-def test_calibration_per_material_and_quality():
-    """The calibration row of the roll's material is applied (colour), quality 4 from the settings."""
+def test_no_own_curve_quality_from_the_settings():
+    """The add-on changes no pixel itself, even with old table values (the core calibrates the strips, so a curve
+    here would correct twice); quality 4 from the settings; the log says whether the core calibrated."""
     st = {"quality": "4", "table": {"Plain Paper": {"brightness": 40}}}
     fake = FakeEpson()
     try:
         api = _setup(fake, settings=st)
         make_pdf(os.path.join(TMP, "g.pdf"), 841, 300, color=(0.5, 0.5, 0.5))
-        job = _job(api, color="color")
+        job = _job(api, color="color", calibrated=True)
         job["pdf_path"] = os.path.join(TMP, "g.pdf")
         res = api.routes["epson-ipp"]["send"](job)
         assert res["ok"], res
@@ -350,30 +352,25 @@ def test_calibration_per_material_and_quality():
         assert req.group("job")["print-quality"] == [4]
         ((_hd, img),) = pwgraster.read(doc)
         y, x = int(25 / 25.4 * 600), int(35 / 25.4 * 600)
-        assert img[y, x, 0] > 140, img[y, x]  # 50 % grey lightened
+        assert abs(int(img[y, x, 0]) - 128) <= 2, img[y, x]  # 50 % grey as the core rendered it
         assert (img[int(250 / 25.4 * 600)] == 255).all()
         logged = [d for m, d in api.logs if m == "send"]
-        assert logged and logged[0]["calibration"]["brightness"] == 40
+        assert logged and logged[0]["calibrated"] is True and "calibration" not in logged[0]
     finally:
         fake.stop()
 
 
-def test_calibration_key_is_the_device_paper_name():
-    """Rolls read by the core itself carry the raw media type ("stationery"): the calibration row "Plain Paper"
-    still applies, and the paper is remembered as a row before the print."""
-    st = {"table": {"Plain Paper": {"brightness": 40}}}
-    fake = FakeEpson(
-        rolls=[media_col("roll-1", 914.0, "stationery"), media_col("roll-2", 914.0, "com.epson-premium-glossy")]
-    )
+def test_device_paper_name_and_roll_media_logged():
+    """Rolls read by the core itself carry the raw media type ("stationery"): the log shows both, the device's
+    paper name and the roll's material (that is what the core's print condition goes by)."""
+    fake = FakeEpson(rolls=[media_col("roll-1", 914.0, "stationery")])
     try:
-        api = _setup(fake, settings=st)
+        api = _setup(fake)
         res = api.routes["epson-ipp"]["send"](_job(api, color="color", media="stationery"))
         assert res["ok"], res
         logged = [d for m, d in api.logs if m == "send"]
         assert logged[0]["media"] == "Plain Paper" and logged[0]["roll_media"] == "stationery"
-        assert logged[0]["calibration"]["brightness"] == 40
-        api.routes["epson-ipp"]["check"](_job(api, source="roll-2", media="com.epson-premium-glossy"))
-        assert set(api.settings()["table"]) == {"Plain Paper", "Premium Glossy"}
+        assert logged[0]["calibrated"] is False
     finally:
         fake.stop()
 

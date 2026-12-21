@@ -2,17 +2,17 @@
 
 [English](README.md) · **Deutsch** · Änderungen: [CHANGELOG.de.md](CHANGELOG.de.md)
 
-Version 0.1.1 · braucht Passermark 1.21.0 (Zusatz-API 1) · GPL-3.0-or-later
+Version 0.2.0 · braucht Passermark 1.21.5 (Zusatz-API 1) · GPL-3.0-or-later
 
-Dieser Zusatz druckt Pläne und Poster direkt per IPP auf den Epson, ohne Druckertreiber. Er liest Rollen und Papier am Gerät aus und hat eine Kalibrierung je Material. Ohne installierten Zusatz ändert sich an Passermark nichts.
+Dieser Zusatz druckt Pläne und Poster direkt per IPP auf den Epson, ohne Druckertreiber. Er liest Rollen und Papier am Gerät aus. Die Kalibrierung macht der Kern. Ohne installierten Zusatz ändert sich an Passermark nichts.
 
 ## Was der Zusatz anmeldet
 
 | Haken | Wirkung |
 |---|---|
-| `on_rolls` | Rollen per IPP vom Gerät: zuerst ein IPP-Port aus der Adresse selbst (Maschinen-Flotte im Ports-Modus, 6310 …), dann `ipps` auf 631 und 443 wie beim Kern, zuletzt unverschlüsseltes `ipp` auf 631 (Maschinen-Flotte mit eigener IP). Ports von Socket- und LPD-Warteschlangen (9100, 515) werden nie gefragt. Gelesen werden Breite, Papier, Grammatur. Jedes gelesene Papier merkt sich der Zusatz als Zeile der Kalibrierung, auch über einen Neustart. Antwortet das Gerät nicht, liest Passermark die Rollen wie bisher. |
-| `add_route` „Epson IPP (Zusatz)“ | Eigener Druckweg neben Treiber, IPP, LPR und 9100. Wählen unter „Druckweg …“. |
-| `add_settings` | Qualität (Hoch/Normal) und Kalibrierung je Material. |
+| `on_rolls` | Rollen per IPP vom Gerät: zuerst ein IPP-Port aus der Adresse selbst (Maschinen-Flotte im Ports-Modus, 6310 …), dann `ipps` auf 631 und 443 wie beim Kern, zuletzt unverschlüsseltes `ipp` auf 631 (Maschinen-Flotte mit eigener IP). Ports von Socket- und LPD-Warteschlangen (9100, 515) werden nie gefragt. Gelesen werden Breite, Papier, Grammatur. Antwortet das Gerät nicht, liest Passermark die Rollen wie bisher. |
+| `add_route` „Epson IPP (Zusatz)“ | Eigener Druckweg neben Treiber, IPP, LPR und 9100, angemeldet mit `calibrate=True`: Der Kern wendet die Kalibrierung auf jeden Streifen an. Wählen unter „Druckweg …“. |
+| `add_settings` | Qualität (Hoch/Normal). |
 
 Ränder, Rollenwahl und Drehung bestimmt der Kern. Der Zusatz druckt genau die Seite, die der Kern berechnet hat. Eine eigene Vorgabe für die Lage meldet er nicht an: Mit „Lage“ Automatisch nimmt der Kern die Rolle mit dem wenigsten Papier und schneidet dabei bis zu 3 mm Rand ab (der 5-mm-Rand der Pläne bleibt weiß). So liegt ein A2 quer auf der 594er-Rolle, ein A1 quer auf der 841er und ein A0 längs auf der 841er. Wer „Lage“ als eigene Vorgabe gespeichert hat, stellt sie auf Automatisch und speichert neu.
 
@@ -49,27 +49,18 @@ Aus dem Benutzerhandbuch der SC-T7700D-Serie (CMP0316-06 DE). Das sind Angaben v
 
 Weitere Angaben: Rollenbreite 254 bis 1118 mm, kürzeste Länge 220 mm (S. 80, 259). Unter 1,5 m Restpapier wirft das Gerät die Rolle aus (S. 62). Läuft das Rollenende in den Druck, wird der Druck verzerrt (S. 80). Passen Papiertyp am Gerät und Papier nicht zusammen, gibt es ungleichmäßige Farben und Abrieb (S. 61).
 
-## Kalibrierung je Material
+## Kalibrierung
 
-Für jedes Material, das an einer Rolle gelesen wurde, gibt es eine Zeile mit Helligkeit, Kontrast und Farbtemperatur (jeweils −50 bis +50).
+Ab 0.2.0 kalibriert der Kern (Passermark 1.21.5): je Druckbedingung (Drucker + Material + Farbe/Graustufen), mit „Anpassung:“ im Plan-/Posterfenster und „Für dieses Material speichern“. Der Zusatz meldet seinen Druckweg mit `calibrate=True` an. Damit wendet der Kern die Feinkorrektur und die Anpassung auf jeden Streifen an, den der Zusatz rastert. Der Zusatz selbst legt keine Kurve mehr darüber, sonst würde doppelt korrigiert.
 
-- Ab Werk ist alles 0. Dann geht der Raster unverändert hinaus.
-- Papierweiß und Schwarz verschieben sich nie: kein Ton auf leerem Papier, kein Grau statt Schwarz.
-- Bei Graustufen wirken nur Helligkeit und Kontrast. Die Farbtemperatur würde Grau einfärben und wird dort nicht angewandt.
-- Die Kalibrierung wirkt nur auf dem Druckweg „Epson IPP (Zusatz)“. Über den Windows-Treiber, LPR und 9100 druckt Passermark unverändert wie bisher.
-
-Die Zeilen erscheinen, sobald der Zusatz ein Papier gesehen hat: beim Lesen der Rollen oder spätestens beim ersten Druck über „Epson IPP (Zusatz)“ (auch „Prüfen“ reicht).
-- „Rollen neu lesen“ im Plandialog fragt den Zusatz erst ab Passermark 1.21.1. Mit 1.21.0 füllt sich die Liste erst beim Druck.
-- Steht bei den Rollen „(IPP)“ statt „vom Gerät (Addon)“, hat der Kern selbst gelesen, weil der Zusatz das Gerät nicht erreicht hat.
-- Die Kalibrierung greift trotzdem immer: Der Zusatz nimmt den Papiernamen beim Druck vom Gerät. Liest der Kern selbst, heißt das Papier dort sonst „stationery“ statt „Plain Paper“.
-- Bleibt die Liste auch nach einem Druck leer, hat der Zusatz das Gerät nicht erreicht. Addons → Epson → „Protokoll“ zeigt, warum (`rolls: device not reachable` mit Adresse und Fehler).
-
-Der Materialname kommt vom Gerät, zum Beispiel „Plain Paper“, „Premium Glossy“ oder der Name eines Benutzerpapiers. Er wird absichtlich nicht übersetzt, weil er auch der Schlüssel der Kalibrierzeile ist.
+- Die Tabelle „Kalibrierung je Material“ aus 0.1 ist weg. Ihre Werte bleiben in den Einstellungen des Zusatzes stehen. Der Kern übernimmt sie einmal als Feinkorrektur der Druckbedingung.
+- Das Material ist der Papiername vom Gerät, zum Beispiel „Plain Paper“, „Premium Glossy“ oder der Name eines Benutzerpapiers. Er wird absichtlich nicht übersetzt.
+- Steht bei den Rollen „(IPP)“ statt „vom Gerät (Addon)“, hat der Kern selbst gelesen, weil der Zusatz das Gerät nicht erreicht hat. Das Papier heißt dann „stationery“ statt „Plain Paper“ und ist für den Kern ein anderes Material. Addons → Epson → „Protokoll“ zeigt, warum (`rolls: device not reachable` mit Adresse und Fehler).
 
 ## Bekannte Fallen
 
 - Steht am Epson „paper setting mismatch → Auftrag halten“ an (siehe oben Typabstimmung und Fehlerhinweis) und passen Papiersorte am Gerät und Auftrag nicht zusammen, wird der Auftrag gehalten. Der Zusatz meldet das. Freigeben oder abbrechen musst du am Gerät.
-- Mehrere Benutzerpapiere teilen sich den Medientyp `com.epson-usersetting`. Für die Kalibrierung unterscheidet der Zusatz sie nur, wenn das Gerät einen Namen meldet (`media-info`).
+- Mehrere Benutzerpapiere teilen sich den Medientyp `com.epson-usersetting`. Als Material unterscheiden sie sich nur, wenn das Gerät einen Namen meldet (`media-info`).
 - Die Geräteadresse kommt aus dem Kern (Anschluss, Registry, Verwaltung). Ein WSD-Anschluss hat keine Adresse: Dann die Adresse unter „Druckweg …“ eintragen.
 
 ## Testliste am Gerät
@@ -80,17 +71,16 @@ Vorher müssen die Fehlerprotokolle an sein. Nach dem Test die Meldung wie gewoh
 2. Kleiner Plan in Graustufen auf Rolle 1: druckt, kein Halt, wirklich grau.
 3. Großer Plan, der bisher quer gesetzt und abgeschnitten wurde: liegt jetzt längs, ist vollständig, die Ränder stimmen. Vorher am Gerät „Ränder oben/unten“ der Rolle notieren. Kommt die Rand-Warnung, einmal mit 15 mm und einmal mit 3/3 drucken.
 4. Großer, komplexer CAD-Plan: Dauer und Ergebnis notieren.
-5. Poster in Farbe: Farbe mit und ohne Kalibrierung vergleichen. „Ziel wählen“ am Gerät notieren.
+5. Poster in Farbe: mit „Anpassung:“ Helligkeit +20 drucken, muss heller sein; danach steht die Anpassung wieder auf 0. „Ziel wählen“ am Gerät notieren.
 6. Falsche Papiersorte am Gerät einstellen: Meldung statt stummem Halt.
 
 ## Tests
 
 ```
-python3 addons/geraete/epson-t7700/tests/test_epson_calib.py
 python3 addons/geraete/epson-t7700/tests/test_epson_core.py
 python3 addons/geraete/epson-t7700/tests/test_epson_pwg.py
 python3 addons/geraete/epson-t7700/tests/test_epson_route.py
 python3 addons/geraete/epson-t7700/tests/test_epson_texts.py
 ```
 
-`test_epson_core.py` lädt den Zusatz über das echte Grundgerüst (`pdfdruck/addons.py`) und druckt über den Kern. Die anderen Tests laufen gegen einen API-Stub (`tests/_stub.py`). Als Drucker dient in allen ein nachgebauter Epson auf localhost (IPP über HTTP).
+`test_epson_core.py` lädt den Zusatz über das echte Grundgerüst (`pdfdruck/addons.py`) und druckt über den Kern. Ist der Kern älter als 1.21.5, meldet er „skipped“. Die anderen Tests laufen gegen einen API-Stub (`tests/_stub.py`). Als Drucker dient in allen ein nachgebauter Epson auf localhost (IPP über HTTP).

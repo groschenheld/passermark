@@ -7,8 +7,11 @@
 
 Registers:
   * on_rolls          – rolls, width and paper read from the device over IPP
-  * add_route         – print route "Epson IPP (Zusatz)": PWG raster straight to the device
-  * add_settings      – print quality and the calibration per material
+  * add_route         – print route "Epson IPP (Zusatz)": PWG raster straight to the device, calibrate=True:
+                        the core applies the calibration of the print condition to the strips (1.21.5)
+  * add_settings      – print quality
+The calibration table of 0.1 (brightness, contrast, temperature per material) is gone: the core 1.21.5 takes
+the stored values over once as fine correction of the print condition, they are left untouched for that.
 No plan defaults: the core's automatic rotation (least paper, up to 3 mm trimmed edge) puts an A2 across a
 594 mm roll and an A1 across an 841 mm roll – what Hias wants (12.12.2026). The former default "short side
 across" (07.12.2026) prevented exactly that.
@@ -46,7 +49,6 @@ def rolls_for(api, printer: str):
         model=str((attrs.get("printer-make-and-model") or [""])[0]),
         rolls=[{k: r[k] for k in ("source", "width_mm", "media_type", "margins", "margins_tb")} for r in found],
     )
-    device.remember_media(api, [r["media"] for r in found])
     if not found:
         return None
     out = []
@@ -66,23 +68,7 @@ def rolls_for(api, printer: str):
 
 
 SETTINGS = {
-    "title": "Kalibrierung je Material",
-    "table": {
-        "rows": "media",
-        "columns": [
-            {"key": "brightness", "label": "Helligkeit", "type": "int", "min": -50, "max": 50, "default": 0},
-            {"key": "contrast", "label": "Kontrast", "type": "int", "min": -50, "max": 50, "default": 0},
-            {
-                "key": "temperature",
-                "label": "Farbtemperatur",
-                "type": "int",
-                "min": -50,
-                "max": 50,
-                "default": 0,
-                "color_only": True,
-            },
-        ],
-    },
+    "title": "Druck am Epson",
     "fields": [
         {
             "key": "quality",
@@ -99,9 +85,6 @@ def _translated(api, spec: dict) -> dict:
     """The settings description with the labels translated."""
     out = dict(spec)
     out["title"] = api.tr(spec["title"])
-    table = dict(spec["table"])
-    table["columns"] = [dict(c, label=api.tr(c["label"])) for c in spec["table"]["columns"]]
-    out["table"] = table
     out["fields"] = [
         dict(f, label=api.tr(f["label"]), choices=[[k, api.tr(t)] for k, t in f.get("choices", [])])
         for f in spec["fields"]
@@ -117,6 +100,7 @@ def register(api):
         api.tr("Epson IPP (Zusatz)"),
         lambda job: route.send(api, job),
         lambda job: route.check(api, job),
+        calibrate=True,
     )
     api.add_settings(_translated(api, SETTINGS))
     api.log("registered", version=getattr(api, "version", "?"))
