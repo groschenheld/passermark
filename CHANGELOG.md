@@ -8,6 +8,9 @@
 - Plan and poster window: the former button "Standard" is now yellow and called "Reset to default"; it also discards the deviations of single plans; printer, files and quantities stay.
 - PostScript hint under Windows: when PostScript is chosen, the print dialog asks the driver once in the background. If the driver cannot PostScript, a warning stands under "Print method" that the job goes out as raster; the warning for large jobs then no longer offers "send with PostScript" for such a printer.
 - More measuring points in druck-vorschau.log: sending is recorded in parts - prepare, set, save, colour, driver; the sheet overview records the total time from the click to the window and how long the window takes to build with the preview images; also measured: page formats, step and repeat, and the printer change.
+- Fixed: "Calibrate ..." in the plan and poster window was always greyed out - the button looked for a document window as parent, which the plan window does not have. It now takes an open document window; when no material is known, it opens the calibration window only with the printer.
+- The print dialog shows at every print whether the calibration of the print condition is applied - "Applied at this print ..." or "NOT applied" with the reason. The add-on log notes core-calibration with the condition and whether it took effect.
+- With the roll choice "Automatic" the calibration box now shows something too: when all rolls carry the same material, its calibration stands there; otherwise a hint. A roll without material gets no calibration, and the box says so.
 
 ## 1.21.6
 
@@ -1308,7 +1311,6 @@ First version of Passermark, built on pdfToolkit 1.4.0 (all features adopted).
     page
 - Independently installable alongside pdfToolkit (own paths, admin helper, polkit rule, single instance)
 - Own icon; all texts in German, English, Hungarian, Spanish, French
-
 
 
 

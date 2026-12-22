@@ -8,6 +8,9 @@
 - Plan- und Posterfenster: Der bisherige Knopf „Standard" ist jetzt gelb und heißt „Auf Standard zurücksetzen"; er verwirft auch die Abweichungen einzelner Pläne; Drucker, Dateien und Mengen bleiben.
 - PostScript-Hinweis unter Windows: Ist „PostScript" gewählt, fragt der Druckdialog den Treiber einmal im Hintergrund ab. Kann der Treiber kein PostScript, steht unter „Druckmethode" ein Hinweis, dass als Raster gesendet wird; die Warnung vor großen Aufträgen bietet bei so einem Drucker „Mit PostScript senden" nicht mehr an.
 - Mehr Messpunkte in druck-vorschau.log: Das Senden wird in Teilen festgehalten - vorbereiten, setzen, speichern, Farbe, Treiber; die Bogenübersicht misst die Gesamtzeit vom Klick bis zum Fenster und wie lange das Fenster mit den Vorschaubildern zum Aufbauen braucht; außerdem gemessen: Seitenformate, Step & Repeat und der Druckerwechsel.
+- Behoben: „Kalibrieren …" im Plan- und Posterfenster war immer ausgegraut - der Knopf suchte ein Dokumentfenster als Elternfenster, das das Planfenster nicht hat. Er nimmt jetzt ein offenes Dokumentfenster; ist kein Material bekannt, öffnet er das Kalibrierfenster nur mit dem Drucker.
+- Der Druckdialog zeigt bei jedem Druck, ob die Kalibrierung der Druckbedingung angewendet wird - „Wird bei diesem Druck angewendet …" bzw. „Wird NICHT angewendet" mit dem Grund. Das Addon-Protokoll notiert nach dem Druck core-calibration mit Bedingung und ob sie wirkte.
+- Bei der Rollenwahl „Automatisch" zeigt die Kalibrierungsbox jetzt etwas: Haben alle Rollen dasselbe Material, steht dessen Kalibrierung; sonst ein Hinweis. Eine Rolle ohne Material erhält keine Kalibrierung, und die Box sagt das.
 
 ## 1.21.6
 
@@ -1301,7 +1304,6 @@ Erste Version von Passermark, aufgebaut auf pdfToolkit 1.4.0 (alle Funktionen ü
   - Beschneiden auf Zielformat mit beidseitig gleichem Überstand, Hoch-/Querformat folgt der Seite
 - Eigenständig installierbar neben pdfToolkit (eigene Pfade, Admin-Helfer, Polkit-Regel, Einzelinstanz)
 - Eigenes Icon; alle Texte in Deutsch, Englisch, Ungarisch, Spanisch, Französisch
-
 
 
 

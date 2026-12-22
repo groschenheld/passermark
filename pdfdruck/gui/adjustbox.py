@@ -37,6 +37,8 @@ class AdjustBox(QWidget):
         self.cond = None
         self.cfg = None
         self.possible = False
+        self.printer = ""
+        self.no_cond = ""
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         # grids, not rows: the print dialog lays rows (QHBoxLayout) and forms out anew by width (common.restack) –
@@ -109,9 +111,11 @@ class AdjustBox(QWidget):
             sp.blockSignals(False)
         self._show()
 
-    def set_context(self, cond, possible: bool, reason: str, cfg=None):
-        """cond: calib.Condition or None (no material known); possible: Passermark makes the pixels on this way."""
+    def set_context(self, cond, possible: bool, reason: str, cfg=None, printer: str = "", no_cond: str = ""):
+        """cond: calib.Condition or None (no material known); possible: Passermark makes the pixels on this way.
+        printer: for "Kalibrieren …" without a known material; no_cond: why there is no print condition (1.21.7)."""
         self.cond, self.possible, self.reason, self.cfg = cond, bool(possible), reason, cfg
+        self.printer, self.no_cond = printer or (cond.printer if cond is not None else ""), no_cond
         for sp in self.spins.values():
             sp.setEnabled(self.possible)
         self.spins["temperature"].setEnabled(self.possible and not (cond is not None and cond.mode == "gray"))
@@ -133,7 +137,7 @@ class AdjustBox(QWidget):
         quick_set = not calib.is_neutral(self.quick(), gray)
         self.btn_save.setEnabled(self.possible and self.cond is not None and quick_set)
         self.btn_reset.setEnabled(self.cond is not None and has_fine)
-        self.btn_calib.setEnabled(self.cond is not None and self._main() is not None)
+        self.btn_calib.setEnabled(bool(getattr(self, "printer", "")) and self._main() is not None)
         lines = []
         if not self.possible:
             lines.append(self.reason or tr("Auf diesem Druckweg geht das PDF unverändert ans Gerät – keine Anpassung."))
@@ -145,24 +149,42 @@ class AdjustBox(QWidget):
             )
             try:
                 lines.append(calibchart.badge(calib.load(self.cond, self.cfg)))
+                applied = calib.status_text(calib.status(self.cond, self.cfg, self.quick()), self.possible, self.reason)
+                if applied:  # what this print really gets (1.21.6)
+                    lines.insert(0, applied)
             except Exception:  # noqa: BLE001 – unreadable: no badge
                 pass
             self.lbl.setToolTip(calib.store_text(self.cfg))  # where it is kept: the path only as tooltip
         elif self.possible:
-            lines.append(tr("Rolle bzw. Material wählen, um eine Feinkorrektur zu speichern."))
+            lines.append(
+                getattr(self, "no_cond", "") or tr("Rolle bzw. Material wählen, um eine Feinkorrektur zu speichern.")
+            )
         self.lbl.setText("\n".join(lines))
 
     def _main(self):
-        """The document window (it opens Farbe → Kalibrieren …)."""
+        """The document window (it opens Farbe → Kalibrieren …). The plan and poster window has no parent window
+        (1.21.7: the button was always greyed there) – then any open document window, the active one first."""
         w = self.window()
         w = w.parent() if w is not None and not hasattr(w, "calib_dialog") else w
-        return w if w is not None and hasattr(w, "calib_dialog") else None
+        if w is not None and hasattr(w, "calib_dialog"):
+            return w
+        try:
+            from PySide6.QtWidgets import QApplication
+
+            wins = [x for x in QApplication.topLevelWidgets() if hasattr(x, "calib_dialog")]
+        except Exception:  # noqa: BLE001 – no application (tests): no window
+            return None
+        wins.sort(key=lambda x: (not x.isActiveWindow(), not x.isVisible()))
+        return wins[0] if wins else None
 
     def _calibrate(self):
         main = self._main()
-        if main is None or self.cond is None:
+        printer = self.cond.printer if self.cond is not None else getattr(self, "printer", "")
+        if main is None or not printer:
             return
-        dlg = main.calib_dialog(self.cond.printer, self.cond.media, self.cond.mode == "gray", opener=self.window())
+        media = self.cond.media if self.cond is not None else ""
+        gray = self.cond is not None and self.cond.mode == "gray"
+        dlg = main.calib_dialog(printer, media, gray, opener=self.window())
         for sig in (dlg.changed, dlg.finished):  # not modal: refresh the badge whenever it changes or closes
             sig.connect(lambda *_a: self._refresh())
 

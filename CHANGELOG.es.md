@@ -11,6 +11,9 @@
 - Ventana de plan y póster: el botón «Estándar» de antes es ahora amarillo y se llama «Restablecer al estándar»; descarta también las desviaciones de planes individuales; impresora, archivos y cantidades se quedan.
 - Indicación PostScript en Windows: al elegir «PostScript», el diálogo de impresión consulta el controlador una vez en segundo plano. Si el controlador no admite PostScript, bajo «Método de impresión» aparece un aviso de que se envía como ráster; el aviso ante trabajos grandes ya no ofrece «enviar con PostScript» en una impresora así.
 - Más puntos de medición en druck-vorschau.log: el envío se registra por partes - preparar, ajustar, guardar, color, controlador; la vista general de pliegos mide el tiempo total desde el clic hasta la ventana y cuánto tarda la ventana en construirse con las imágenes de vista previa; medido además: formatos de página, paso y repetición, y el cambio de impresora.
+- Corregido: «Calibrar ...» en la ventana de plan y póster estaba siempre en gris - el botón buscaba una ventana de documento como padre, que la ventana de plan no tiene. Ahora toma una ventana de documento abierta; si no se conoce ningún material, abre la ventana de calibración solo con la impresora.
+- El diálogo de impresión muestra en cada impresión si se aplica la calibración de la condición de impresión - «Se aplica en esta impresión ...» o «NO se aplica» con el motivo. El registro del complemento anota core-calibration con la condición y si surtió efecto.
+- Con la elección de rollo «Automático» la caja de calibración también muestra algo ahora: si todos los rollos llevan el mismo material, figura su calibración; si no, un aviso. Un rollo sin material no recibe calibración, y la caja lo dice.
 
 ## 1.21.6
 
@@ -882,7 +885,6 @@
   con su propio lector con suma de control
 - Corregido: los datos variables usaban «una copia del documento entero por registro» sin elegir la
   distribución en lugar de «el siguiente registro en cada página»
-
 
 
 

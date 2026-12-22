@@ -172,6 +172,11 @@ farbe, treiber – in the lines `senden-ende`/`senden-fehler`).
 driver options, colour/material, presets, quick adjustment; only the printer stays. In the plan and poster window the
 yellow *Auf Standard zurücksetzen* (`printwidgets.reset_button`, `_load_standard`) goes back to the saved default and
 also drops the deviations of single plans; printer, files and quantities stay.
+Calibration in the plan and poster window (1.21.7): *Kalibrieren …* finds an open document window although the window
+has none as its parent (it was always greyed there), and opens without a material if none is known. With *Automatisch*
+and rolls of one material that material counts; a roll without a material gets no calibration, and the box says so.
+The line „Wird bei diesem Druck angewendet …“ (`calib.status_text`) and the line `core-calibration` in the add-on's
+log were part of the 1.21.6 package but had not reached main – they are in again.
 
 1.20.3 – plan and poster printing itself is as in 1.20.2 (the attempts at roll and driver hand-over for the
 ColorWave/Epson were taken back). The plan check gained speed in general: parts a profile switches off entirely

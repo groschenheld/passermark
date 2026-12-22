@@ -11,6 +11,9 @@
 - Terv- és plakát ablak: a korábbi „Standard" gomb most sárga, neve „Visszaállítás alapértékre"; az egyes tervek eltéréseit is eldobja; nyomtató, fájlok és mennyiségek maradnak.
 - PostScript-jelzés Windows alatt: ha a „PostScript" van kiválasztva, a nyomtatási párbeszéd a háttérben egyszer lekérdezi az illesztőt. Ha az illesztő nem tud PostScriptet, a „Nyomtatási módszer" alatt jelzés áll, hogy raszterként kerül elküldésre; a nagy munkákra szóló figyelmeztetés ilyen nyomtatónál már nem kínál „küldés PostScripttel" lehetőséget.
 - Több mérési pont a druck-vorschau.log-ban: a küldés részenként kerül rögzítésre - előkészítés, kitevés, mentés, szín, illesztő; a íváttekintés méri a teljes időt a kattintástól az ablakig, és azt, mennyi ideig tart az ablak felépítése az előnézeti képekkel; továbbá mérve: oldalformátumok, lépés-és-ismétlés, és a nyomatóváltás.
+- Javítva: a „Kalibrálás …" a terv- és plakát ablakban mindig szürkített volt - a gomb dokumentumablakot keresett szülőként, ami a tervablaknak nincs. Most egy nyitott dokumentumablakot vesz; ha nincs ismert anyag, a kalibrációs ablakot csak a nyomtatóval nyitja meg.
+- A nyomtatási párbeszéd minden nyomtatásnál mutatja, alkalmazásra kerül-e a nyomtatási feltétel kalibrációja - „Ebben a nyomtatásban alkalmazva …" illetve „NINCS alkalmazva" az indokkal. A bővítmény naplója a nyomtatás után core-calibration bejegyzést ír a feltétellel és annak hatásával.
+- Az „Automatikus" tekercsválasztásnál a kalibrációs doboz is mutat most valamit: ha minden tekercs ugyanazt az anyagot hordozza, annak kalibrációja áll ott; egyébként tanács. Anyag nélküli tekercs nem kap kalibrációt, és a doboz ezt is kiírja.
 
 ## 1.21.6
 
@@ -869,7 +872,6 @@
   Code 128 saját olvasóval, ellenőrző összeggel
 - Javítva: a változó adatok az elosztás kiválasztása nélkül „rekordonként a teljes dokumentum másolatát”
   használták a „minden lapon a következő rekord” helyett
-
 
 
 

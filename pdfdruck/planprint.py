@@ -1929,13 +1929,23 @@ def _send_addon(
         gray_pdf = True
     first = parts[0]
     lut = None
-    if addons.manager().route_option(lo, key, "calibrate"):
-        from . import calib
-
+    takes = addons.manager().route_option(lo, key, "calibrate")
+    if takes:
         try:
             lut = adjustment_lut(session, printer, first.roll, s)
         except Exception:  # noqa: BLE001 – no calibration readable: print unchanged
             lut = None
+    try:  # in the add-on's log: what the core's calibration did for this job (1.21.6)
+        from . import calib
+
+        st = calib.status(print_condition(printer, first.roll, s), getattr(session, "cfg", None), quick(s))
+        addons.write_log(
+            lo.manifest.id,
+            "core-calibration",
+            {**st, "route_takes_it": bool(takes), "applied": lut is not None},
+        )
+    except Exception:  # noqa: BLE001 – logging never stops printing
+        pass
     job = types.SimpleNamespace(
         pdf_path=first.pdf_path,
         printer=printer,
