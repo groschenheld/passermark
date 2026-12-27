@@ -5,6 +5,17 @@
 > Ce journal contient les versions depuis **1.10.0** en français. L'historique complet :
 > [CHANGELOG.md](CHANGELOG.md) (anglais) ou [CHANGELOG.de.md](CHANGELOG.de.md) (allemand).
 
+## 1.21.7
+
+- Réinitialisation dans le dialogue d'impression : un champ jaune au symbole de réinitialisation se trouve directement sous l'onglet pas et répétition. Il remet tout à zéro, y compris le pas et répétition avec pas 2 ; seule l'imprimante reste. La méthode d'impression Windows reste aussi - elle est enregistrée par imprimante et n'appartient pas au travail en cours.
+- Fenêtre plan et affiche : l'ancien bouton « Standard » est désormais jaune et s'appelle « Réinitialiser au standard » ; il écarte aussi les écarts des plans isolés ; imprimante, fichiers et quantités restent.
+- Indication PostScript sous Windows : quand « PostScript » est choisi, le dialogue d'impression interroge le pilote une fois en arrière-plan. Si le pilote ne sait pas le PostScript, sous « Méthode d'impression » figure un avis disant que l'envoi se fait en raster ; l'avertissement pour les gros travaux n'offre plus « envoyer en PostScript » sur une telle imprimante.
+- Plus de points de mesure dans druck-vorschau.log : l'envoi est relevé par parties - préparer, imposer, enregistrer, couleur, pilote ; la vue des planches mesure le temps total du clic à la fenêtre et le temps de construction de la fenêtre avec les images d'aperçu ; mesuré aussi : les formats de page, le pas et répétition, et le changement d'imprimante.
+- Corrigé : « Calibrer ... » dans la fenêtre plan et affiche restait toujours en gris - le bouton cherchait une fenêtre de document comme parent, que la fenêtre de plan n'a pas. Il prend désormais une fenêtre de document ouverte ; sans matériau connu, il ouvre la fenêtre de calibrage avec l'imprimante seule.
+- Le dialogue d'impression montre à chaque impression si le calibrage de la condition d'impression est appliqué - « Appliqué à cette impression ... » ou « NON appliqué » avec la raison. Le journal de l'extension note core-calibration avec la condition et son effet.
+- Avec le choix de rouleau « Automatique », la boîte de calibrage montre désormais quelque chose aussi : si tous les rouleaux portent le même matériau, son calibrage y figure ; sinon un avis. Un rouleau sans matériau ne reçoit pas de calibrage, et la boîte le dit.
+- Annuler l'envoi sous Windows : pendant que Passermark envoie via le pilote Windows, une fenêtre de progression avec Annuler reste ouverte, aussi dans l'impression de plan et d'affiche. À l'annulation, rien n'arrive plus dans la file d'attente Windows, et le journal porte cancelled à true.
+
 ## 1.21.6
 
 - Baches de test : ArgyllCMS génère désormais les bandes de test, adaptées à l'instrument de mesure choisi, par exemple i1Pro, i1Pro3+ ou ColorMunki. Rapide environ 250 champs, complet environ 950, niveaux de gris 50 ou 100. Papier A4, A3, Letter ou un format de rouleau propre largeur par longueur ; contenu coin gris, les dégradés des trois canaux et rouge, vert et bleu, plus des couleurs mélangées réparties uniformément qu'ArgyllCMS ajoute. La fenêtre montre combien de bandes sortent par page.
@@ -880,6 +891,7 @@
   avec son propre lecteur avec somme de contrôle
 - Corrigé : les données variables prenaient « une copie du document entier par enregistrement » sans choisir
   la distribution au lieu de « l'enregistrement suivant sur chaque page »
+
 
 
 

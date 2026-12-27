@@ -158,9 +158,31 @@ On Windows `printers_win._open_dc` checks the paper the driver really took: turn
 The way to the Windows driver (raster, raster + JPEG, PostScript, vector) is chosen per printer in the print
 dialog (*Druckmethode*, setting `win_print_modes`; default File → Settings). Before a raster job of more than about
 1.5 GB (`printers_win.raster_estimate`) the print dialog warns and offers PostScript for this printer.
+1.21.7: with *PostScript* chosen but a driver without PostScript passthrough the print dialog says that it is sent as
+raster (`printers_win.postscript_capable`, asked once in the background and learned from every job; the warning
+before a large job then offers no PostScript).
 The print dialog times itself (`gui/printdiag.py`, 1.21.6): blocks of the window, slow steps (sheets, preview in
 the program or from the render process, sending) go into `druck-vorschau.log`, which bug reports include; the preview is
-rendered again only when a setting or its size changed (`_timed_preview`).
+rendered again only when a setting or its size changed (`_timed_preview`). 1.21.7 adds the page sizes, booklet
+spreads, step & repeat (step 2, window, output as a document), the printer change, the sheet overview (whole time and
+building the window) and the parts of sending (`printjob.submit_document(timing=…)`: vorbereiten, setzen, speichern,
+farbe, treiber – in the lines `senden-ende`/`senden-fehler`).
+**Reset to default** (1.21.7): the yellow button under the *Step & Repeat* tab of the print dialog
+(`printwidgets.ResetTab`, `_reset_all`) sets everything back – page range, copies, arrangement incl. step & repeat,
+driver options, colour/material, presets, quick adjustment; only the printer stays. In the plan and poster window the
+yellow *Auf Standard zurücksetzen* (`printwidgets.reset_button`, `_load_standard`) goes back to the saved default and
+also drops the deviations of single plans; printer, files and quantities stay.
+Cancelling while sending (1.21.7, `progress.py`): print dialog and plan/poster window set `progress.HOOK` while a job
+is prepared and sent; imposing (per sheet), Ghostscript (`progress.run`, polled) and Windows spooling (per band) call
+`progress.tick()`. The window keeps repainting, and after 0.4 s a small application-modal window with *Abbrechen*
+appears (`printwidgets.SendProgress`); cancelling raises `progress.Cancelled`, Windows aborts the job (AbortDoc,
+`"cancelled": true` in `druck-windows.log`), the print dialog writes `senden-abgebrochen`. What is already with the
+spooler or the printer is cancelled in the print queue.
+Calibration in the plan and poster window (1.21.7): *Kalibrieren …* finds an open document window although the window
+has none as its parent (it was always greyed there), and opens without a material if none is known. With *Automatisch*
+and rolls of one material that material counts; a roll without a material gets no calibration, and the box says so.
+The line „Wird bei diesem Druck angewendet …“ (`calib.status_text`) and the line `core-calibration` in the add-on's
+log were part of the 1.21.6 package but had not reached main – they are in again.
 
 1.20.3 – plan and poster printing itself is as in 1.20.2 (the attempts at roll and driver hand-over for the
 ColorWave/Epson were taken back). The plan check gained speed in general: parts a profile switches off entirely

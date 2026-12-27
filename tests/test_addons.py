@@ -713,6 +713,14 @@ def test_plan_route_calibrate():
         cond = pp.print_condition("TEST PLOTTER 44", photo, st)
         assert calib.load(cond, sess.cfg)["fine"]["brightness"] == 30
         assert pp.adjust_possible(sess, "TEST PLOTTER 44", None) == (True, "")
+        from pdfdruck import crashlog
+
+        if crashlog.enabled():  # the add-on's log says what the core's calibration did (1.21.6)
+            with open(addons.log_path(via[0].manifest.id), encoding="utf-8") as f:
+                lines = [ln for ln in f.read().splitlines() if " core-calibration " in ln]
+            assert len(lines) >= 3 and '"applied": true' in lines[-1] and '"fine": true' in lines[-1]
+            first = lines[-3]  # nothing set: route takes it, nothing applied
+            assert '"applied": false' in first and '"route_takes_it": true' in first
     clean()
 
 

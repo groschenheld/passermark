@@ -75,6 +75,18 @@ def test_save_as_pdf_doc_size_and_nup():
     )
     o = pdfium.PdfDocument(out)
     assert len(o) == 2 and round(o.get_page_size(0)[1]) == 1191  # A3
+    parts = {}  # 1.21.7: seconds per part of sending for druck-vorschau.log
+    printjob.submit_document(
+        d,
+        "x",
+        S(),
+        printers.PDF_TARGET,
+        list(range(len(d))),
+        layout.LayoutSettings(handling="multiple", nup=4),
+        values={"PageSize": "A3", "__out__": out},
+        timing=parts,
+    )
+    assert {"vorbereiten", "setzen", "speichern"} <= set(parts) and all(v >= 0 for v in parts.values())
 
 
 def test_form_values_in_print_output():

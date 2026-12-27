@@ -343,10 +343,30 @@ class PlanDialog(PlanBuildMixin, QDialog):
             ok, why = pp.adjust_possible(self.session, self.printer, None if folder else self.caps)
             roll = self._chosen_roll()
             s = types.SimpleNamespace(color=self.cmb_color.currentData() or "")
+            no_cond = ""
+            if roll is None and not folder:  # "Automatisch": all rolls of one material -> that one (1.21.7)
+                media = {r.media for r in self.rolls if not getattr(r, "empty", False)}
+                if len(media) == 1 and "" not in media:
+                    roll = next(r for r in self.rolls if not getattr(r, "empty", False))
+                elif len(media) > 1:
+                    no_cond = tr(
+                        "Automatisch: Es gilt die Kalibrierung des Materials der Rolle, die gewählt wird. "
+                        "Rolle wählen, um sie hier zu sehen."
+                    )
+            if roll is not None and not roll.media and not folder:
+                no_cond = tr(
+                    "Von dieser Rolle ist kein Material bekannt – ohne Material wird keine Kalibrierung angewendet. "
+                    "Unter „Rollen …“ das Material eintragen, wie beim Kalibrieren gewählt."
+                )
+            elif not self.rolls and not folder:
+                no_cond = tr(
+                    "Keine Rollen bekannt – ohne Material wird keine Kalibrierung angewendet. "
+                    "Unter „Rollen …“ die Rolle mit Material eintragen."
+                )
             cond = (
                 pp.print_condition(self.printer, roll, s) if (roll is not None and roll.media and not folder) else None
             )
-            box.set_context(cond, ok, why, self.session.cfg)
+            box.set_context(cond, ok, why, self.session.cfg, "" if folder else self.printer, no_cond)
         except Exception:  # noqa: BLE001 – window still being built: stays as it is
             pass
 
@@ -1460,19 +1480,39 @@ class PlanDialog(PlanBuildMixin, QDialog):
         ):
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        from .. import progress
+        from .printwidgets import SendProgress
+
+        sending = SendProgress(self, self.printer)  # 1.21.7: stays responsive, can be cancelled
+        state = {"done": 0, "total": 0}
 
         def prog(done, total, text=""):
+            state.update(done=done, total=total)
             self.lbl_state.setText(
                 tr("Sende {0} von {1}: {2}").format(done + 1 if done < total else total, total, text)
             )
-            QApplication.processEvents()
+            progress.tick()
 
         try:
             info = pp.print_items(self.session, self.printer, items, self.rolls, s, prog)
+        except progress.Cancelled:
+            sending.close()
+            QApplication.restoreOverrideCursor()
+            done = state["done"]
+            QMessageBox.information(
+                self,
+                tr("Plandruck"),
+                tr("Abgebrochen – {0} von {1} Aufträgen waren schon beim Drucker.").format(done, state["total"])
+                if done
+                else tr("Abgebrochen – es wurde nichts an „{0}“ gesendet.").format(self.printer),
+            )
+            return
         except Exception as e:  # noqa: BLE001
+            sending.close()
             QApplication.restoreOverrideCursor()
             QMessageBox.critical(self, tr("Druckfehler"), str(e))
             return
+        sending.close()
         QApplication.restoreOverrideCursor()
         self._remember(s, info)  # history: reopen exactly like this
         save_settings(s, self.printer, reset=True)  # next time the default again
@@ -1642,7 +1682,9 @@ class PlanDialog(PlanBuildMixin, QDialog):
         self.lbl_state.setText(tr("Als Standard gespeichert – nach jedem Druck geht das Fenster hierher zurück."))
 
     def _load_standard(self):
-        """Set the fields to the default (plans in the list and their overrides stay)."""
+        """Yellow "Auf Standard zurücksetzen" (1.21.7): all fields to the saved default, the per-plan overrides
+        and the colour test/quick adjustment as well. The printer, the plans in the list and their quantities
+        stay."""
         from .. import l10n
 
         st = l10n.load_settings()
@@ -1651,8 +1693,10 @@ class PlanDialog(PlanBuildMixin, QDialog):
             l10n.save_settings(st)
         except OSError:
             pass
+        for it in self.items:
+            it.ov = {}
         self.s0 = load_settings(self.kind)
-        self._fill_from(self.s0)
+        self._fill_from(self.s0)  # also the colour test/quick adjustment, then _changed() redraws the list
         self.lbl_state.setText(tr("Einstellungen auf den Standard zurückgesetzt."))
 
     def _fill_from(self, s: pp.PlanSettings):

@@ -475,6 +475,46 @@ def lut_for(c: Condition, cfg=None, quick=None, migrate=None):
     return job_lut(fine, quick or {}, c.mode == "gray", curves)
 
 
+def status(c: Condition, cfg=None, quick=None) -> dict:
+    """What a print on ``c`` gets (for the window and the logs): calibrated at all, measured correction switched on,
+    fine correction, quick adjustment of this print – and whether that adds up to a table ("applies")."""
+    e = load(c, cfg)
+    gray = c.mode == "gray"
+    corr = bool(e.get("correct")) and _curve_arrays(e.get("curves"), gray) is not None
+    fine = not is_neutral(e.get("fine") or {}, gray)
+    q = not is_neutral(quick or {}, gray)
+    return {
+        "condition": c.label(),
+        "calibrated": bool(e.get("reference")),
+        "correction": corr,
+        "fine": fine,
+        "quick": q,
+        "applies": corr or fine or q,
+    }
+
+
+def status_text(st: dict, possible: bool, reason: str = "") -> str:
+    """One line: what this print gets from the calibration – or why it is not applied on this way."""
+    parts = [
+        text
+        for key, text in (
+            ("correction", tr("Korrektur aus der Messung")),
+            ("fine", tr("Feinkorrektur")),
+            ("quick", tr("Anpassung dieses Drucks")),
+        )
+        if st.get(key)
+    ]
+    if not possible:
+        if st.get("correction") or st.get("fine"):
+            return tr("Wird NICHT angewendet – {0}").format(reason or tr("dieser Druckweg nimmt keine Kurven"))
+        return ""
+    if parts:
+        return tr("Wird bei diesem Druck angewendet: {0}").format(", ".join(parts))
+    if st.get("calibrated"):
+        return tr("Kalibriert, Korrektur aus – dieser Druck geht unverändert")
+    return tr("Keine Korrektur – dieser Druck geht unverändert")
+
+
 def fine_for(c: Condition, cfg=None, migrate=None) -> dict:
     """The fine correction of the condition. If nothing is saved yet, ``migrate()`` may supply values taken over
     once from elsewhere (the Epson add-on's table) – they are saved then, so it happens only once."""

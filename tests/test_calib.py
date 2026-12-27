@@ -442,6 +442,40 @@ def test_loaded_media_and_argyll_folder():
             os.environ["PASSERMARK_ARGYLL_BIN"] = old_bin
 
 
+def test_status_what_this_print_gets():
+    """1.21.6 (19.12.): the window says whether the calibration is applied to this print – and the add-on's log too."""
+    from pdfdruck.l10n import tr
+
+    c = calib.condition("Epson", "Plain Paper", False)
+    st = calib.status(c, None, {})
+    assert st == {
+        "condition": c.label(),
+        "calibrated": False,
+        "correction": False,
+        "fine": False,
+        "quick": False,
+        "applies": False,
+    }
+    assert calib.status_text(st, True) == tr("Keine Korrektur – dieser Druck geht unverändert")
+    assert calib.status_text(st, False, "x") == ""  # nothing there: nothing to say
+    e = calib.load(c)
+    e.update(reference={"1": [50, 0, 0]}, correct=True, curves={k: list(range(256)) for k in "rgb"})
+    e["fine"] = {"brightness": 5.0, "contrast": 0.0, "temperature": 0.0}
+    calib.save(c, e)
+    st = calib.status(c, None, {"brightness": 0, "contrast": 3, "temperature": 0})
+    assert st["calibrated"] and st["correction"] and st["fine"] and st["quick"] and st["applies"]
+    t = calib.status_text(st, True)
+    assert t == tr("Wird bei diesem Druck angewendet: {0}").format(
+        ", ".join((tr("Korrektur aus der Messung"), tr("Feinkorrektur"), tr("Anpassung dieses Drucks")))
+    )
+    no = calib.status_text(st, False, "Der Druckweg des Addons übernimmt die Kalibrierung nicht.")
+    assert no == tr("Wird NICHT angewendet – {0}").format("Der Druckweg des Addons übernimmt die Kalibrierung nicht.")
+    e = calib.load(c)
+    e.update(correct=False, fine={})
+    calib.save(c, e, expect_rev=e["rev"])
+    assert calib.status_text(calib.status(c), True) == tr("Kalibriert, Korrektur aus – dieser Druck geht unverändert")
+
+
 def test_dialog_builds():
     """The calibration window and the quick adjustment build with the Qt stand-in (no device, no printers)."""
     import subprocess
@@ -475,6 +509,25 @@ box.set_context(calib.condition("P", "Plain"), True, "", sess.cfg)
 assert box.quick() == {"brightness": 0.0, "contrast": 0.0, "temperature": 0.0}
 box.set_context(None, False, "nein")
 assert box.quick() == calib.values({})
+# 1.21.7: the plan/poster window has no parent – "Kalibrieren …" finds the document window anyway, also without a
+# known material (then only the printer goes to the calibration window)
+calls = []
+sig = types.SimpleNamespace(connect=lambda f: None)
+main = types.SimpleNamespace(
+    calib_dialog=lambda *a, **k: calls.append(a) or types.SimpleNamespace(changed=sig, finished=sig),
+    isActiveWindow=lambda: True,
+    isVisible=lambda: True,
+)
+from PySide6.QtWidgets import QApplication
+QApplication.topLevelWidgets = staticmethod(lambda: [object(), main])
+box.window = lambda: None
+box.set_context(None, True, "", sess.cfg, "Epson", "kein Material")
+assert box._main() is main and box.no_cond == "kein Material"
+box._calibrate()
+assert calls == [("Epson", "", False)]
+box.set_context(calib.condition("Epson", "Matt 140", True), True, "", sess.cfg)
+box._calibrate()
+assert calls[-1] == ("Epson", "Matt 140", True)
 print("OK")
 """
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([os.path.join(here, "_qtstub"), os.path.join(here, "..")]))
@@ -492,6 +545,7 @@ TESTS = [
     test_adjust_box_keeps_its_width,
     test_calib_window_never_modal,
     test_loaded_media_and_argyll_folder,
+    test_status_what_this_print_gets,
     test_dialog_builds,
 ]
 

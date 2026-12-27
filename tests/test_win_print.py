@@ -79,6 +79,38 @@ def test_error_aborts_job():
     assert ("abort",) in g.calls
 
 
+def test_cancel_aborts_job_and_is_logged():
+    """1.21.7: "Abbrechen" while spooling – AbortDoc, nothing reaches the printer, the log says cancelled."""
+    import json
+    import tempfile
+
+    from pdfdruck import platform as pl
+    from pdfdruck import progress
+
+    d = tempfile.mkdtemp()
+    old = pl.user_log_dir
+    pl.user_log_dir = lambda: d
+    g = _setup(dpi=300)
+    pw.print_settings = lambda *_a: ("raster", 0)
+
+    def stop():
+        raise progress.Cancelled()
+
+    progress.HOOK = stop
+    try:
+        pw.print_pdf("X", SAMPLE, "t", {}, 1, True)
+        assert False
+    except progress.Cancelled:
+        pass
+    finally:
+        progress.HOOK = None
+        pl.user_log_dir = old
+    assert ("abort",) in g.calls
+    with open(os.path.join(d, "druck-windows.log"), encoding="utf-8") as f:
+        last = json.loads(f.read().splitlines()[-1].split(" ", 1)[1])
+    assert last.get("cancelled") is True and "error" not in last
+
+
 def test_auto_is_plain_raster_even_if_driver_claims_more():
     """Automatic: never PostScript/JPEG – those led to blank sheets with some drivers."""
     g = _setup(dpi=300, ps=True, jpeg=True)
@@ -227,6 +259,26 @@ def test_method_per_printer_and_raster_estimate():
     assert pw.raster_estimate([sra3] * 10, "auto") < pw.RASTER_WARN_BYTES
     assert pw.raster_estimate([sra3], "raster_jpeg") < one  # JPEG at 600 dpi: about a tenth of 4x the pixels
     assert pw.raster_estimate([sra3] * 88, "postscript") == 0 and pw.raster_estimate([sra3], "vector") == 0
+
+
+def test_postscript_capable_asked_once_and_learned_from_jobs():
+    """1.21.7: the print dialog warns when PostScript is chosen but the driver takes none."""
+    pw._PS_KNOWN.clear()
+    g = _setup(ps=False)
+    assert pw.postscript_known("Raster") is None  # not asked yet: no blocking query
+    assert pw.postscript_capable("Raster") is False and pw.postscript_known("Raster") is False
+    g.ps = True
+    assert pw.postscript_capable("Raster") is False  # cached for the program session
+    pw._PS_KNOWN.clear()
+    _setup(ps=True)
+    pw.print_settings = lambda *_a: ("auto", 300)
+    pw.print_pdf("Canon PS3", SAMPLE, "t", {}, 1, True)
+    assert pw.postscript_known("Canon PS3") is True  # every job tells what the driver can do
+    import win32gui
+
+    win32gui.CreateDC = lambda *a: (_ for _ in ()).throw(OSError("kein Treiber"))
+    assert pw.postscript_capable("Weg") is None
+    pw._PS_KNOWN.clear()
 
 
 if __name__ == "__main__":

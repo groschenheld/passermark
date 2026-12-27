@@ -1443,9 +1443,12 @@ def impose(src, sheet: Sheet, plans: list[SheetPlan], only: list[int] | None = N
             xobjs[key] = src.page_as_xobject(i, dest)
         return xobjs[key]
 
+    from . import progress
+
     for idx, sp in enumerate(plans):
         if only is not None and idx not in only:
             continue
+        progress.tick()  # 1.21.7: the print dialog stays alive and can cancel between the sheets
         page = out.new_page(sheet.width, sheet.height)
         to_phys = _log2phys(sheet, sp.landscape)
         for pl in sp.placements:

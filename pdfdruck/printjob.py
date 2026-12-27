@@ -129,6 +129,29 @@ def default_printer(session) -> str | None:
     return next((p.name for p in plist if p.is_default), plist[0].name if plist else None)
 
 
+class _Timing:
+    """Seconds per part of sending (1.21.7, for druck-vorschau.log): vorbereiten, setzen, speichern, farbe, treiber.
+    ``into`` None: nothing is measured."""
+
+    def __init__(self, into: dict | None):
+        self.into = into
+
+    def __call__(self, name: str):
+        import contextlib
+        import time
+
+        @contextlib.contextmanager
+        def cm():
+            t0 = time.monotonic()
+            try:
+                yield
+            finally:
+                if self.into is not None:
+                    self.into[name] = round(self.into.get(name, 0.0) + time.monotonic() - t0, 2)
+
+        return cm()
+
+
 def submit_document(
     doc,
     title: str,
@@ -142,20 +165,27 @@ def submit_document(
     values: dict | None = None,
     manip=None,
     file: str | None = None,
+    timing: dict | None = None,
 ) -> int:
     """Impose, optional color conversion, assemble the options, send to CUPS.
     values: paper = imposition sheet (step 1). With step 2 the paper is set to the target size here.
     file: source file for the print log (if switched on).
+    timing: receives the seconds per part (vorbereiten, setzen, speichern, farbe, treiber) – the print dialog
+    writes them to druck-vorschau.log (1.21.7).
     """
     from . import printlog
 
     if printer == printers.PDF_TARGET or not printlog.enabled(session.cfg):
-        return _submit(doc, title, session, printer, pages, settings, copies, collate, reverse, values, manip, {})
+        return _submit(
+            doc, title, session, printer, pages, settings, copies, collate, reverse, values, manip, {}, timing
+        )
     caps = session.caps_for(printer)
     vals = dict(values if values is not None else session.values_for(printer))
     info = {}
     try:
-        jid = _submit(doc, title, session, printer, pages, settings, copies, collate, reverse, values, manip, info)
+        jid = _submit(
+            doc, title, session, printer, pages, settings, copies, collate, reverse, values, manip, info, timing
+        )
     except Exception as e:
         printlog.write(
             printlog.build(
@@ -199,7 +229,30 @@ def submit_document(
     return jid
 
 
-def _submit(doc, title, session, printer, pages, settings, copies, collate, reverse, values, manip, info: dict) -> int:
+def _submit(
+    doc, title, session, printer, pages, settings, copies, collate, reverse, values, manip, info: dict, timing=None
+) -> int:
+    part = _Timing(timing)
+    with part("vorbereiten"):
+        prep = _prepare(doc, session, printer, pages, settings, reverse, values, manip)
+    doc, src_doc, caps, values, settings, sheet, plans, step2 = prep
+
+    def imposed():
+        with part("setzen"):
+            if step2:
+                t = layout.step2_sheet(settings)
+                info["sheet_mm"] = [round(t.width / layout.MM, 1), round(t.height / layout.MM, 1)]
+                return layout.impose_step2(doc, sheet, plans, settings)
+            info["sheet_mm"] = [round(sheet.width / layout.MM, 1), round(sheet.height / layout.MM, 1)]
+            return layout.impose_with(doc, sheet, plans, settings)
+
+    return _submit_imposed(
+        doc, src_doc, caps, values, plans, imposed, title, session, printer, copies, collate, info, part
+    )
+
+
+def _prepare(doc, session, printer, pages, settings, reverse, values, manip):
+    """Flatten, optional manipulation, booklet spreads, sheets: everything before imposing."""
     caps = session.caps_for(printer)
     if values is None:
         values = session.values_for(printer)
@@ -239,15 +292,10 @@ def _submit(doc, title, session, printer, pages, settings, copies, collate, reve
     step2 = layout.is_step2(settings)
     if step2:  # step and repeat with step 2: both steps as when saving,
         values = step2_values(caps, values, settings)  # paper = target size from step 2
+    return doc, src_doc, caps, values, settings, sheet, plans, step2
 
-    def imposed():
-        if step2:
-            t = layout.step2_sheet(settings)
-            info["sheet_mm"] = [round(t.width / layout.MM, 1), round(t.height / layout.MM, 1)]
-            return layout.impose_step2(doc, sheet, plans, settings)
-        info["sheet_mm"] = [round(sheet.width / layout.MM, 1), round(sheet.height / layout.MM, 1)]
-        return layout.impose_with(doc, sheet, plans, settings)
 
+def _submit_imposed(doc, src_doc, caps, values, plans, imposed, title, session, printer, copies, collate, info, part):
     if caps.backend == "pdf":  # Save as PDF: unchanged, without a color profile
         try:
             out = imposed()
@@ -267,7 +315,8 @@ def _submit(doc, title, session, printer, pages, settings, copies, collate, reve
                 finally:
                     shutil.rmtree(tmpd, ignore_errors=True)
             else:
-                out.save(dst)
+                with part("speichern"):
+                    out.save(dst)
                 out.close()
         finally:
             if doc is not src_doc:
@@ -278,7 +327,8 @@ def _submit(doc, title, session, printer, pages, settings, copies, collate, reve
         job = os.path.join(tmp, "job.pdf")
         out = imposed()
         info["out_pages"] = len(out)  # pages of the sent file per copy (print log)
-        out.save(job)
+        with part("speichern"):
+            out.save(job)
         out.close()
         job_values = dict(values)
         if any(p.duplex_short for p in plans):
@@ -287,7 +337,7 @@ def _submit(doc, title, session, printer, pages, settings, copies, collate, reve
                 job_values[dc[0]] = dc[1]
         info["values"] = job_values
         sent = info["sent"] = {}
-        return send_prepared(session, printer, caps, job, title, job_values, copies, collate, sent)
+        return send_prepared(session, printer, caps, job, title, job_values, copies, collate, sent, timing=part.into)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         if doc is not src_doc:
@@ -360,10 +410,13 @@ def send_prepared(
     copies: int = 1,
     collate: bool = True,
     sent: dict | None = None,
+    timing: dict | None = None,
 ) -> int:
     """Send a fully imposed PDF: colour profile of the printer (admin), all driver options, copies.
     Shared by normal printing and plan printing. sent: receives the options that were sent.
+    timing: receives the seconds for "farbe" (profile conversion) and "treiber" (handing over).
     """
+    part = _Timing(timing)
     opts = caps.job_options(values)
     if sent is not None:
         sent.clear()
@@ -373,7 +426,8 @@ def send_prepared(
     try:
         if prof:
             conv = os.path.join(tmp, "job-icc.pdf")
-            colorconv.convert(job, conv, prof["file"], intent, bool(prof.get("bpc", True)))
+            with part("farbe"):
+                colorconv.convert(job, conv, prof["file"], intent, bool(prof.get("bpc", True)))
             job = conv
             opts.update({k: str(v) for k, v in (prof.get("driver_options") or {}).items()})
         if values.get(printers.COLOR_OFF_KEY) == "1" and caps.backend != "win":  # Windows: DEVMODE (printers_win)
@@ -387,7 +441,8 @@ def send_prepared(
         route = printroute.route_for(session.cfg, printer)
         if route.direct:  # set up for this printer: straight to the device – no driver, no silent fallback
             gray = printers.wants_gray(caps, values)
-            return _send_direct(route, printer, job, title, copies, sent, gray)
+            with part("treiber"):
+                return _send_direct(route, printer, job, title, copies, sent, gray)
         if caps.backend == "win":  # Windows: via GDI to the vendor driver
             from .printers_win import print_pdf
 
@@ -395,7 +450,8 @@ def send_prepared(
                 sent.update(opts)
                 if values.get(printers.COLOR_OFF_KEY) == "1":
                     sent["ICMMethod"] = "none"
-            return print_pdf(printer, job, title, values, copies, collate)
+            with part("treiber"):
+                return print_pdf(printer, job, title, values, copies, collate)
         opts.update(
             {
                 "copies": str(copies),
@@ -411,7 +467,8 @@ def send_prepared(
         )
         if sent is not None:
             sent.update(opts)
-        return printers.submit(printer, job, title, opts)
+        with part("treiber"):
+            return printers.submit(printer, job, title, opts)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

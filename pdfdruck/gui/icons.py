@@ -84,6 +84,7 @@ _FILES = {
     "sidebar_close": ("seitenleiste_schliessen", False),
     "sidebar_detach": ("seitenleiste_auslagern", False),
     "sidebar_dock": ("seitenleiste_andocken", False),
+    "reset_defaults": ("zuruecksetzen", False),  # all print settings back to the default (1.21.7)
     "win_min": ("minimieren", False),
     "win_max": ("vergroessern", False),
     "win_close": ("schliessen", False),

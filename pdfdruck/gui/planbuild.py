@@ -36,6 +36,7 @@ from ..l10n import tr
 from . import theme
 from .common import MsgBox
 from .icons import icon
+from .printwidgets import reset_button
 from .plantexts import (
     ALIGN_TEXT,
     BLEED_TEXT,
@@ -509,10 +510,15 @@ class PlanBuildMixin:
         )
         b.clicked.connect(self._save_standard)
         bot.addWidget(b)
-        b = QPushButton(tr("Standard"))
-        b.setToolTip(tr("Alle Einstellungen auf den Standard zurücksetzen"))
-        b.clicked.connect(self._load_standard)
-        bot.addWidget(b)
+        self.btn_defaults = reset_button(
+            tr("Auf Standard zurücksetzen"),
+            tr(
+                "Alle Einstellungen auf den gespeicherten Standard zurücksetzen – auch die Abweichungen "
+                "einzelner Pläne und die Farbanpassung. Drucker, Dateien und Mengen bleiben."
+            ),
+        )
+        self.btn_defaults.clicked.connect(self._load_standard)
+        bot.addWidget(self.btn_defaults)
         self.btn_pdf = QPushButton(icon("save"), tr("Als PDF speichern …"))
         self.btn_pdf.setToolTip(tr("Alle Druckseiten (je Plan eine) zum Prüfen oder Weitergeben"))
         self.btn_pdf.clicked.connect(self._save_pdf)

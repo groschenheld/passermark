@@ -309,6 +309,7 @@ Generated from the module docstrings: `python3 tools/module_overview.py`.
 | `pdfdruck/printmat.py` | Print materials for roll printers (plan & poster): main category, then the settings per material. |
 | `pdfdruck/printroute.py` | Print route per printer: through the driver (default) or directly to the device – IPP, LPR or port 9100. |
 | `pdfdruck/probe.py` | Device check: what a printer/plotter reveals over the network – raw, to pass on and evaluate. No Qt. |
+| `pdfdruck/progress.py` | Heartbeat and cancelling for long work in the main thread (1.21.7): imposing, Ghostscript, Windows spooling. |
 | `pdfdruck/proof.py` | Preview the way it comes out of the printer (as far as predictable). |
 | `pdfdruck/pwgraster.py` | PWG raster (PWG 5102.4, ``image/pwg-raster``): the picture format every IPP Everywhere printer takes. |
 | `pdfdruck/rasterexport.py` | Export pages as images: PNG, JPG or TIFF. |
