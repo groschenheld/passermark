@@ -79,6 +79,38 @@ def test_error_aborts_job():
     assert ("abort",) in g.calls
 
 
+def test_cancel_aborts_job_and_is_logged():
+    """1.21.7: "Abbrechen" while spooling – AbortDoc, nothing reaches the printer, the log says cancelled."""
+    import json
+    import tempfile
+
+    from pdfdruck import platform as pl
+    from pdfdruck import progress
+
+    d = tempfile.mkdtemp()
+    old = pl.user_log_dir
+    pl.user_log_dir = lambda: d
+    g = _setup(dpi=300)
+    pw.print_settings = lambda *_a: ("raster", 0)
+
+    def stop():
+        raise progress.Cancelled()
+
+    progress.HOOK = stop
+    try:
+        pw.print_pdf("X", SAMPLE, "t", {}, 1, True)
+        assert False
+    except progress.Cancelled:
+        pass
+    finally:
+        progress.HOOK = None
+        pl.user_log_dir = old
+    assert ("abort",) in g.calls
+    with open(os.path.join(d, "druck-windows.log"), encoding="utf-8") as f:
+        last = json.loads(f.read().splitlines()[-1].split(" ", 1)[1])
+    assert last.get("cancelled") is True and "error" not in last
+
+
 def test_auto_is_plain_raster_even_if_driver_claims_more():
     """Automatic: never PostScript/JPEG – those led to blank sheets with some drivers."""
     g = _setup(dpi=300, ps=True, jpeg=True)

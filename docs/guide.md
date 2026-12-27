@@ -172,6 +172,12 @@ farbe, treiber – in the lines `senden-ende`/`senden-fehler`).
 driver options, colour/material, presets, quick adjustment; only the printer stays. In the plan and poster window the
 yellow *Auf Standard zurücksetzen* (`printwidgets.reset_button`, `_load_standard`) goes back to the saved default and
 also drops the deviations of single plans; printer, files and quantities stay.
+Cancelling while sending (1.21.7, `progress.py`): print dialog and plan/poster window set `progress.HOOK` while a job
+is prepared and sent; imposing (per sheet), Ghostscript (`progress.run`, polled) and Windows spooling (per band) call
+`progress.tick()`. The window keeps repainting, and after 0.4 s a small application-modal window with *Abbrechen*
+appears (`printwidgets.SendProgress`); cancelling raises `progress.Cancelled`, Windows aborts the job (AbortDoc,
+`"cancelled": true` in `druck-windows.log`), the print dialog writes `senden-abgebrochen`. What is already with the
+spooler or the printer is cancelled in the print queue.
 Calibration in the plan and poster window (1.21.7): *Kalibrieren …* finds an open document window although the window
 has none as its parent (it was always greyed there), and opens without a material if none is known. With *Automatisch*
 and rolls of one material that material counts; a roll without a material gets no calibration, and the box says so.

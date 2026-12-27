@@ -14,6 +14,7 @@
 - Corregido: «Calibrar ...» en la ventana de plan y póster estaba siempre en gris - el botón buscaba una ventana de documento como padre, que la ventana de plan no tiene. Ahora toma una ventana de documento abierta; si no se conoce ningún material, abre la ventana de calibración solo con la impresora.
 - El diálogo de impresión muestra en cada impresión si se aplica la calibración de la condición de impresión - «Se aplica en esta impresión ...» o «NO se aplica» con el motivo. El registro del complemento anota core-calibration con la condición y si surtió efecto.
 - Con la elección de rollo «Automático» la caja de calibración también muestra algo ahora: si todos los rollos llevan el mismo material, figura su calibración; si no, un aviso. Un rollo sin material no recibe calibración, y la caja lo dice.
+- Cancelar el envío en Windows: mientras Passermark envía por el controlador de Windows, queda abierta una ventana de progreso con Cancelar, también en la impresión de plan y póster. Al cancelar, ya nada llega a la cola de Windows, y en el registro figura cancelled con true.
 
 ## 1.21.6
 
@@ -885,6 +886,7 @@
   con su propio lector con suma de control
 - Corregido: los datos variables usaban «una copia del documento entero por registro» sin elegir la
   distribución en lugar de «el siguiente registro en cada página»
+
 
 
 

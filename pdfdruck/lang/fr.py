@@ -3982,4 +3982,8 @@ MESSAGES = {
     "Automatisch: Es gilt die Kalibrierung des Materials der Rolle, die gewählt wird. Rolle wählen, um sie hier zu sehen.": "Automatique : l’étalonnage du matériau du rouleau choisi s’applique. Choisissez un rouleau pour le voir ici.",
     "Keine Rollen bekannt – ohne Material wird keine Kalibrierung angewendet. Unter „Rollen …“ die Rolle mit Material eintragen.": "Aucun rouleau connu – sans matériau, aucun étalonnage n’est appliqué. Saisissez le rouleau avec son matériau sous « Rouleaux … ».",
     "Von dieser Rolle ist kein Material bekannt – ohne Material wird keine Kalibrierung angewendet. Unter „Rollen …“ das Material eintragen, wie beim Kalibrieren gewählt.": "Le matériau de ce rouleau est inconnu – sans matériau, aucun étalonnage n’est appliqué. Saisissez le matériau sous « Rouleaux … », comme choisi lors de l’étalonnage.",
+    "Abgebrochen – es wurde nichts an „{0}“ gesendet.": "Annulé – rien n’a été envoyé à « {0} ».",
+    "Abgebrochen – {0} von {1} Aufträgen waren schon beim Drucker.": "Annulé – {0} travaux sur {1} étaient déjà à l’imprimante.",
+    "Wird für „{0}“ aufbereitet und gesendet …": "Préparation et envoi pour « {0} » …",
+    "Wird gesendet …": "Envoi …",
 }

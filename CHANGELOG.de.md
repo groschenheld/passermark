@@ -11,6 +11,7 @@
 - Behoben: „Kalibrieren …" im Plan- und Posterfenster war immer ausgegraut - der Knopf suchte ein Dokumentfenster als Elternfenster, das das Planfenster nicht hat. Er nimmt jetzt ein offenes Dokumentfenster; ist kein Material bekannt, öffnet er das Kalibrierfenster nur mit dem Drucker.
 - Der Druckdialog zeigt bei jedem Druck, ob die Kalibrierung der Druckbedingung angewendet wird - „Wird bei diesem Druck angewendet …" bzw. „Wird NICHT angewendet" mit dem Grund. Das Addon-Protokoll notiert nach dem Druck core-calibration mit Bedingung und ob sie wirkte.
 - Bei der Rollenwahl „Automatisch" zeigt die Kalibrierungsbox jetzt etwas: Haben alle Rollen dasselbe Material, steht dessen Kalibrierung; sonst ein Hinweis. Eine Rolle ohne Material erhält keine Kalibrierung, und die Box sagt das.
+- Abbrechen beim Senden unter Windows: Während Passermark über den Windows-Treiber sendet, steht ein Fortschrittsfenster mit Abbrechen offen, auch im Plan- und Posterdruck. Beim Abbrechen landet nichts mehr in der Windows-Warteschlange, und im Protokoll steht cancelled mit true.
 
 ## 1.21.6
 
@@ -1304,6 +1305,7 @@ Erste Version von Passermark, aufgebaut auf pdfToolkit 1.4.0 (alle Funktionen ü
   - Beschneiden auf Zielformat mit beidseitig gleichem Überstand, Hoch-/Querformat folgt der Seite
 - Eigenständig installierbar neben pdfToolkit (eigene Pfade, Admin-Helfer, Polkit-Regel, Einzelinstanz)
 - Eigenes Icon; alle Texte in Deutsch, Englisch, Ungarisch, Spanisch, Französisch
+
 
 
 

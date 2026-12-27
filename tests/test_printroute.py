@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp(prefix="pm-route-cfg-"))
 
-from pdfdruck import cfgvalidate, ipp, printers, printjob, printroute  # noqa: E402
+from pdfdruck import cfgvalidate, ipp, printers, printjob, printroute, progress  # noqa: E402
 from pdfdruck.l10n import tr  # noqa: E402
 
 
@@ -485,18 +485,18 @@ def test_gray_over_lpr_and_9100_is_a_grey_pdf():
         roles = {"color": "ColorModel"}
         options = {"ColorModel": opt}
 
-    old_gs, old_run = pm_platform.ghostscript, colorconv.subprocess.run
+    old_gs, old_run = pm_platform.ghostscript, progress.subprocess.run
     calls = []
 
     def fake_run(cmd, **kw):
         calls.append(cmd)
         with open(cmd[cmd.index("-o") + 1], "wb") as f:
             f.write(b"%PDF-1.7 grey")
-        return colorconv.subprocess.CompletedProcess(cmd, 0, "", "")
+        return progress.subprocess.CompletedProcess(cmd, 0, "", "")
 
     try:
         # with Ghostscript: the grey file is what the device gets
-        pm_platform.ghostscript, colorconv.subprocess.run = (lambda: "gs"), fake_run
+        pm_platform.ghostscript, progress.subprocess.run = (lambda: "gs"), fake_run
         store = {}
         port = _lpd_server(store)
         sess = _Session({"printers": {"CW": {"route": {"uri": f"lpd://127.0.0.1:{port}/lp"}}}})
@@ -527,7 +527,7 @@ def test_gray_over_lpr_and_9100_is_a_grey_pdf():
                 raise AssertionError("grey without Ghostscript went out")
         assert "\x03" not in store
     finally:
-        pm_platform.ghostscript, colorconv.subprocess.run = old_gs, old_run
+        pm_platform.ghostscript, progress.subprocess.run = old_gs, old_run
     # with a real Ghostscript: no colour left in the page
     if pm_platform.ghostscript():
         import pypdfium2 as pdfium

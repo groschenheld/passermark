@@ -1480,19 +1480,39 @@ class PlanDialog(PlanBuildMixin, QDialog):
         ):
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        from .. import progress
+        from .printwidgets import SendProgress
+
+        sending = SendProgress(self, self.printer)  # 1.21.7: stays responsive, can be cancelled
+        state = {"done": 0, "total": 0}
 
         def prog(done, total, text=""):
+            state.update(done=done, total=total)
             self.lbl_state.setText(
                 tr("Sende {0} von {1}: {2}").format(done + 1 if done < total else total, total, text)
             )
-            QApplication.processEvents()
+            progress.tick()
 
         try:
             info = pp.print_items(self.session, self.printer, items, self.rolls, s, prog)
+        except progress.Cancelled:
+            sending.close()
+            QApplication.restoreOverrideCursor()
+            done = state["done"]
+            QMessageBox.information(
+                self,
+                tr("Plandruck"),
+                tr("Abgebrochen – {0} von {1} Aufträgen waren schon beim Drucker.").format(done, state["total"])
+                if done
+                else tr("Abgebrochen – es wurde nichts an „{0}“ gesendet.").format(self.printer),
+            )
+            return
         except Exception as e:  # noqa: BLE001
+            sending.close()
             QApplication.restoreOverrideCursor()
             QMessageBox.critical(self, tr("Druckfehler"), str(e))
             return
+        sending.close()
         QApplication.restoreOverrideCursor()
         self._remember(s, info)  # history: reopen exactly like this
         save_settings(s, self.printer, reset=True)  # next time the default again

@@ -607,6 +607,9 @@ def _pump():
             PUMP()
         except Exception:  # noqa: BLE001 – printer/driver query: works without the value
             pass
+    from . import progress
+
+    progress.tick()  # 1.21.7: may raise progress.Cancelled – print_pdf then aborts the job (AbortDoc)
 
 
 def _raster_page(gdi, hdc, page, w_pt, h_pt, dev_dpi, ox, oy, raster_dpi, use_jpeg, lut=None):
@@ -874,7 +877,12 @@ def print_pdf(
         LAST_INFO.clear()
         LAST_INFO.update(info)
     except Exception as e:
-        info["error"] = repr(e)
+        from . import progress
+
+        if isinstance(e, progress.Cancelled):
+            info["cancelled"] = True
+        else:
+            info["error"] = repr(e)
         _log_job(info)
         try:
             win32print.AbortDoc(hdc)

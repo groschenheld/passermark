@@ -319,6 +319,59 @@ def reset_button(text: str, tip: str) -> QPushButton:
     return b
 
 
+class SendProgress:
+    """While a job is prepared and sent (1.21.7): the window keeps repainting, after a short moment a small window
+    "Wird gesendet …" with "Abbrechen" appears. Cancelling stops imposing, Ghostscript and Windows spooling before the
+    job is with the printer (progress.Cancelled). Once handed over, the job is cancelled in the print queue."""
+
+    SHOW_AFTER_S = 0.4
+    PUMP_EVERY_S = 0.05
+
+    def __init__(self, parent, printer: str = ""):
+        import time
+
+        from PySide6.QtWidgets import QProgressDialog
+
+        from .. import progress
+
+        self._time, self._prog = time.monotonic, progress
+        self._t0 = self._last = time.monotonic()
+        self.dlg = QProgressDialog(
+            tr("Wird für „{0}“ aufbereitet und gesendet …").format(printer) if printer else tr("Wird gesendet …"),
+            tr("Abbrechen"),
+            0,
+            0,
+            parent,
+        )
+        self.dlg.setWindowTitle(tr("Drucken"))
+        self.dlg.setWindowModality(Qt.WindowModality.ApplicationModal)
+        self.dlg.setAutoClose(False)
+        self.dlg.setAutoReset(False)
+        self.dlg.setMinimumDuration(0)
+        self.dlg.hide()
+        self._shown = False
+        progress.HOOK = self._tick
+
+    def _tick(self):
+        now = self._time()
+        if not self._shown and now - self._t0 >= self.SHOW_AFTER_S:
+            self._shown = True
+            QApplication.changeOverrideCursor(Qt.CursorShape.ArrowCursor)  # the cancel button must be clickable
+            self.dlg.show()
+        if now - self._last >= self.PUMP_EVERY_S:
+            self._last = now
+            QApplication.processEvents()  # only this small window takes input (application modal)
+        if self.dlg.wasCanceled() is True:  # (a real bool; the Qt stand-in of the tests answers otherwise)
+            raise self._prog.Cancelled()
+
+    def close(self):
+        """Remove the hook and the window."""
+        if self._tick == self._prog.HOOK:
+            self._prog.HOOK = None
+        self.dlg.hide()
+        self.dlg.deleteLater()
+
+
 class _print_pump:
     """Windows printing rasterises page by page in the main window (2–6 s for large sheets). In between the window
     may repaint and the heartbeat keeps running – input stays blocked until the end.

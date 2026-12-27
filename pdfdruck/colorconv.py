@@ -13,7 +13,6 @@ options per profile (e.g. the driver color matching OFF).
 from __future__ import annotations
 
 import os
-import subprocess
 
 from .l10n import tr
 
@@ -59,7 +58,9 @@ def convert(src: str, dst: str, icc: str, intent: str = "relative", bpc: bool = 
         dst,
         src,
     ]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    from . import progress
+
+    r = progress.run(cmd, timeout=600, **_platform.hidden_subprocess_kwargs())  # 1.21.7: heartbeat, cancellable
     if r.returncode != 0:
         raise RuntimeError(tr("Ghostscript-Fehler:\n") + (r.stderr or r.stdout)[-2000:])
 
@@ -90,6 +91,8 @@ def to_gray(src: str, dst: str) -> None:
         dst,
         src,
     ]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, **_platform.hidden_subprocess_kwargs())
+    from . import progress
+
+    r = progress.run(cmd, timeout=600, **_platform.hidden_subprocess_kwargs())
     if r.returncode != 0 or not os.path.exists(dst) or os.path.getsize(dst) == 0:
         raise RuntimeError(tr("Ghostscript-Fehler:\n") + (r.stderr or r.stdout or "")[-2000:])

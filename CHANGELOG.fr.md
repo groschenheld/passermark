@@ -14,6 +14,7 @@
 - Corrigé : « Calibrer ... » dans la fenêtre plan et affiche restait toujours en gris - le bouton cherchait une fenêtre de document comme parent, que la fenêtre de plan n'a pas. Il prend désormais une fenêtre de document ouverte ; sans matériau connu, il ouvre la fenêtre de calibrage avec l'imprimante seule.
 - Le dialogue d'impression montre à chaque impression si le calibrage de la condition d'impression est appliqué - « Appliqué à cette impression ... » ou « NON appliqué » avec la raison. Le journal de l'extension note core-calibration avec la condition et son effet.
 - Avec le choix de rouleau « Automatique », la boîte de calibrage montre désormais quelque chose aussi : si tous les rouleaux portent le même matériau, son calibrage y figure ; sinon un avis. Un rouleau sans matériau ne reçoit pas de calibrage, et la boîte le dit.
+- Annuler l'envoi sous Windows : pendant que Passermark envoie via le pilote Windows, une fenêtre de progression avec Annuler reste ouverte, aussi dans l'impression de plan et d'affiche. À l'annulation, rien n'arrive plus dans la file d'attente Windows, et le journal porte cancelled à true.
 
 ## 1.21.6
 
@@ -890,6 +891,7 @@
   avec son propre lecteur avec somme de contrôle
 - Corrigé : les données variables prenaient « une copie du document entier par enregistrement » sans choisir
   la distribution au lieu de « l'enregistrement suivant sur chaque page »
+
 
 
 

@@ -3982,4 +3982,8 @@ MESSAGES = {
     "Automatisch: Es gilt die Kalibrierung des Materials der Rolle, die gewählt wird. Rolle wählen, um sie hier zu sehen.": "Automatikus: a kiválasztott tekercs anyagának kalibrálása érvényes. Válasszon tekercset, hogy itt lássa.",
     "Keine Rollen bekannt – ohne Material wird keine Kalibrierung angewendet. Unter „Rollen …“ die Rolle mit Material eintragen.": "Nincs ismert tekercs – anyag nélkül nem kerül alkalmazásra kalibrálás. A „Tekercsek …” alatt adja meg a tekercset az anyaggal.",
     "Von dieser Rolle ist kein Material bekannt – ohne Material wird keine Kalibrierung angewendet. Unter „Rollen …“ das Material eintragen, wie beim Kalibrieren gewählt.": "Ennek a tekercsnek nem ismert az anyaga – anyag nélkül nem kerül alkalmazásra kalibrálás. A „Tekercsek …” alatt adja meg az anyagot, ahogy a kalibráláskor választotta.",
+    "Abgebrochen – es wurde nichts an „{0}“ gesendet.": "Megszakítva – semmi sem lett elküldve ide: „{0}”.",
+    "Abgebrochen – {0} von {1} Aufträgen waren schon beim Drucker.": "Megszakítva – {1} feladatból {0} már a nyomtatónál volt.",
+    "Wird für „{0}“ aufbereitet und gesendet …": "Előkészítés és küldés ide: „{0}” …",
+    "Wird gesendet …": "Küldés …",
 }

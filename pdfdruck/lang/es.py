@@ -3982,4 +3982,8 @@ MESSAGES = {
     "Automatisch: Es gilt die Kalibrierung des Materials der Rolle, die gewählt wird. Rolle wählen, um sie hier zu sehen.": "Automático: se aplica la calibración del material del rollo que se elija. Elija un rollo para verla aquí.",
     "Keine Rollen bekannt – ohne Material wird keine Kalibrierung angewendet. Unter „Rollen …“ die Rolle mit Material eintragen.": "No se conocen rollos: sin material no se aplica ninguna calibración. Introduzca el rollo con su material en «Rollos …».",
     "Von dieser Rolle ist kein Material bekannt – ohne Material wird keine Kalibrierung angewendet. Unter „Rollen …“ das Material eintragen, wie beim Kalibrieren gewählt.": "No se conoce el material de este rollo: sin material no se aplica ninguna calibración. Introduzca el material en «Rollos …», tal como lo eligió al calibrar.",
+    "Abgebrochen – es wurde nichts an „{0}“ gesendet.": "Cancelado: no se envió nada a «{0}».",
+    "Abgebrochen – {0} von {1} Aufträgen waren schon beim Drucker.": "Cancelado: {0} de {1} trabajos ya estaban en la impresora.",
+    "Wird für „{0}“ aufbereitet und gesendet …": "Preparando y enviando a «{0}» …",
+    "Wird gesendet …": "Enviando …",
 }

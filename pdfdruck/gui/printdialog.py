@@ -33,7 +33,7 @@ from .common import Session, fit_width, follow_minimum, responsive_panel
 from .printbuild import PrintBuildMixin
 from .printdevice import PrintDeviceMixin
 from .printpreview import PrintPreviewMixin
-from .printwidgets import PageBox, Preview, SideTab, _print_pump  # noqa: F401
+from .printwidgets import PageBox, Preview, SendProgress, SideTab, _print_pump  # noqa: F401
 
 log = logging.getLogger(__name__)
 
@@ -1097,7 +1097,8 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
                 values, **{calib.ADJUST_KEY: printjob.adjustment(self.s, name, self.caps, values, box.quick())}
             )
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        pump = _print_pump()
+        pump = SendProgress(self, name)  # 1.21.7: stays responsive, "Abbrechen" before the job is at the printer
+        from .. import progress
         from .printdiag import write as diag_write
 
         diag_write(
@@ -1126,6 +1127,21 @@ class PrintDialog(PrintPreviewMixin, PrintDeviceMixin, PrintBuildMixin, QDialog)
                     file=self.path if self.path and os.path.isfile(self.path) else None,
                     timing=parts,
                 )
+        except progress.Cancelled:
+            diag_write(
+                {
+                    "event": "senden-abgebrochen",
+                    "s": round(self.diag.clock() - t_send, 1),
+                    "teile": parts,
+                    **self.diag.info,
+                }
+            )
+            pump.close()
+            QApplication.restoreOverrideCursor()
+            QMessageBox.information(
+                self, tr("Drucken"), tr("Abgebrochen – es wurde nichts an „{0}“ gesendet.").format(name)
+            )
+            return
         except Exception as e:  # noqa: BLE001 – shown to the user
             diag_write({"event": "senden-fehler", "teile": parts, **self.diag.info})
             pump.close()

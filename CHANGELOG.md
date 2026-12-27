@@ -11,6 +11,7 @@
 - Fixed: "Calibrate ..." in the plan and poster window was always greyed out - the button looked for a document window as parent, which the plan window does not have. It now takes an open document window; when no material is known, it opens the calibration window only with the printer.
 - The print dialog shows at every print whether the calibration of the print condition is applied - "Applied at this print ..." or "NOT applied" with the reason. The add-on log notes core-calibration with the condition and whether it took effect.
 - With the roll choice "Automatic" the calibration box now shows something too: when all rolls carry the same material, its calibration stands there; otherwise a hint. A roll without material gets no calibration, and the box says so.
+- Cancelling the send under Windows: while Passermark sends over the Windows driver, a progress window with Cancel stands open, in plan and poster printing too. On cancel nothing lands in the Windows queue any more, and the log shows cancelled true.
 
 ## 1.21.6
 
@@ -1311,6 +1312,7 @@ First version of Passermark, built on pdfToolkit 1.4.0 (all features adopted).
     page
 - Independently installable alongside pdfToolkit (own paths, admin helper, polkit rule, single instance)
 - Own icon; all texts in German, English, Hungarian, Spanish, French
+
 
 
 
